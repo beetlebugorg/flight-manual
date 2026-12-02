@@ -1,0 +1,65 @@
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A discussion is a request, not a task: the owner approves each change before the work. Read [DISCUSSIONS.md](https://github.com/beetlebugorg/flight-manual/blob/main/DISCUSSIONS.md) first. Report a security problem in private, as SECURITY.md says, not here. Paste text as text, and leave out private data and secrets.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "The line of `flight-manual version`, and the line of `ztcl version`."
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: "The OS, its version, and the CPU, such as `macOS 15, arm64`."
+    validations:
+      required: true
+  - type: input
+    id: install
+    attributes:
+      label: Install
+      description: "A release download or a build of a commit."
+    validations:
+      required: true
+  - type: textarea
+    id: site
+    attributes:
+      label: Site
+      description: "The smallest site that shows the fault: its site file and its pages, as text."
+      render: markdown
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      description: "The exact command line."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: "The output that you expect."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: got
+    attributes:
+      label: Got
+      description: "The output that you got, as text."
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      description: "For a fault of a page in a browser: the browser and its version."
+    validations:
+      required: false

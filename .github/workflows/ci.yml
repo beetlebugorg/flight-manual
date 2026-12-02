@@ -1,0 +1,21 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    name: Test and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: ./.github/actions/setup-ztcl
+      - name: Test
+        run: ztcl test
+      - name: Build the program
+        run: |
+          ztcl build
+          ./build/flight-manual version
+          ./build/flight-manual help | head -1 | grep -q '^usage: flight-manual'
