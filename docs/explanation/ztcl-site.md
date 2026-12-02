@@ -44,13 +44,22 @@ The 40 links that differ are of two kinds. Each kind is a decision of the design
 - 12 links are bare URLs in the text, such as `https://www.tcl-lang.org/` on the page of references. `ztcl::markdown` reads them as links with the extended autolinks of GFM. `build-docs.py` reads CommonMark with no such extension, so they stay text. Flight Manual keeps the autolinks: the docs of ztcl are GitHub Markdown, and GitHub shows these URLs as links too. Two of them are URLs of the site, so they become relative links.
 - 28 links are 14 pairs of a link to a URL of the site that is not a Markdown page, such as `https://beetlebug.org/ztcl/playground/`. `build-docs.py` keeps the full URL. Flight Manual writes the relative link, such as `../playground/`, so the link works on each server and from the disk, and the build checks it. A relative link goes to the same file as the full URL, so a reader sees no difference.
 
+## The pictures
+
+The markup of Flight Manual differs from the markup of `build-docs.py` in three places: the menu is a `<ul>` in each group, a note is a `<blockquote>` with a title, and a part of a group is `<p class="part">`. `sites/ztcl/style/fm.css` gives this markup the look of the style sheet of ztcl, and the plugin gives the pages of the course and of the reference the class `course` on `<body>`, as `build-docs.py` does.
+
+The compare of the pictures, on 2026-12-02: 10 pages (overview, install, quick start, the first lesson, the reference, `reference/string/`, modules, limits, FAQ, and security), each in the light, the dark, and the phone view of `tests/browser.mjs`, in Chromium. `compare -metric AE -fuzz 2%` of ImageMagick counts the pixels that differ:
+
+| Pages | Pixels that differ |
+|---|---|
+| 9 pages, in each view | 0 |
+| overview, light, dark, and phone | 546 to 605: the two bare URLs of the text that Flight Manual makes links (the autolinks above) |
+
 What differs and is not in the compare:
 
-- The markup of the menu: Flight Manual writes a `<ul>` of links in each `<details>` of a group, and `build-docs.py` writes the links with the class `item`. The links are the same.
 - The code blocks of Tcl, the shell, Zig, and JSON have the highlight of Flight Manual.
-- The admonitions are `<blockquote class="alert KIND">`, and `build-docs.py` writes `<div class="alert">`.
 - `llms-full.txt` has no Markdown of the reference pages, and `llms.txt` has no part "For agents".
-- The `<title>` of a reference page has no words "Tcl command", and a page of the course has no class `course` on its `<body>`.
+- The `<title>` of a reference page has no words "Tcl command".
 - The checks of the repository of ztcl, such as the table of capabilities of `SECURITY.md`, stay in ztcl.
 
 Next: [Flight Manual](../README.md), the start of the docs.

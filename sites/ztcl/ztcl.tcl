@@ -137,9 +137,9 @@ proc z::pages {list} {
         set n [scan $nn %d]
         set page learn/[regsub {\.md$} $name ""]/
         if {$n >= 90} {
-            lappend advanced [dict create src $f page $page group "Learn: advanced" label $title]
+            lappend advanced [dict create src $f page $page group "Learn: advanced" label $title class course]
         } else {
-            lappend learn [dict create src $f page $page group Learn label "$n. $title"]
+            lappend learn [dict create src $f page $page group Learn label "$n. $title" class course]
         }
     }
     set lessons $learn
@@ -201,7 +201,7 @@ proc z::reference {known} {
                 lappend out [dict create src "" page $at group Reference label [dict get $p title] \
                     title [dict get $p title] description [dict get $p description] \
                     head "[dict get $p head]\n<script type=\"module\" src=\"[rel $at ""]assets/shell.js\"></script>\n" \
-                    body $new menu 0]
+                    body $new menu 0 class course]
             }
             set cap [expr {[dict exists $e cap] ? " <span class=\"ref-cap\">[esc [dict get $e cap]]</span>" : ""}]
             set does [dict get $e does]

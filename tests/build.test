@@ -98,7 +98,7 @@ test build-7 {a page template that breaks a rule, and a style that does not exis
     }
     list [fake::build "$site\nstyle look"] [fake::build "$site\nstyle gone"]
 } -result {{error: look/page.html: a <nav> element needs a name (aria-label)
-look/page.html: the slot {{content}} must be in a <main> element} {error: site.fm: the style "gone" is not a built-in style (modern) or a folder}}
+look/page.html: the slot {{content}} must be in a <main> element} {error: site.fm: the style "gone" is not a built-in style (modern, beetlebug) or a folder}}
 
 test build-8 {the head cells of a table have scope="col"} -body {
     fake::site { docs/index.md "# Pad\n\n| a | b |\n|---|:-:|\n| 1 | 2 |\n" }
@@ -308,3 +308,30 @@ test build-20 {the checks give warnings, and -strict makes them errors} -body {
 } -result {{{docs/index.md: a picture with no alternative text: a.png} {docs/index.md: the heading h3 "Deep" skips a level after h1} {look/x.css: light theme: --text on --bg is 3.54 to 1: must be 4.5 to 1 or more}} 1 {docs/index.md: a picture with no alternative text: a.png
 docs/index.md: the heading h3 "Deep" skips a level after h1
 look/x.css: light theme: --text on --bg is 3.54 to 1: must be 4.5 to 1 or more}}
+
+test build-21 {the key class of a page gives the class of its <body>} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        docs/b.md "# B\n"
+        p.tcl {
+            proc pages {list} {
+                lmap p $list { expr {[dict get $p src] eq "docs/b.md" ? [dict merge $p {class {course wide}}] : $p} }
+            }
+        }
+    }
+    set r [fake::build "$site\nplugins p.tcl\nsearch 0"]
+    list [regexp -inline {<body[^>]*>} [fake::out $r index.html]] [regexp -inline {<body[^>]*>} [fake::out $r b/index.html]]
+} -result {<body> {{<body class="course wide">}}}
+
+test build-22 {the built-in style beetlebug comes from styles/beetlebug of Flight Manual} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        fm:styles/beetlebug/page.html {<a class="skip" href="#content">Skip</a><details class="bb-switch"></details>
+<nav aria-label="Pages">{{nav}}</nav>
+<main id="content">{{content}}</main>}
+        fm:styles/beetlebug/site.css {body {}}
+        fm:styles/beetlebug/theme.js {}
+    }
+    set html [fake::out [fake::build "$site\nstyle beetlebug"] index.html]
+    list [string match {*<details class="bb-switch">*} $html] [regexp -all -inline {assets/[a-z]+\.(?:css|js)} $html]
+} -result {1 assets/site.css}

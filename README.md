@@ -12,7 +12,7 @@ Version 0.1.0 makes a static site:
 - `sitemap.xml`, `llms.txt`, and `llms-full.txt`;
 - an error for each dead link and each missing anchor, and a warning for each picture with no alternative text, each heading that skips a level, and each pair of colors below the contrast of WCAG 2.2 AA (`-strict` makes them errors).
 
-A site has one style, the built-in style `modern` or a folder of its own with its templates and style sheets. A site can add plugins: Tcl files that run in a sandbox and change the pages. Flight Manual builds the docs site of ztcl with a plugin ([docs/explanation/ztcl-site.md](docs/explanation/ztcl-site.md)).
+A site has one style: the built-in style `modern` or `beetlebug`, or a folder of its own with its templates and style sheets. A site can add plugins: Tcl files that run in a sandbox and change the pages. Flight Manual builds the docs site of ztcl with a plugin ([docs/explanation/ztcl-site.md](docs/explanation/ztcl-site.md)).
 
 The design has more for later versions: a check of the built pages in a browser, more built-in styles, and a tagged PDF book of the site. The design is [docs/dev/markdown.md](https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/markdown.md) of ztcl.
 

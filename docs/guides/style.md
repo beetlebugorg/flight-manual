@@ -6,6 +6,10 @@ This guide gives a site its look: the built-in style, a style sheet of your own,
 
 With no key `style`, a site has the built-in style `modern`: a menu at the left, the table of contents at the right, a light and a dark theme, and one column on a phone.
 
+## The style beetlebug
+
+`style beetlebug` gives the look of the docs sites of ztcl and ztk. It has no table of contents at the right, and a button in the header for the theme.
+
 ## Add a style sheet
 
 Make a style folder with one `.css` file, and name the folder in the site file:

@@ -1,6 +1,11 @@
 # Styles and templates
 
-A style gives the look of a site. The key `style` of the site file names a built-in style or a folder of the site. Flight Manual has one built-in style, `modern`.
+A style gives the look of a site. The key `style` of the site file names a built-in style or a folder of the site. Flight Manual has two built-in styles:
+
+| Style | The look |
+|---|---|
+| `modern` | The default: a menu at the left, the table of contents at the right, and a light and a dark theme that follow the system. |
+| `beetlebug` | The look of the docs sites of ztcl and ztk: warm paper, ink, and one accent color, with a button for the theme (Auto, Light, or Dark) and the menu of the beetlebug projects. The fonts are Inter and IBM Plex Mono when the system has them. |
 
 A style folder has:
 

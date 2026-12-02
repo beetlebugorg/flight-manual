@@ -28,7 +28,7 @@ Each build checks each link and each anchor. A dead link stops the build. A pict
 
 These limits are true for version 0.1.0:
 
-- It has one built-in style, `modern`. A site can give its own style folder.
+- It has two built-in styles, `modern` and `beetlebug`. A site can give its own style folder.
 - It builds a site in one language.
 - Raw HTML in Markdown shows as text, and so does an HTML comment. A plugin can write HTML.
 - Front matter (a block of YAML between `---` lines) is not part of CommonMark. It shows as text.
