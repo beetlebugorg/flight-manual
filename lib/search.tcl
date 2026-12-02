@@ -4,7 +4,11 @@
 # the HTML of each page and gives the text of search.json:
 #
 #   v       1, the format of the index
-#   pages   a list of [page path, title, description] for each page
+#   pages   a list of [page path, title, description, group] for each
+#           page, and a fifth item, the usage line, for a command
+#   groups  the names of the groups of the results, in their order: the
+#           groups of the site file first, then the other groups in the
+#           order of the menu
 #   heads   a list of [page number, anchor, text] for each heading of
 #           level 2 and 3
 #   words   a map of each word to the pages that have it: the page
@@ -16,7 +20,13 @@
 #
 # A word is a run of letters, digits, and "_", in lower case, of 2 to 32
 # characters. The page script web/search.js reads the index and finds
-# the pages that have each word of a query.
+# the pages that have each word of a query, and the panel of the search
+# field (web/panel.tcl) does the same in Tcl, with the groups.
+#
+# The group of a page is its key `kind`, or else the group of the menu
+# before its "/". A page in no group of the menu is in the group "Pages".
+# A page with the key `usage` is a command: its title is the name of the
+# command, and the usage line shows in a result.
 
 namespace eval fm::search {}
 
@@ -54,16 +64,33 @@ proc fm::search::b36 {n} {
     return $out
 }
 
+# The group of the page P in the results.
+proc fm::search::group {p} {
+    if {[dict exists $p kind] && [dict get $p kind] ne ""} { return [dict get $p kind] }
+    if {[dict exists $p group]} {
+        set g [lindex [split [dict get $p group] /] 0]
+        if {$g ne ""} { return $g }
+    }
+    return Pages
+}
+
 # PAGES is a list of dicts with the keys page, title, description, and
-# body (the HTML of the page).
-proc fm::search::index {pages} {
+# body (the HTML of the page), and the optional keys group, kind, and
+# usage. ORDER is the list of the first groups.
+proc fm::search::index {pages {order {}}} {
+    set groups [dict create]
+    foreach g $order { dict set groups $g 1 }
+    foreach p $pages { dict set groups [group $p] 1 }
+    set gnames [dict keys $groups]
     set plist {}
     set heads {}
     set post [dict create]
     set i 0
     foreach p $pages {
         set body [dict get $p body]
-        lappend plist "\[[str [dict get $p page]],[str [text [dict get $p title]]],[str [text [dict get $p description]]]\]"
+        set g [lsearch -exact $gnames [group $p]]
+        set usage [expr {[dict exists $p usage] && [dict get $p usage] ne "" ? ",[str [dict get $p usage]]" : ""}]
+        lappend plist "\[[str [dict get $p page]],[str [text [dict get $p title]]],[str [text [dict get $p description]]],$g$usage\]"
         foreach {- id inner} [regexp -all -inline {<h[23] id="([^"]*?)">(.*?)</h[23]>} $body] {
             lappend heads "\[$i,[str [text $id]],[str [string trim [regsub -all {\s+} [text $inner] " "]]]\]"
         }
@@ -88,5 +115,6 @@ proc fm::search::index {pages} {
         }
         lappend out "[str $w]:[str [join $steps ,]]"
     }
-    return "{\"v\":1,\n\"pages\":\[[join $plist ,\n]\],\n\"heads\":\[[join $heads ,\n]\],\n\"common\":\[[join $common ,]\],\n\"words\":{[join $out ,\n]}}\n"
+    set gl [lmap g $gnames { str $g }]
+    return "{\"v\":1,\n\"groups\":\[[join $gl ,]\],\n\"pages\":\[[join $plist ,\n]\],\n\"heads\":\[[join $heads ,\n]\],\n\"common\":\[[join $common ,]\],\n\"words\":{[join $out ,\n]}}\n"
 }

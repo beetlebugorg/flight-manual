@@ -26,8 +26,11 @@ $rows</tbody>
 <h2 id=\"example\">Example</h2>
 <pre><code>[esc [dict get $f example]]</code></pre>
 "
+        # kind and usage: a command of the panel of the search field.
+        set usage "$name\([join [lmap a [dict get $f args] { dict get $a name }] {, }]\)"
         lappend list [dict create src "" page functions/$name/ group Functions \
-            label $name body $body description [dict get $f summary]]
+            label $name body $body description [dict get $f summary] \
+            kind Functions usage $usage]
     }
     return $list
 }

@@ -7,8 +7,9 @@ test search-1 {the index has the pages, the headings, and the steps of the pages
         {page fuel/ title Fuel description {} body {<h2 id="tanks">The <code>tanks</code></h2><p>Fuel.</p>}}
     }
 } -result {{"v":1,
-"pages":[["","Pad","The pad."],
-["fuel/","Fuel",""]],
+"groups":["Pages"],
+"pages":[["","Pad","The pad.",0],
+["fuel/","Fuel","",0]],
 "heads":[[1,"tanks","The tanks"]],
 "common":[],
 "words":{"fuel":"0,1",
@@ -29,3 +30,13 @@ test search-2 {a word of more than half of 20 pages or more is common} -body {
 test search-3 {the steps of large page numbers, and the escapes of JSON} -body {
     list [fm::search::b36 0] [fm::search::b36 35] [fm::search::b36 36] [fm::search::b36 1295] [fm::search::str "a\"b\\c\nd"]
 } -result {0 z 10 zz {"a\"b\\c\nd"}}
+
+test search-4 {the group of a page: the site order first, then the menu; kind and usage} -body {
+    set out [fm::search::index {
+        {page "" title Pad description {} body {} group {}}
+        {page a/ title lsort description {} body {} group Reference kind Commands usage {lsort ?-option? list}}
+        {page b/ title B description {} body {} group Guides/Deep}
+    } {Commands Guides Extra}]
+    regexp {"groups":([^\n]*)\n"pages":\[(.*)\],\n"heads"} $out - g p
+    list $g [split $p \n]
+} -result {{["Commands","Guides","Extra","Pages"],} {{["","Pad","",3],} {["a/","lsort","",0,"lsort ?-option? list"],} {["b/","B","",1]}}}

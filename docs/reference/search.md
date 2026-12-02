@@ -11,13 +11,23 @@ A site has a search that needs no server. The build makes an index of the words 
 | `assets/search.js` | The script of the search page, a JavaScript module. |
 | `{{search}}` | The slot of the form in the header of each page. The form sends the query to the search page as `?q=`. |
 
+With `panel 1`, these parts take the place of `assets/search.js`:
+
+| Part | What it is |
+|---|---|
+| `assets/panel.js` | The loader, a small JavaScript module on each page. |
+| `assets/panel.tcl` | The panel, the groups, the ranking, and the keys, in Tcl. It fills the search page too. |
+| `assets/panel.css` | The look of the panel, with the colors of the style. |
+| `assets/ztcl.mjs`, `assets/ztcl-host.wasm` | ztcl in the browser. `web/ztcl/PIN` of Flight Manual has their version and their SHA-256. |
+
 With no JavaScript, the search page says that the search needs JavaScript. Each other page works with no script. The search page loads the index with `fetch`, so it works on a server and not from a file on the disk.
 
 ## The index
 
 A word is a run of letters, digits, and `_`, in lower case, of 2 to 32 characters. `ztcl::markdown` is two words: `ztcl` and `markdown`. The index has:
 
-- each page: its path, its title, and its meta description;
+- the names of the groups of the results, in their order;
+- each page: its path, its title, its meta description, the number of its group, and the usage line of a command;
 - each heading of level 2 and 3: its page, its anchor, and its text;
 - each word and the pages that have it. A list of pages is the steps between the page numbers in base 36, so a word of each page costs about two bytes for each page.
 
@@ -30,6 +40,27 @@ The index of the 337 Markdown files of `docs/` of ztcl (2.4 MB of text) is 516 K
 A page is a result when it has each word of the query. The last word also matches each word that starts with it, so the results show while the reader types. A query that ends with a space has only whole words.
 
 The order of the results is the score of each page: 4 for each word of the query in the title, and 2 for each word in the heading with the most words of the query. Pages with the same score are in the order of the menu. The link of a result goes to that heading, when a heading has a word of the query.
+
+## The panel
+
+The panel finds the pages of a query by the same rules. Its score also gives 1000 to a command whose name is the query, and 100 to another page whose title is the query. It shows the 10 best results in their groups. The group of an exact name goes first, so an exact command name is always the first result. A result shows its title and one line: the usage of a command, the best heading, or the description, with the first word of the query marked.
+
+The field and the panel follow the combobox pattern of ARIA: `role="combobox"`, `aria-expanded`, and `aria-activedescendant` on the field, a listbox with a `role="group"` for each group, and a status line with the count of results. Each result is a link, so a click or a tap opens it.
+
+Measured on 2026-12-02 with a headless Chromium on Linux x86_64, the cache empty, on the ztcl docs site (968 pages):
+
+| | Bytes |
+|---|---|
+| `ztcl-host.wasm` | 2,594,043 (888,276 with gzip) |
+| `ztcl.mjs` | 55,619 (16,205 with gzip) |
+| `panel.tcl` | about 19,000 (5,651 with gzip) |
+| `search.json` | 587,379 (150,561 with gzip) |
+
+| | First key to the panel | A key with the panel loaded |
+|---|---|---|
+| Desktop | 343 ms | 20 ms |
+| Desktop, CPU 4 times slower | 733 ms | |
+| Phone size | 268 ms | |
 
 `tests/search.test.mjs` checks the results of fixed queries on the index of `examples/basic`.
 

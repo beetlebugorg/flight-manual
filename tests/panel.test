@@ -1,0 +1,43 @@
+# The search of the panel of the search field (web/panel.tcl): the parts
+# with no dom, on an index of lib/search.tcl.
+source [file join [file dirname [info script]] helpers.tcl]
+source [file join [file dirname [info script]] .. web panel.tcl]
+
+proc panelIndex {} {
+    fm::panel::load [fm::search::index {
+        {page "" title Pad description {The launch pad.} body {<p>Fuel and lox.</p>} group {}}
+        {page guide/lists/ title {Sort a list} description {How to sort.} body {<h2 id="lsort">Use lsort</h2><p>The lsort command sorts a list.</p>} group Guides}
+        {page ref/lsort/ title lsort description {Sorts a list.} body {<p>Sort the list.</p>} group Reference kind Commands usage {lsort ?-option ...? list}}
+        {page ref/list/ title list description {Makes a list.} body {<p>A list of words.</p>} group Reference kind Commands usage {list ?arg ...?}}
+        {page ref/lset/ title lset description {Sets an element.} body {<p>An element of a list.</p>} group Reference kind Commands usage {lset var index value}}
+        {page notes/ title {Notes on lists} description {Lists in depth.} body {<p>Each list.</p>} group Guides/More}
+    } {Commands Guides}]
+}
+
+test panel-1 {an exact command name is the first result, and a title ranks before the text} -body {
+    panelIndex
+    lmap r [fm::panel::find "list"] { lindex $fm::panel::pages [dict get $r n] 1 }
+} -result {list {Sort a list} {Notes on lists} lsort lset}
+
+test panel-2 {the groups: the order of the index, and the group of an exact name first} -body {
+    panelIndex
+    set a [dict keys [fm::panel::groups [fm::panel::find "list"]]]
+    set b [dict keys [fm::panel::groups [fm::panel::find "sort a list"]]]
+    list $a $b $fm::panel::groups
+} -result {{Commands Guides} {Guides Commands} {Commands Guides Pages}}
+
+test panel-3 {the last word is a prefix, and a space after it ends it} -body {
+    panelIndex
+    list [lmap r [fm::panel::find "lso"] { dict get $r n }] [fm::panel::find "lso "]
+} -result {{2 1} {}}
+
+test panel-4 {the line of a result marks the first word of the query} -body {
+    panelIndex
+    set r [lindex [fm::panel::find "lsort"] 0]
+    set h [lindex [fm::panel::find "use"] 0]
+    list [fm::panel::line $r lsort] [fm::panel::line $h us] [dict get $h anchor] [fm::panel::href $h]
+} -result {{{} lsort { ?-option ...? list}} {{} Use { lsort}} lsort guide/lists/#lsort}
+
+test panel-5 {the query in a URL: UTF-8 bytes as %XX} -body {
+    fm::panel::urlencode "dict get é→"
+} -result {dict%20get%20%C3%A9%E2%86%92}

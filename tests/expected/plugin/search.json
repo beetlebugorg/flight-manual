@@ -1,5 +1,6 @@
 {"v":1,
-"pages":[["","Plugin example","The plugin plugins/extra.tcl of this site has two hooks. The hook fence shows a code block with the language tree as a list of files:"]],
+"groups":["Pages"],
+"pages":[["","Plugin example","The plugin plugins/extra.tcl of this site has two hooks. The hook fence shows a code block with the language tree as a list of files:",0]],
 "heads":[],
 "common":[],
 "words":{"12":"0",

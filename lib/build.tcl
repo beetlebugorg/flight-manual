@@ -346,6 +346,16 @@ proc fm::build::searchform {root} {
     return "<form class=\"search\" role=\"search\" action=\"${root}search/\" method=\"get\"><label class=\"visually-hidden\" for=\"site-q\">Search the pages</label><input id=\"site-q\" type=\"search\" name=\"q\" placeholder=\"Search\"></form>"
 }
 
+# The files of the panel of the search field: a dict of the source and
+# the output. The key ztcl of the site file names a folder of the source
+# with a newer ztcl-host.wasm and ztcl.mjs.
+proc fm::build::panelfiles {site} {
+    set z [dict get $site ztcl]
+    set z [expr {$z eq "" ? "fm:web/ztcl" : [string trimright $z /]}]
+    return [dict create fm:web/panel.js assets/panel.js fm:web/panel.tcl assets/panel.tcl \
+        fm:web/panel.css assets/panel.css $z/ztcl.mjs assets/ztcl.mjs $z/ztcl-host.wasm assets/ztcl-host.wasm]
+}
+
 # The content of the search page. web/search.js fills the list.
 proc fm::build::searchpage {page} {
     set root [fm::url::rel $page ""]
@@ -418,6 +428,12 @@ proc fm::build::document {site tpl p nav pager script} {
         append head "<meta property=\"og:url\" content=\"[esc $url$page]\">\n"
         append head "<meta property=\"og:image\" content=\"[esc $image]\">\n"
         append head "<meta name=\"twitter:card\" content=\"summary_large_image\">\n"
+    }
+    # The panel of the search field: its style sheet, and the loader that
+    # runs web/panel.tcl on the first use.
+    if {[dict get $site panel]} {
+        append head "<link rel=\"stylesheet\" href=\"${root}assets/panel.css\">\n"
+        append head "<script type=\"module\" src=\"${root}assets/panel.js\"></script>\n"
     }
     append head $script
     if {[catch {
@@ -658,7 +674,7 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
         if {[dict exists $st paths search/]} {
             fault "$where: the page path search/ is the page of the search: give the page another path"
         }
-        foreach f {assets/search.js} {
+        foreach f [concat assets/search.js [expr {[dict get $site panel] ? [dict values [panelfiles $site]] : ""}]] {
             if {[dict exists $st outputs $f]} { fault "$where: two files go to $f: the search and [dict get $st outputs $f]" }
         }
     }
@@ -688,11 +704,19 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
     if {[dict get $site search] && [llength $done]} {
         set p [dict create page search/ title Search description "Search the pages of [esc $stitle]." toc ""]
         dict set p body [searchpage search/]
-        set html [document $site $tpl $p [nav $menu search/ [dict get $site parts]] "" \
-            "<script type=\"module\" src=\"../assets/search.js\"></script>\n"]
+        # With the panel, web/panel.tcl fills the search page too.
+        set script [expr {[dict get $site panel] ? "" : "<script type=\"module\" src=\"../assets/search.js\"></script>\n"}]
+        set html [document $site $tpl $p [nav $menu search/ [dict get $site parts]] "" $script]
         if {$html ne ""} { lappend write search/index.html $html }
-        lappend write search.json [fm::search::index $done]
-        lappend copy fm:web/search.js assets/search.js
+        lappend write search.json [fm::search::index $done [dict get $site groups]]
+        if {[dict get $site panel]} {
+            dict for {src out} [panelfiles $site] {
+                if {[{*}$io kind $src] ne "file"} { fault "$where: the file $src of the panel does not exist" }
+                lappend copy $src $out
+            }
+        } else {
+            lappend copy fm:web/search.js assets/search.js
+        }
     }
     set all $done
     if {[dict get $site search]} { lappend all [dict create page search/] }
