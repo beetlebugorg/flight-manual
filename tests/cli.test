@@ -6,8 +6,8 @@ test cli-1 {the version and the help} -body {
 } -result {{flight-manual 0.1.0} help 1}
 
 test cli-2 {the commands of later stages give an error that says so} -body {
-    lmap c {check pdf serve} { dict get [fm::cli::parse [list $c out]] text }
-} -result {{check is not ready yet: see the CHANGELOG} {pdf is not ready yet: see the CHANGELOG} {serve is not ready yet: see the CHANGELOG}}
+    lmap c {check pdf} { dict get [fm::cli::parse [list $c out]] text }
+} -result {{check is not ready yet: see the CHANGELOG} {pdf is not ready yet: see the CHANGELOG}}
 
 test cli-3 {each bad command line is an error} -body {
     lmap argv {{} nope {version x} {help x} build {build a b} {build -x a} {build -site}} { dict get [fm::cli::parse $argv] do }
@@ -15,8 +15,14 @@ test cli-3 {each bad command line is an error} -body {
 
 test cli-4 {build reads the site file of -site, or site.fm, and the sources of -root} -body {
     list [fm::cli::parse {build out}] [fm::cli::parse {build -site docs/site.fm -root ../src out}]
-} -result {{do build site site.fm root {} strict 0 out out} {do build site docs/site.fm root ../src strict 0 out out}}
+} -result {{do build site site.fm root {} strict 0 watch 0 out out} {do build site docs/site.fm root ../src strict 0 watch 0 out out}}
 
 test cli-5 {build -strict} -body {
     fm::cli::parse {build -strict -site s.fm out}
-} -result {do build site s.fm root {} strict 1 out out}
+} -result {do build site s.fm root {} strict 1 watch 0 out out}
+
+test cli-6 {serve: the site, the root, the port, and -no-watch} -body {
+    list [fm::cli::parse serve] [fm::cli::parse {serve -site d/s.fm -root .. -port 0 -no-watch}] \
+        [dict get [fm::cli::parse {serve -port 70000}] text] [dict get [fm::cli::parse {serve out}] text] \
+        [fm::cli::parse {build -watch out}]
+} -result {{do serve site site.fm root {} port 8000 watch 1} {do serve site d/s.fm root .. port 0 watch 0} {serve: the port must be a number from 0 to 65535} {usage: flight-manual serve ?-site FILE? ?-root DIR? ?-port N? ?-no-watch?} {do build site site.fm root {} strict 0 watch 1 out out}}

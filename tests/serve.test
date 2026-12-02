@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+# The logic of serve (lib/serve.tcl).
+source [file join [file dirname [info script]] helpers.tcl]
+
+test serve-1 {a request path gives a file of the build, a redirect, or missing} -body {
+    set write {index.html <p> guide/index.html <p> search.json {} {a b/index.html} x}
+    set copy {assets/site.css /src/site.css assets/logo.svg /src/logo.svg}
+    lmap p {/ /guide/ /guide /search.json /assets/site.css /assets/logo.svg /nope /../main.tcl {/a%20b/} /guide/x} {
+        fm::serve::route $write $copy $p
+    }
+} -result {{text index.html {text/html; charset=utf-8}} {text guide/index.html {text/html; charset=utf-8}} {redirect /guide/ {}} {text search.json application/json} {file assets/site.css {text/css; charset=utf-8}} {file assets/logo.svg image/svg+xml} {missing nope {}} {missing ../main.tcl {}} {text {a b/index.html} {text/html; charset=utf-8}} {missing guide/x {}}}
+
+test serve-2 {a page gets the reload script, and the error of a failed build} -body {
+    set p [fm::serve::page "<html><body><p>x</p></body></html>" 3 "a.md: <bad>"]
+    list [string match {<html><body><p>x</p><script>*const v=3;*</script><div role="alert"*a.md: &lt;bad&gt;</div></body></html>} $p] \
+        [string match *alert* [fm::serve::page "<body></body>" 1 ""]]
+} -result {1 0}
+
+test serve-3 {the changes of two lists of modification times} -body {
+    fm::serve::changes {a 1 b 2 c 3} {a 1 b 5 d 1}
+} -result {b d c}

@@ -17,8 +17,7 @@ The search runs in the browser of the reader. It needs no server, and no request
 The search page loads its index with `fetch`, so open the site from a server and not from the disk:
 
 ```sh
-flight-manual build _site
-python3 -m http.server -d _site 8000
+flight-manual serve
 ```
 
 Open `http://127.0.0.1:8000/search/?q=install`.

@@ -32,3 +32,7 @@ jobs:
       # error or failed request (tests/browser.mjs).
       - name: Check the docs site in a browser
         run: tests/browser.sh
+      # serve and build -watch on 127.0.0.1: a change shows in less than
+      # one second, and a broken page keeps the server alive.
+      - name: Check serve and build -watch
+        run: tests/serve.sh

@@ -42,18 +42,22 @@ Run `rocket version`.
 
 A link to a Markdown file of the site goes to its page, and a link with `#check` goes to the anchor of the heading "Check".
 
-## The build
+## See it
 
 ```sh
 cd my-site
+flight-manual serve
+```
+
+`serve` builds the site and prints its address, `http://127.0.0.1:8000/`. Open it in a browser. Change a page and save it: the page in the browser shows the change in about a second. Stop the server with Ctrl-C.
+
+## The build
+
+```sh
 flight-manual build -strict _site
 ```
 
-The build writes `_site/index.html`, `_site/install/index.html`, the search page `_site/search/`, the style sheet of the style `modern`, `search.json`, and `sitemap.xml`. Open the site with a local server, because the search loads its index with `fetch`:
-
-```sh
-python3 -m http.server -d _site 8000
-```
+The build writes `_site/index.html`, `_site/install/index.html`, the search page `_site/search/`, the style sheet of the style `modern`, `search.json`, and `sitemap.xml`. Copy the folder `_site` to a web server to publish the site ([Deploy](guides/deploy.md)).
 
 ## The menu
 
