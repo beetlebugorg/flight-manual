@@ -5,15 +5,17 @@
 # reads and writes the files that the result names.
 
 set here [file dirname [info script]]
-foreach f {cli url sitefile template highlight search build} {
+foreach f {cli url sitefile template highlight search plugin build} {
     source [file join $here lib $f.tcl]
 }
 
 # The file access of lib/build.tcl (see the comment at its top). A path
-# is relative to the folder of the site file, and a path "fm:REST" is
-# the file REST of Flight Manual.
+# is relative to the source folder (base), a path "site:REST" to the
+# folder of the site file, and a path "fm:REST" is the file REST of
+# Flight Manual.
 namespace eval fm::host {
     variable base .
+    variable sitedir .
     variable here
 }
 set fm::host::here $here
@@ -21,7 +23,9 @@ set fm::host::here $here
 proc fm::host::path {p} {
     variable base
     variable here
+    variable sitedir
     if {[string match fm:* $p]} { return [file join $here [string range $p 3 end]] }
+    if {[string match site:* $p]} { return [file join $sitedir [string range $p 5 end]] }
     return [file join $base $p]
 }
 
@@ -66,13 +70,45 @@ proc fm::host::copy {from to} {
     close $f
 }
 
+# A path of a plugin: a path in the source folder with no "..", and no
+# "fm:" or "site:" at its start.
+proc fm::host::plugpath {p} {
+    set n [fm::url::norm $p]
+    if {[string match ..* $n] || [string match /* $p] || [regexp {^[a-z]+:} $p]} {
+        return -code error "a plugin reads only the files of the source folder: $p"
+    }
+    return $n
+}
+
+# A plugin: a safe child interpreter. With the capability file of the
+# key allow, it has fm::read, fm::files, and fm::kind, for the files of
+# the source folder.
+proc fm::host::plugin {name text allow} {
+    set c [interp create -safe]
+    $c eval {namespace eval fm {}}
+    if {"file" in $allow} {
+        interp alias $c fm::read {} fm::host::plugread
+        interp alias $c fm::files {} fm::host::plugfiles
+        interp alias $c fm::kind {} fm::host::plugkind
+    }
+    if {[catch {$c eval $text} msg]} {
+        return -code error -errorcode {FM PLUGIN} "[string range $name 5 end]: $msg"
+    }
+    return [list interp eval $c]
+}
+proc fm::host::plugread {p} { read [plugpath $p] }
+proc fm::host::plugfiles {p} { files [plugpath $p] }
+proc fm::host::plugkind {p} { kind [plugpath $p] }
+
 proc fm::host::io {op args} {
     tailcall $op {*}$args
 }
 
-proc fm::host::build {site out} {
+proc fm::host::build {site out root} {
     variable base
-    set base [file dirname $site]
+    variable sitedir
+    set sitedir [file dirname $site]
+    set base [expr {$root eq "" ? $sitedir : $root}]
     set f [open $site r]
     fconfigure $f -encoding utf-8
     set text [::read $f]
@@ -105,7 +141,7 @@ switch -- [dict get $r do] {
             puts stderr "flight-manual: no site file $site"
             exit 2
         }
-        if {[catch {fm::host::build $site [dict get $r out]} msg opts]} {
+        if {[catch {fm::host::build $site [dict get $r out] [dict get $r root]} msg opts]} {
             if {[lindex [dict get $opts -errorcode] 0] ne "FM"} {
                 return -options $opts $msg
             }

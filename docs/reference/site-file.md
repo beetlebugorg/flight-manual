@@ -19,6 +19,8 @@ pages {
 
 A key that is not in this list is an error. A key can be in the file one time.
 
+The paths of the keys `docs`, `assets`, and the pages are relative to the source folder: the folder of the option `-root` of `build`, or the folder of the site file. The paths of `pages` (a file), `style` (a folder), and `plugins` are relative to the folder of the site file.
+
 ## The keys
 
 | Key | Value | Default |
@@ -31,7 +33,12 @@ A key that is not in this list is an error. A key can be in the file one time.
 | `docs` | The folder of the pages. With no `pages`, each `.md` file in it is a page. The default page path of a file is its path in this folder. | `docs` |
 | `pages` | The list of pages (below), or the name of a file that has the list. A value of one word that ends with `.fm` is a file. | each `.md` file of `docs`, in the order of their paths |
 | `style` | The look of the site: the name of a built-in style, or a folder of the site ([Templates](templates.md)). | `modern` |
-| `search` | `1` for the search page `search/`, the index `search.json`, and the form of the slot `{{search}}`. `0` turns the search off. ([Search](search.md)) | `1` |
+| `search` | The kind of search. `json` (or `1`) is the search page `search/`, the index `search.json`, and the form of the slot `{{search}}`. `0` turns the search off. ([Search](search.md)) | `json` |
+| `repo` | The URL of the repository of the source folder, such as `https://github.com/NAME/REPO`. A link to a file of the source folder that is not part of the site goes to its page in the repository: `REPO/blob/BRANCH/PATH`, or `REPO/tree/BRANCH/PATH` for a folder. With no `repo`, such a link is an error. | none |
+| `branch` | The branch of the links of `repo`. | `main` |
+| `summary` | The summary of the site for `llms.txt` and `llms-full.txt`. With no summary, the build does not write them. | none |
+| `plugins` | The plugin files of the site ([Plugins](plugins.md)). | none |
+| `allow` | The capabilities of the plugins: `file` gives them the files of the source folder. | none |
 | `assets` | Pairs of a source and a folder of the output. A source file goes into the folder. The files of a source folder go into the folder, with their paths. | none |
 
 ## The list of pages

@@ -29,6 +29,11 @@ namespace eval fm::sitefile {
         style       modern
         assets      {}
         search      1
+        repo        {}
+        branch      main
+        summary     {}
+        plugins     {}
+        allow       {}
     }
 }
 
@@ -105,8 +110,24 @@ proc fm::sitefile::parse {text {where site.fm}} {
     if {[dict exists $site assets] && [llength [dict get $site assets]] % 2} {
         fail $where [dict get $lines assets] "assets is a list of pairs: a source and its folder in the output"
     }
-    if {[dict exists $site search] && [dict get $site search] ni {0 1}} {
-        fail $where [dict get $lines search] "search must be 1 or 0"
+    if {[dict exists $site allow]} {
+        foreach cap [dict get $site allow] {
+            if {$cap ne "file"} {
+                fail $where [dict get $lines allow] "the capability \"$cap\" of a plugin is not known: must be file"
+            }
+        }
+    }
+    if {[dict exists $site repo] && ![regexp {^https?://} [dict get $site repo]]} {
+        fail $where [dict get $lines repo] "repo must start with http:// or https://"
+    }
+    # The kinds of search: json (also 1), the index of lib/search.tcl, or
+    # 0 for none.
+    if {[dict exists $site search]} {
+        switch -- [dict get $site search] {
+            0 {}
+            1 - json { dict set site search 1 }
+            default { fail $where [dict get $lines search] "search must be json, 1, or 0" }
+        }
     }
     dict for {key value} $defaults {
         if {![dict exists $site $key]} { dict set site $key $value }

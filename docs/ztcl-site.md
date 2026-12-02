@@ -1,0 +1,53 @@
+# The ztcl docs site
+
+Flight Manual builds the docs site of ztcl: the pages that `tools/build-docs.py` of ztcl lists, the lessons of the Learn course, the pages of the command reference, the landing page, the playground, and the shell. The files are in `sites/ztcl/`:
+
+| File | What it has |
+|---|---|
+| `site.fm` | The site file: the title, the URL, the repository, the assets, and the plugin. |
+| `pages.fm` | The list of pages and the groups of the menu, from the list `PAGES` of `build-docs.py`. |
+| `style/page.html`, `style/head.html` | The page template of the ztcl site. The style sheets are the files of `docs/site/` of ztcl. |
+| `ztcl.tcl` | The plugin: the lessons, the pages of the reference, the live examples, the shell of a page and of the course, the helpers, the Run links, the first link of a command in a lesson, and the redirects of old page paths. |
+| `prepare.sh` | Writes the JSON files of the reference with `tools/refdoc.tcl` of ztcl. The plugin reads them, so Flight Manual needs no `exec`. |
+
+## Build it
+
+```sh
+sites/ztcl/prepare.sh ZTCL
+build/flight-manual build -site sites/ztcl/site.fm -root ZTCL OUT
+```
+
+`ZTCL` is a checkout of ztcl with its runner in `zig-out/bin` and the files `zig-out/lib/*.wasm` of the playground.
+
+## The compare
+
+`tools/compare-ztcl.sh ZTCL PYTHON OUT` builds the site with `build-docs.py` and with Flight Manual, and runs `tools/compare-sites.tcl` on the two sites. The tool compares each page: the set of pages, the headings of `<main>` (the level, the id, and the text), and the links of the whole page. It then checks each relative link and each anchor of the site of Flight Manual.
+
+The result on 2026-12-02, with ztcl at 671641ca, on Linux x86_64 (the ztcl runner is a ReleaseSafe build, and the runner of `zig-out/bin` that `refdoc.tcl` uses is a Debug build):
+
+| Check | Result |
+|---|---|
+| Pages | 982 in each site, 982 in both |
+| Pages with other headings | 0 |
+| Pages with other links | 12, with 40 different links |
+| Dead links and anchors of Flight Manual | 0 |
+
+| Build | Time | Peak memory |
+|---|---|---|
+| `build-docs.py`, with its run of `refdoc.tcl` | 7.91 s | 87 MB |
+| `prepare.sh` (`refdoc.tcl`) | 4.54 s | 86 MB |
+| `flight-manual build` | 1.89 s | 142 MB |
+
+The 40 links that differ are of two kinds:
+
+- 12 links are bare URLs in the text, such as `https://www.tcl-lang.org/` on the page of references. `ztcl::markdown` reads them as links with the extended autolinks of GFM. `build-docs.py` reads CommonMark with no such extension, so they stay text. In the design, the output of the spec is the rule.
+- 28 links are 14 pairs of a link to a URL of the site that is not a Markdown page, such as `https://beetlebug.org/ztcl/playground/`. `build-docs.py` keeps the full URL. Flight Manual writes the relative link, such as `../playground/`, so the link works on each server and from the disk, and the build checks it.
+
+What differs and is not in the compare:
+
+- The markup of the menu: Flight Manual writes a `<ul>` of links in each `<details>` of a group, and `build-docs.py` writes the links with the class `item`. The links are the same.
+- The code blocks of Tcl, the shell, Zig, and JSON have the highlight of Flight Manual.
+- The admonitions are `<blockquote class="alert KIND">`, and `build-docs.py` writes `<div class="alert">`.
+- `llms-full.txt` has no Markdown of the reference pages, and `llms.txt` has no part "For agents".
+- The `<title>` of a reference page has no words "Tcl command", and a page of the course has no class `course` on its `<body>`.
+- The checks of the repository of ztcl, such as the table of capabilities of `SECURITY.md`, stay in ztcl.

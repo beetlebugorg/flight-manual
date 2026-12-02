@@ -9,4 +9,7 @@
 - The menu in groups and parts, the table of contents of a page, and the links to the previous and the next page.
 - The highlight of code in Tcl, the shell, Zig, and JSON, the admonitions of GitHub, and tables that scroll on a narrow screen.
 - Search with no server: an index made at build time (`search.json`), the search page `search/`, and the form of the slot `{{search}}`.
+- Plugins: Tcl files of a site that run in a safe child interpreter, with the hooks `pages`, `source`, `fence`, `link`, `html`, `head`, and `files`. The key `allow file` gives them the files of the source folder.
+- `build -root DIR`, the keys `repo`, `branch`, `summary`, `plugins`, and `allow`, `sitemap.xml`, and `llms.txt` and `llms-full.txt`.
+- The ztcl docs site in `sites/ztcl/`, and `tools/compare-sites.tcl` and `tools/compare-ztcl.sh`, which compare it with the build of `tools/build-docs.py` of ztcl.
 - A light and a dark theme in `modern`, and `tools/contrast.tcl`, which checks the contrast of each pair of colors of a style sheet.

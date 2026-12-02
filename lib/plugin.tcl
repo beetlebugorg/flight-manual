@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: MIT
+#
+# The plugins of a site, with no access to the host. A plugin is a Tcl
+# file of the site. `load` asks the file access of the build for a new
+# plugin context:
+#
+#   {*}$io plugin NAME TEXT ALLOW
+#
+# gives a command prefix that runs a script in the context of the plugin.
+# main.tcl makes a safe child interpreter for it, with the aliases of the
+# capabilities in ALLOW, and runs TEXT in it. A test gives a namespace.
+#
+# A plugin defines a proc for each hook that it uses. `call` runs the
+# hook of each plugin, in the order of the key plugins:
+#
+#   pages LIST          the list of pages; gives the list (each plugin
+#                       gets the list of the plugin before it)
+#   source PAGE TEXT    the Markdown of a page; gives the Markdown
+#   fence PAGE INFO TEXT  a fenced code block; gives its HTML, or "" for
+#                       the next plugin and then the build
+#   link PAGE HREF      a link; gives the URL to write, or "" for the
+#                       next plugin and then the build
+#   html PAGE BODY      the HTML of a page; gives the HTML
+#   head PAGE           more lines for the <head> of a page
+#   files               more files of the output: a list of paths and
+#                       their text
+#
+# PAGE is the dict of the page: src, page, group, and label. An error of
+# a hook is an error of the build that names the plugin.
+
+namespace eval fm::plugin {
+    # Each plugin: its name, its command prefix, and its hooks.
+    variable all {}
+    variable hooks {pages source fence link html head files}
+}
+
+proc fm::plugin::load {names io allow} {
+    variable all
+    variable hooks
+    set all {}
+    foreach name $names {
+        set ev [{*}$io plugin $name [{*}$io read $name] $allow]
+        set have {}
+        foreach h $hooks {
+            if {[{*}$ev [list info procs $h]] ne ""} { lappend have $h }
+        }
+        lappend all [list $name $ev $have]
+    }
+}
+
+# True when one plugin has the hook.
+proc fm::plugin::has {hook} {
+    variable all
+    foreach p $all {
+        if {$hook in [lindex $p 2]} { return 1 }
+    }
+    return 0
+}
+
+proc fm::plugin::run {p hook args} {
+    lassign $p name ev
+    if {[catch {{*}$ev [list $hook {*}$args]} r]} {
+        return -code error -errorcode {FM PLUGIN} "[regsub {^site:} $name ""]: $hook: $r"
+    }
+    return $r
+}
+
+proc fm::plugin::call {hook args} {
+    variable all
+    switch -- $hook {
+        pages {
+            set value [lindex $args 0]
+            foreach p $all { if {"pages" in [lindex $p 2]} { set value [run $p pages $value] } }
+            return $value
+        }
+        source - html {
+            lassign $args page value
+            foreach p $all { if {$hook in [lindex $p 2]} { set value [run $p $hook $page $value] } }
+            return $value
+        }
+        fence - link {
+            foreach p $all {
+                if {$hook ni [lindex $p 2]} { continue }
+                set r [run $p $hook {*}$args]
+                if {$r ne ""} { return $r }
+            }
+            return ""
+        }
+        head - files {
+            set out {}
+            foreach p $all {
+                if {$hook ni [lindex $p 2]} { continue }
+                set r [run $p $hook {*}$args]
+                if {$hook eq "head"} { append out $r } else { lappend out {*}$r }
+            }
+            return $out
+        }
+    }
+}

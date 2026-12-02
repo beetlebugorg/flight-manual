@@ -15,13 +15,15 @@ Use a ztcl with `ztcl::markdown`: a build of ztcl main at the commit of `.github
 | `ztcl build` | Makes `build/flight-manual`: one file with the runtime, `lib/`, and `styles/`. |
 | `node tests/search.test.mjs` | Checks the results of fixed queries on the search index of `tests/expected/basic/`. |
 | `ztcl --allow file,channels --tclsh tools/contrast.tcl styles/*/site.css` | Checks the contrast of each pair of colors of each built-in style. |
+| `ztcl --allow file,channels --tclsh tools/compare-sites.tcl OLD NEW` | Compares two built sites page for page, and checks each link of NEW. |
+| `tools/compare-ztcl.sh ZTCL PYTHON OUT` | Builds the ztcl docs site with `tools/build-docs.py` and with Flight Manual, and compares them ([docs/ztcl-site.md](docs/ztcl-site.md)). |
 | `tests/examples.sh` | Builds each site of `examples/` with `build/flight-manual` and compares the output with `tests/expected/`. `--update` writes the expected output again. |
 
 ## Rules
 
 1. Run `ztcl test` before each commit. The tests must pass.
 2. Keep the logic in `lib/`, with no access to the host, so the tests call it directly. `main.tcl` reads and writes the files, and does what the result of `lib/` says.
-3. Give the program only the capabilities of `ztcl.project`. A new capability is a decision of the owner.
+3. Give the program only the capabilities of `ztcl.project`: `file`, `channels`, and `interp` (for the child interpreters of the plugins). A new capability is a decision of the owner.
 4. A plugin of a site runs in a child interpreter with only the capabilities that its site file names.
 5. Keep the accessibility rules of the design. A style or a template cannot turn them off, and a check of the output fails when one breaks.
 6. Add no dependency outside ztcl. Copy no code from a project with a copyleft license. Credit each source in the docs.
