@@ -1,0 +1,15 @@
+# The contrast of the colors of a style sheet.
+source [file join [file dirname [info script]] .. lib contrast.tcl]
+
+test contrast-1 {the ratio of black and white is 21, and of a color with itself 1} -body {
+    list [format %.2f [fm::contrast::ratio #000 #ffffff]] [format %.2f [fm::contrast::ratio #777777 #777777]] [format %.2f [fm::contrast::ratio #767676 #fff]]
+} -result {21.00 1.00 4.54}
+
+test contrast-2 {the dark theme has the colors of the light theme that it does not change} -body {
+    fm::contrast::themes {:root { --bg: #FFF; --text: #111111; --size: 2px; }
+@media (prefers-color-scheme: dark) { :root { --bg: #000000; } }}
+} -result {light {bg #fff text #111111} dark {bg #000000 text #111111}}
+
+test contrast-3 {a pair below its least ratio is low, and a pair with a missing color is skipped} -body {
+    fm::contrast::check {:root { --bg: #ffffff; --text: #777777; --muted: #595959; --focus: #949494; }}
+} -result {{light text bg 4.48 4.5 low} {light muted bg 7.00 4.5 ok} {light focus bg 3.03 3 ok}}

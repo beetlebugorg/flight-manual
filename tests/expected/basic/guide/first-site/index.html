@@ -11,22 +11,69 @@
 <header class="top"><a class="logo" href="../../">Basic</a></header>
 <div class="docs">
 <nav class="menu" aria-label="Pages">
-<p class="group">Start</p>
+<details><summary>Start</summary>
 <ul>
 <li><a href="../../">Basic</a></li>
 <li><a href="../../install/">Install</a></li>
 </ul>
-<p class="group">Guide</p>
+</details>
+<details open><summary>Guide</summary>
 <ul>
 <li><a href="./" aria-current="page">A first site</a></li>
 </ul>
+</details>
 </nav>
 <main id="content">
 <h1 id="a-first-site">A first site</h1>
 <p>Go back to <a href="../../">the start</a> or <a href="../../install/#check">install</a>.</p>
 <h2 id="the-site-file">The site file</h2>
 <p>The site file names the pages.</p>
+<pre><code class="language-tcl"><span class="tok-c"># A proc with a default value.</span>
+<span class="tok-k">proc</span> greet {{name <span class="tok-s">"pad"</span>}} {
+    <span class="tok-k">puts</span> <span class="tok-s">"Hello, $name"</span>
+    <span class="tok-k">return</span> <span class="tok-n">1</span>
+}
+</code></pre>
+<pre><code class="language-sh">flight-manual build <span class="tok-s">"$HOME/site"</span><span class="tok-c"> # the output folder</span>
+</code></pre>
+<blockquote class="alert tip">
+<p class="alert-title">Tip</p>
+<p>Put the site file at the top of the repository.</p>
+</blockquote>
+<h2 id="the-pages">The pages</h2>
+<p>A page is a Markdown file.</p>
+<h3 id="a-table">A table</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th scope="col">Key</th>
+<th scope="col">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>title</code></td>
+<td>The name of the site</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code class="language-json">{<span class="tok-p">"title"</span>: <span class="tok-s">"Basic"</span>, <span class="tok-p">"pages"</span>: <span class="tok-n">3</span>, <span class="tok-p">"draft"</span>: <span class="tok-n">false</span>}
+</code></pre>
+<nav class="pager" aria-label="Previous and next page">
+<a class="prev" rel="prev" href="../../install/"><span>Previous</span> Install</a>
+</nav>
 </main>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#the-site-file">The site file</a></li>
+<li><a href="#the-pages">The pages</a>
+<ul>
+<li><a href="#a-table">A table</a></li>
+</ul>
+</li>
+</ul>
+</nav>
 </div>
 
 </body></html>

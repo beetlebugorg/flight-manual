@@ -13,7 +13,9 @@
 # The build reads the site file, the list of pages, the style, and each
 # page. It renders each page with ztcl::markdown: a hook of the links
 # gives each link to a page or a file of the site its relative URL, and
-# a hook of the headings keeps the anchors and the title of the page.
+# a hook of the headings keeps the anchors, the title, and the table of
+# contents of the page, and a hook of the code blocks gives the highlight
+# of lib/highlight.tcl.
 # After the last page, it checks the anchor of each link to a page. The
 # result is a dict: `write` is a list of output paths and their text,
 # `copy` is a list of source paths and their output paths, and `pages`
@@ -131,11 +133,13 @@ proc fm::build::link {href} {
     return $href
 }
 
-# The hook of the headings: keeps the anchor and the first heading.
+# The hook of the headings: keeps the anchor, the first heading, and
+# the headings of level 2 and 3 for the table of contents.
 proc fm::build::heading {level text id} {
     variable st
     dict set st ids $id 1
     if {![dict exists $st title]} { dict set st title $text }
+    if {$level == 2 || $level == 3} { dict lappend st toc [list $level $text $id] }
     return $id
 }
 
@@ -151,24 +155,120 @@ proc fm::build::summary {body} {
     return $text
 }
 
-# The menu of the page PAGE.
+# The menu of the page PAGE. A group is a <details> element, open on
+# the page of one of its pages. A group "GROUP/PART" is a part of GROUP,
+# with a small heading in the group.
 proc fm::build::nav {list page} {
     set out ""
     set group ""
+    set part ""
     set open 0
+    set active ""
     foreach p $list {
-        if {$open == 0 || [dict get $p group] ne $group} {
-            if {$open} { append out "</ul>\n" }
-            set group [dict get $p group]
-            if {$group ne ""} { append out "<p class=\"group\">[esc $group]</p>\n" }
+        if {[dict get $p page] eq $page} { set active [lindex [split [dict get $p group] /] 0] }
+    }
+    foreach p $list {
+        set g [dict get $p group]
+        set i [string first / $g]
+        if {$i < 0} {
+            set head $g
+            set sub ""
+        } else {
+            set head [string range $g 0 [expr {$i - 1}]]
+            set sub [string range $g [expr {$i + 1}] end]
+        }
+        if {!$open || $head ne $group} {
+            if {$open} { append out [expr {$group eq "" ? "</ul>\n" : "</ul>\n</details>\n"}] }
+            set group $head
+            set part ""
+            if {$head ne ""} {
+                set state [expr {$head eq $active ? " open" : ""}]
+                append out "<details$state><summary>[esc $head]</summary>\n"
+            }
             append out "<ul>\n"
             set open 1
+        }
+        if {$sub ne $part} {
+            append out "</ul>\n<p class=\"part\">[esc $sub]</p>\n<ul>\n"
+            set part $sub
         }
         set current [expr {[dict get $p page] eq $page ? { aria-current="page"} : ""}]
         append out "<li><a href=\"[fm::url::rel $page [dict get $p page]]\"$current>[esc [dict get $p label]]</a></li>\n"
     }
-    if {$open} { append out "</ul>\n" }
+    if {$open} { append out [expr {$group eq "" ? "</ul>\n" : "</ul>\n</details>\n"}] }
+    return [string map {"<ul>\n</ul>\n" ""} $out]
+}
+
+# The table of contents of a page: its headings of level 2, each with
+# its headings of level 3. A page with less than two headings has none.
+proc fm::build::toc {heads} {
+    if {[llength $heads] < 2} { return "" }
+    set out "<nav class=\"toc\" aria-label=\"On this page\">\n<p class=\"toc-title\">On this page</p>\n<ul>\n"
+    set inner 0
+    set first 1
+    foreach h $heads {
+        lassign $h level text id
+        set item "<a href=\"#[esc $id]\">[esc $text]</a>"
+        if {$level == 3 && !$first} {
+            if {!$inner} { append out "\n<ul>\n" ; set inner 1 }
+            append out "<li>$item</li>\n"
+            continue
+        }
+        if {$inner} { append out "</ul>\n" ; set inner 0 }
+        if {!$first} { append out "</li>\n" }
+        append out "<li>$item"
+        set first 0
+    }
+    if {$inner} { append out "</ul>\n" }
+    append out "</li>\n</ul>\n</nav>\n"
     return $out
+}
+
+# The links to the previous and the next page of the list.
+proc fm::build::pager {list i} {
+    set out ""
+    set page [dict get [lindex $list $i] page]
+    if {$i > 0} {
+        set p [lindex $list [expr {$i - 1}]]
+        append out "<a class=\"prev\" rel=\"prev\" href=\"[fm::url::rel $page [dict get $p page]]\"><span>Previous</span> [esc [dict get $p label]]</a>\n"
+    }
+    if {$i + 1 < [llength $list]} {
+        set p [lindex $list [expr {$i + 1}]]
+        append out "<a class=\"next\" rel=\"next\" href=\"[fm::url::rel $page [dict get $p page]]\"><span>Next</span> [esc [dict get $p label]]</a>\n"
+    }
+    if {$out eq ""} { return "" }
+    return "<nav class=\"pager\" aria-label=\"Previous and next page\">\n$out</nav>\n"
+}
+
+# The admonitions of GitHub: a quote that starts with [!NOTE], [!TIP],
+# [!IMPORTANT], [!WARNING], or [!CAUTION] gets the class "alert KIND" and
+# a title. Its end is the end of the quote, so it needs no change.
+proc fm::build::alerts {body} {
+    set titles {NOTE Note TIP Tip IMPORTANT Important WARNING Warning CAUTION Caution}
+    set out ""
+    while {[regexp -indices {<blockquote>\n<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:\n|(</p>\n))} $body all kind only]} {
+        lassign $all s e
+        set k [string range $body {*}$kind]
+        set title "<p class=\"alert-title\">[dict get $titles $k]</p>\n"
+        set rest [expr {[lindex $only 0] >= 0 ? "" : "<p>"}]
+        append out [string range $body 0 [expr {$s - 1}]]
+        append out "<blockquote class=\"alert [string tolower $k]\">\n$title$rest"
+        set body [string range $body [expr {$e + 1}] end]
+    }
+    return $out$body
+}
+
+# The HTML changes of a page after the render: the head cells of a table
+# get scope="col", a table goes in a box that can scroll on a narrow
+# screen, and the admonitions get their class.
+proc fm::build::finish {body} {
+    set body [string map {
+        <th> {<th scope="col">}
+        {<th align=} {<th scope="col" align=}
+        <table> {<div class="table"><table>}
+        </table> </table></div>
+    } $body]
+    return [alerts $body]
 }
 
 # Builds the site of the site file TEXT. WHERE is its name in messages.
@@ -238,15 +338,17 @@ proc fm::build::site {text io {where site.fm}} {
         dict set st src $src
         dict set st page $page
         dict set st ids {}
+        dict set st toc {}
         dict unset st title
         if {[catch {
             ztcl::markdown html [{*}$io read $src] -ids 1 \
-                -link fm::build::link -heading fm::build::heading
+                -link fm::build::link -heading fm::build::heading \
+                -fence fm::highlight::fence
         } body]} {
             fault "$src: $body"
             continue
         }
-        set body [string map {<th> {<th scope="col">} {<th align=} {<th scope="col" align=}} $body]
+        set body [finish $body]
         dict set anchors $page [dict get $st ids]
         set title [expr {[dict exists $st title] ? [dict get $st title] : $stitle}]
         if {[dict get $p label] eq ""} { dict set p label $title }
@@ -256,6 +358,7 @@ proc fm::build::site {text io {where site.fm}} {
         dict set p title $title
         dict set p description $desc
         dict set p body $body
+        dict set p toc [toc [dict get $st toc]]
         lappend done $p
     }
     if {![info exists done]} { set done {} }
@@ -269,7 +372,9 @@ proc fm::build::site {text io {where site.fm}} {
         }
     }
 
+    set i -1
     foreach p $done {
+        incr i
         set page [dict get $p page]
         set root [fm::url::rel $page ""]
         if {$root eq "./"} { set root "" }
@@ -277,7 +382,8 @@ proc fm::build::site {text io {where site.fm}} {
         set full [expr {$title eq $stitle ? [esc $title] : "[esc $title] · [esc $stitle]"}]
         set slots [dict create \
             site [esc $stitle] title [esc $title] root $root lang $lang \
-            url [esc $url$page] nav [nav $done $page] content [dict get $p body]]
+            url [esc $url$page] nav [nav $done $page] content [dict get $p body] \
+            toc [dict get $p toc] pager [pager $done $i]]
         set head "<!doctype html>\n<html lang=\"$lang\"><head><meta charset=\"utf-8\">\n"
         append head "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
         append head "<title>$full</title>\n"
@@ -299,6 +405,6 @@ proc fm::build::site {text io {where site.fm}} {
         return -code error -errorcode {FM BUILD} [join [lsort -unique $errors] \n]
     }
     set pages {}
-    foreach p $done { lappend pages [dict remove $p body] }
+    foreach p $done { lappend pages [dict remove $p body toc] }
     return [dict create write $write copy $copy pages $pages]
 }

@@ -24,9 +24,38 @@ A template is HTML with slots, such as `{{title}}`. A slot has no logic. The bui
 | `{{title}}` | The title of the page: its first heading, or the title of the site. |
 | `{{site}}` | The title of the site. |
 | `{{root}}` | The relative link to the top of the site, such as `../`. It is empty on a page at the top. |
-| `{{nav}}` | The menu: a `<ul>` for each group of the list of pages, after a `<p class="group">` with the name of the group. The link of the page has `aria-current="page"`. |
+| `{{nav}}` | The menu (below). |
+| `{{toc}}` | The table of contents of the page: a `<nav class="toc" aria-label="On this page">` with the headings of level 2, each with its headings of level 3. It is empty on a page with less than two such headings. |
+| `{{pager}}` | The links to the previous and the next page of the list: a `<nav class="pager">` with `<a class="prev" rel="prev">` and `<a class="next" rel="next">`. Each link has a `<span>` with the word Previous or Next, then the label of the page. |
 | `{{lang}}` | The value of the key `lang`. |
 | `{{url}}` | The full URL of the page. |
+
+## The menu
+
+The menu has the pages of the list in their order. The pages before the first group are a `<ul>`. Each group is a `<details>` element with the name of the group in its `<summary>` and its pages in a `<ul>`. The group of the current page is open. A group with the name `GROUP/PART` is a part of `GROUP`: its pages are in the `<details>` of `GROUP`, after a `<p class="part">` with the name `PART`. The link of the current page has `aria-current="page"`. The menu needs no script.
+
+## The content
+
+The build changes the HTML of `ztcl::markdown` in these places:
+
+- Each head cell of a table is `<th scope="col">`, and each table is in a `<div class="table">`, so a wide table can scroll.
+- A quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, or `[!CAUTION]`, as on GitHub, is `<blockquote class="alert KIND">`, with a `<p class="alert-title">` that has the kind as a word, such as Note.
+- A fenced code block in Tcl (`tcl`), the shell (`sh`, `bash`, `shell`, `console`, or `zsh`), Zig (`zig`), or JSON (`json`) has its tokens in `<span>` elements with a class: `tok-c` a comment, `tok-s` a string, `tok-k` a keyword, `tok-n` a number or a literal, `tok-v` a variable or a builtin of Zig, and `tok-p` the key of a JSON object. A block in another language has no spans.
+
+## The colors
+
+The style sheet of `modern` has its colors in custom properties of `:root`, and a second set in `@media (prefers-color-scheme: dark)`. So a page has a light and a dark theme with no script. `tools/contrast.tcl` checks each pair of a text color and its background in both themes: 4.5 to 1 or more for text, and 3 to 1 or more for the focus ring and the lines of the admonitions (WCAG 2.2 AA). It checks these properties when a style sheet has them:
+
+| Text | Background |
+|---|---|
+| `--text`, `--muted`, `--link` | `--bg` |
+| `--code-text`, `--text`, `--muted`, `--link`, and the token colors `--tok-c`, `--tok-s`, `--tok-k`, `--tok-n`, `--tok-v`, `--tok-p` | `--code-bg` |
+| `--text`, `--link` | `--note-bg`, `--warn-bg` |
+| `--focus`, `--note-line`, `--warn-line` (3 to 1) | `--bg` |
+
+```sh
+ztcl --allow file,channels --tclsh tools/contrast.tcl styles/modern/site.css
+```
 
 ## The rules of the page template
 

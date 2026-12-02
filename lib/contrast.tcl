@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: MIT
+#
+# The contrast of the colors of a style sheet, with no access to the
+# host. `themes` reads the custom properties with a color value (#rgb or
+# #rrggbb) of the block :root, and of the block :root in
+# @media (prefers-color-scheme: dark). The dark theme has the colors of
+# the light theme that it does not change. `check` measures each pair of
+# `pairs` in each theme with the contrast ratio of WCAG 2.2: text needs
+# 4.5 to 1, and a line of a control or of the focus needs 3 to 1. A pair
+# with a property that the sheet does not have is skipped.
+
+namespace eval fm::contrast {
+    # The foreground, the background, and the least ratio of each pair.
+    variable pairs {
+        text bg 4.5   muted bg 4.5   link bg 4.5
+        code-text code-bg 4.5   link code-bg 4.5   muted code-bg 4.5   text code-bg 4.5
+        tok-c code-bg 4.5   tok-s code-bg 4.5   tok-k code-bg 4.5
+        tok-n code-bg 4.5   tok-v code-bg 4.5   tok-p code-bg 4.5
+        text note-bg 4.5   link note-bg 4.5   text warn-bg 4.5   link warn-bg 4.5
+        focus bg 3   note-line bg 3   warn-line bg 3
+    }
+}
+
+# The custom properties with a color in the body of a CSS block.
+proc fm::contrast::colors {block} {
+    set out {}
+    foreach {- name value} [regexp -all -inline -- {--([A-Za-z0-9-]+)\s*:\s*(#[0-9A-Fa-f]{3,6})\s*;} $block] {
+        dict set out $name [string tolower $value]
+    }
+    return $out
+}
+
+proc fm::contrast::themes {css} {
+    set light {}
+    set dark {}
+    set media [string first "prefers-color-scheme: dark" $css]
+    set head [expr {$media < 0 ? $css : [string range $css 0 [expr {$media - 1}]]}]
+    if {[regexp {:root\s*\{([^\}]*)\}} $head -> block]} { set light [colors $block] }
+    if {$media >= 0 && [regexp {:root\s*\{([^\}]*)\}} [string range $css $media end] -> block]} {
+        set dark [dict merge $light [colors $block]]
+    }
+    set out [dict create light $light]
+    if {[dict size $dark]} { dict set out dark $dark }
+    return $out
+}
+
+# The relative luminance of a color #rgb or #rrggbb.
+proc fm::contrast::luminance {hex} {
+    set hex [string range $hex 1 end]
+    if {[string length $hex] == 3} { regsub -all {(.)} $hex {\1\1} hex }
+    set sum 0.0
+    foreach weight {0.2126 0.7152 0.0722} i {0 2 4} {
+        set c [expr {[scan [string range $hex $i [expr {$i + 1}]] %x] / 255.0}]
+        set c [expr {$c <= 0.04045 ? $c / 12.92 : pow(($c + 0.055) / 1.055, 2.4)}]
+        set sum [expr {$sum + $weight * $c}]
+    }
+    return $sum
+}
+
+proc fm::contrast::ratio {a b} {
+    set la [luminance $a]
+    set lb [luminance $b]
+    if {$la < $lb} { lassign [list $la $lb] lb la }
+    return [expr {($la + 0.05) / ($lb + 0.05)}]
+}
+
+# Each pair of each theme: a list of the theme, the foreground, the
+# background, the ratio with two decimals, the least ratio, and ok or low.
+proc fm::contrast::check {css} {
+    variable pairs
+    set out {}
+    dict for {theme colors} [themes $css] {
+        foreach {fg bg min} $pairs {
+            if {![dict exists $colors $fg] || ![dict exists $colors $bg]} { continue }
+            set r [ratio [dict get $colors $fg] [dict get $colors $bg]]
+            lappend out [list $theme $fg $bg [format %.2f $r] $min [expr {$r >= $min ? "ok" : "low"}]]
+        }
+    }
+    return $out
+}
