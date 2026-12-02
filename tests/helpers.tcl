@@ -4,12 +4,13 @@
 # file access of a build (see the top of lib/build.tcl). The files of a
 # fake site are a dict of paths and their text.
 
-foreach f {cli url sitefile template highlight search build} {
+foreach f {cli url sitefile template highlight search plugin build} {
     source [file join [file dirname [info script]] .. lib $f.tcl]
 }
 
 namespace eval fake {
     variable fs {}
+    variable count 0
     # The built-in style modern of the fake: a page template with the
     # rules of the design, and a style sheet.
     variable modern {
@@ -30,6 +31,7 @@ proc fake::site {files} {
 proc fake::io {op args} {
     variable fs
     set p [lindex $args 0]
+    if {[string match site:* $p]} { set p [string range $p 5 end] }
     switch -- $op {
         read { return [dict get $fs $p] }
         kind {
@@ -38,7 +40,21 @@ proc fake::io {op args} {
             return ""
         }
         files {
-            return [lsort [lmap k [dict keys $fs] { if {[string match $p/* $k]} { set k } else continue }]]
+            set pre [expr {[string match site:* [lindex $args 0]] ? "site:" : ""}]
+            return [lsort [lmap k [dict keys $fs] { if {[string match $p/* $k]} { string cat $pre $k } else continue }]]
+        }
+        plugin {
+            # A plugin runs in a namespace of its own, with the aliases
+            # fm::read and fm::files of the capability file.
+            lassign $args name text allow
+            set ns ::fake::plugin[incr ::fake::count]
+            namespace eval ${ns}::fm {}
+            if {"file" in $allow} {
+                proc ${ns}::fm::read {p} { fake::io read $p }
+                proc ${ns}::fm::files {p} { fake::io files $p }
+            }
+            namespace eval $ns $text
+            return [list namespace eval $ns]
         }
     }
 }

@@ -5,20 +5,21 @@ The program `flight-manual` has these commands. A command that is not ready give
 ## build
 
 ```sh
-flight-manual build ?-site FILE? OUT
+flight-manual build ?-site FILE? ?-root DIR? OUT
 ```
 
-Builds the site of the site file `FILE` into the folder `OUT`. With no `-site`, the site file is `site.fm` in the current folder. Each path of the site file is relative to the folder of the site file.
+Builds the site of the site file `FILE` into the folder `OUT`. With no `-site`, the site file is `site.fm` in the current folder. `-root` names the source folder: the folder of the pages and the assets. The default is the folder of the site file. [The site file](site-file.md) says which path is relative to which folder.
 
 The build:
 
 1. Reads the site file ([The site file](site-file.md)) and the list of pages.
-2. Reads each page with `ztcl::markdown`, with the GitHub extensions: tables, task lists, strike text, and autolinks. Raw HTML in a page goes out as text.
+2. Runs the plugins of the site ([Plugins](plugins.md)), and reads each page with `ztcl::markdown`, with the GitHub extensions: tables, task lists, strike text, and autolinks. Raw HTML in a page goes out as text.
 3. Gives each heading an anchor (`id`) from its text.
 4. Adds the highlight of code, the admonitions, and the boxes of tables ([Templates](templates.md#the-content)).
 5. Writes each page as `PATH/index.html` of `OUT`, or as `PATH` for a page path that ends with `.html`, through the page template of the style ([Templates](templates.md)).
 6. Writes the search page `search/`, the index `search.json`, and the script `assets/search.js` ([Search](search.md)).
-7. Copies the files of the style to `OUT/assets/`, and the files of the key `assets`.
+7. Writes `sitemap.xml` with the URL of each page, and `llms.txt` and `llms-full.txt` when the site file has a `summary`.
+8. Copies the files of the style to `OUT/assets/`, and the files of the key `assets`.
 
 A link of a page goes to one of these targets:
 
@@ -28,6 +29,7 @@ A link of a page goes to one of these targets:
 | `#anchor` | The anchor of the same page. |
 | A file that the build copies | The relative link to the copy. |
 | A URL of the site (it starts with the key `url`) | The relative link to its page or file. |
+| A file of the source folder that is not part of the site, with the key `repo` | The page of the file in the repository. |
 | A URL with a scheme, such as `https:`, or a link that starts with `/` | The same link. |
 
 Each other link is an error. A link to an anchor that the page does not have is an error. The build gives each fault of each page, and then stops with the exit code 1. It writes no file when it finds a fault.

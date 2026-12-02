@@ -59,3 +59,10 @@ test sitefile-5 {each fault of a list of pages names its line} -body {
 test sitefile-6 {the value of pages names a file when it is one word that ends with .fm} -body {
     lmap v {docs/pages.fm "a.md b.md" "pages.fm\n"} { fm::sitefile::pagesfile $v }
 } -result {1 0 0}
+
+test sitefile-7 {the kinds of search} -body {
+    lmap v {json 1 0 sqlite} {
+        if {[catch {dict get [fm::sitefile::parse "format 1\ntitle a\nurl https://a.b/\nsearch $v"] search} r]} { set r }
+        set r
+    }
+} -result {1 1 0 {site.fm:4: search must be json, 1, or 0}}

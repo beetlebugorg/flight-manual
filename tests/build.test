@@ -11,7 +11,7 @@ test build-1 {each Markdown file of docs/ is a page when the site file has no li
     }
     set r [fake::build $site]
     list [dict keys [dict get $r write]] [dict get $r copy] [lmap p [dict get $r pages] { dict get $p page }]
-} -result {{guide/fuel/index.html index.html search/index.html search.json} {fm:styles/modern/site.css assets/site.css fm:web/search.js assets/search.js} {guide/fuel/ {} search/}}
+} -result {{guide/fuel/index.html index.html search/index.html search.json sitemap.xml} {fm:styles/modern/site.css assets/site.css fm:web/search.js assets/search.js} {guide/fuel/ {} search/}}
 
 test build-2 {a page has lang, its title, the meta description, the canonical link, and the style sheet} -body {
     fake::site { docs/guide/fuel.md "# Fuel & oxygen\n\nThe *fuel* of the \"pad\".\n" }
@@ -207,4 +207,91 @@ test build-15 {search 0 turns the search off, and a page with the path search/ i
     fake::site { docs/index.md "# Pad\n" docs/search.md "# Find\n" }
     set off [fake::build "$site\nsearch 0"]
     list [dict keys [dict get $off write]] [fake::build $site]
-} -result {{index.html search/index.html} {error: site.fm: the page path search/ is the page of the search: give the page another path}}
+} -result {{index.html search/index.html sitemap.xml} {error: site.fm: the page path search/ is the page of the search: give the page another path}}
+
+test build-16 {the hooks of a plugin: pages, source, fence, link, html, head, and files} -body {
+    fake::site {
+        docs/index.md "# Pad\n\nOLD [x](go:fuel) [y](https://a.b/pad/extra/#top)\n\n```note\nhot\n```\n"
+        p.tcl {
+            proc pages {list} {
+                lappend list [dict create src "" page extra/ body {<h1 id="top">Extra</h1>} menu 0 head {<meta name="x" content="1">}]
+            }
+            proc source {page text} { string map {OLD NEW} $text }
+            proc fence {page info text} {
+                if {$info ne "note"} { return "" }
+                return "<aside>[string trim $text]</aside>\n"
+            }
+            proc link {page href} { expr {[string match go:* $href] ? "[string range $href 3 end]/" : ""} }
+            proc html {page body} { return "$body<p>[dict get $page page]!</p>" }
+            proc head {page} { return "<meta name=\"p\" content=\"[dict get $page page]\">\n" }
+            proc files {} { list robots.txt "User-agent: *\n" }
+        }
+    }
+    set r [fake::build "$site\nplugins p.tcl\nsearch 0"]
+    set index [fake::out $r index.html]
+    set extra [fake::out $r extra/index.html]
+    list [lindex [regexp -inline {<main id="content">.*</main>} $index] 0] \
+        [regexp -all -inline {<meta name="[px]"[^>]*>} $extra] [fake::out $r robots.txt] \
+        [regexp -inline {<title>[^<]*</title>} $extra] [string match *extra/* [regexp -inline {<nav aria-label="Pages">.*?</nav>} $extra]]
+} -result {{<main id="content"><h1 id="pad">Pad</h1>
+<p>NEW <a href="fuel/">x</a> <a href="extra/#top">y</a></p>
+<aside>hot</aside>
+<p>!</p></main>} {{<meta name="p" content="extra/">} {<meta name="x" content="1">}} {User-agent: *
+} {{<title>Extra · Pad</title>}} 0}
+
+test build-17 {a plugin with allow file reads the files, and an error of a hook names the plugin} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        data.txt "Fuel"
+        p.tcl { proc html {page body} { return "$body[fm::read data.txt]" } }
+        q.tcl { proc html {page body} { error "no fuel" } }
+    }
+    list [string match *Fuel* [fake::out [fake::build "$site\nplugins p.tcl\nallow file"] index.html]] \
+        [fake::build "$site\nplugins q.tcl"]
+} -result {1 {error: docs/index.md: q.tcl: html: no fuel}}
+
+test build-18 {a link to a file of the source tree goes to the repository with repo, and is an error with no repo} -body {
+    fake::site {
+        docs/index.md "# Pad\n\n[a](../tools/x.tcl#L2) [b](../tools)\n"
+        tools/x.tcl "x"
+    }
+    list [lindex [regexp -inline {<p>.*</p>} [fake::out [fake::build "$site\nrepo https://g.h/o/r\nbranch dev"] index.html]] 0] \
+        [fake::build $site]
+} -result {{<p><a href="https://g.h/o/r/blob/dev/tools/x.tcl#L2">a</a> <a href="https://g.h/o/r/tree/dev/tools">b</a></p>} {error: docs/index.md: link to a file that is not a page or a file of the site: ../tools
+docs/index.md: link to a file that is not a page or a file of the site: ../tools/x.tcl#L2}}
+
+test build-19 {sitemap.xml, and llms.txt and llms-full.txt with a summary} -body {
+    fake::site { docs/index.md "# Pad\n\nThe pad.\n" docs/fuel.md "# Fuel\n" }
+    set r [fake::build "$site\nsummary {A pad.}\nsearch 0\npages {\ndocs/index.md\ngroup More\ndocs/fuel.md\n}"]
+    list [fake::out $r sitemap.xml] [fake::out $r llms.txt] [fake::out $r llms-full.txt]
+} -result {{<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://a.b/pad/</loc></url>
+<url><loc>https://a.b/pad/fuel/</loc></url>
+</urlset>
+} {# Pad
+
+> A pad.
+
+- [Pad](https://a.b/pad/)
+
+## More
+
+- [Fuel](https://a.b/pad/fuel/)
+} {# Pad
+
+> A pad.
+
+
+
+<!-- https://a.b/pad/ -->
+
+# Pad
+
+The pad.
+
+
+<!-- https://a.b/pad/fuel/ -->
+
+# Fuel
+}}

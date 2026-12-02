@@ -13,6 +13,6 @@ test cli-3 {each bad command line is an error} -body {
     lmap argv {{} nope {version x} {help x} build {build a b} {build -x a} {build -site}} { dict get [fm::cli::parse $argv] do }
 } -result {error error error error error error error error}
 
-test cli-4 {build reads the site file of -site, or site.fm} -body {
-    list [fm::cli::parse {build out}] [fm::cli::parse {build -site docs/site.fm out}]
-} -result {{do build site site.fm out out} {do build site docs/site.fm out out}}
+test cli-4 {build reads the site file of -site, or site.fm, and the sources of -root} -body {
+    list [fm::cli::parse {build out}] [fm::cli::parse {build -site docs/site.fm -root ../src out}]
+} -result {{do build site site.fm root {} out out} {do build site docs/site.fm root ../src out out}}

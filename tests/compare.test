@@ -1,0 +1,22 @@
+# The parts of a page that tools/compare-sites.tcl compares.
+source [file join [file dirname [info script]] helpers.tcl]
+source [file join [file dirname [info script]] .. lib compare.tcl]
+
+test compare-1 {the headings of <main>, with plain text} -body {
+    fm::compare::headings {<h2>Menu</h2><main id="c"><h1 id="a">A &amp; <code>b</code></h1>
+<h3 id="x">X
+  y</h3></main>}
+} -result {{1 a {A & b}} {3 x {X y}}}
+
+test compare-2 {the links of a page, and the relative targets to check} -body {
+    set html {<link rel="stylesheet" href="../a.css"><a class="k" href="x/#y">1</a> <a href="https://e.f">2</a> <img src="i.png"> <a href="#t&amp;u">3</a>}
+    list [fm::compare::links $html] [fm::compare::targets $html]
+} -result {{x/#y https://e.f #t&u} {../a.css x/#y i.png #t&u}}
+
+test compare-3 {a relative link resolves to a file and an anchor} -body {
+    lmap u {../install/#check ./ #top ../ img/a.png ..} { fm::compare::resolve guide/index.html $u }
+} -result {{install/index.html check} {guide/index.html {}} {guide/index.html top} {index.html {}} {guide/img/a.png {}} {index.html {}}}
+
+test compare-4 {diff counts each copy of an item} -body {
+    fm::compare::diff {a b b c} {b c c d}
+} -result {{- a} {- b} {+ c} {+ d}}
