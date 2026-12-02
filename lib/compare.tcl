@@ -87,3 +87,74 @@ proc fm::compare::diff {a b} {
     }
     return $out
 }
+
+# The path of a link from the page FILE, as a path from the top of the
+# site with no "index.html" at its end, for the compare of a full URL of
+# the site and a relative link. A link with a scheme that is not below
+# URL gives "".
+proc fm::compare::sitepath {file href url} {
+    set frag ""
+    regexp {^([^#]*)(#.*)?$} $href -> href frag
+    if {$url ne "" && [string first $url $href] == 0} {
+        set path [string range $href [string length $url] end]
+    } elseif {[regexp {^[a-zA-Z][a-zA-Z0-9+.-]*:} $href] || [string match /* $href]} {
+        return ""
+    } else {
+        set path [fm::url::join [fm::url::dir $file] $href]
+        if {[string index $href end] eq "/" && $path ne ""} { append path / }
+    }
+    regsub {(^|/)index\.html$} $path {\1} path
+    return $path$frag
+}
+
+# Sorts the link differences of the page FILE (the lines of `diff`) into
+# the two kinds that Flight Manual makes on purpose, and the rest:
+#
+#   relative  a full URL of the site in OLD ("- URL") and the relative
+#             link to the same file in NEW ("+ HREF"). URL is the key url
+#             of the site.
+#   autolink  a link in NEW to a URL that is text on the page of OLD: a
+#             bare URL that the autolinks of GFM make a link. A bare URL
+#             of the site is a relative link in NEW.
+#
+# It gives a dict with the keys relative, autolink, and other, each a
+# list of lines.
+proc fm::compare::explain {file lines url oldhtml} {
+    set minus {}
+    set plus {}
+    foreach l $lines {
+        if {[string match "- *" $l]} { lappend minus [string range $l 2 end] } else { lappend plus [string range $l 2 end] }
+    }
+    set out [dict create relative {} autolink {} other {}]
+    foreach m $minus {
+        set want [sitepath $file $m $url]
+        set hit -1
+        if {$url ne "" && [string first $url $m] == 0} {
+            set i 0
+            foreach p $plus {
+                if {![string match *:* [lindex [split $p #] 0]] && [sitepath $file $p $url] eq $want} { set hit $i; break }
+                incr i
+            }
+        }
+        if {$hit >= 0} {
+            dict lappend out relative "- $m" "+ [lindex $plus $hit]"
+            set plus [lreplace $plus $hit $hit]
+        } else {
+            dict lappend out other "- $m"
+        }
+    }
+    set text [plain $oldhtml]
+    foreach p $plus {
+        # A bare URL of the site is a relative link in NEW: compare its
+        # full URL with the text.
+        set full $p
+        if {$url ne "" && ![regexp {^[a-zA-Z][a-zA-Z0-9+.-]*:} $p]} { set full $url[sitepath $file $p $url] }
+        set bare [regsub {^https?://} $full ""]
+        if {[regexp {^https?://} $full] && ([string first $full $text] >= 0 || [string first $bare $text] >= 0)} {
+            dict lappend out autolink "+ $p"
+        } else {
+            dict lappend out other "+ $p"
+        }
+    }
+    return $out
+}

@@ -20,3 +20,10 @@ test compare-3 {a relative link resolves to a file and an anchor} -body {
 test compare-4 {diff counts each copy of an item} -body {
     fm::compare::diff {a b b c} {b c c d}
 } -result {{- a} {- b} {+ c} {+ d}}
+
+test compare-5 {the link differences that Flight Manual makes on purpose} -body {
+    set old {<main><p>See https://a.b/x and https://e.org/ and www.w.org now.</p></main>}
+    set lines {{- https://a.b/site/play/} {+ ../play/} {+ https://e.org/} {+ http://www.w.org} {+ ../x} {- https://a.b/site/gone/} {+ ../other/}}
+    set e [fm::compare::explain guide/index.html $lines https://a.b/site/ $old]
+    list [dict get $e relative] [dict get $e autolink] [dict get $e other]
+} -result {{{- https://a.b/site/play/} {+ ../play/}} {{+ https://e.org/} {+ http://www.w.org}} {{- https://a.b/site/gone/} {+ ../x} {+ ../other/}}}
