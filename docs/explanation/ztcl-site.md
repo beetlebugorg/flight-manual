@@ -51,3 +51,5 @@ What differs and is not in the compare:
 - `llms-full.txt` has no Markdown of the reference pages, and `llms.txt` has no part "For agents".
 - The `<title>` of a reference page has no words "Tcl command", and a page of the course has no class `course` on its `<body>`.
 - The checks of the repository of ztcl, such as the table of capabilities of `SECURITY.md`, stay in ztcl.
+
+Next: [Flight Manual](../README.md), the start of the docs.

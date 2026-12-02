@@ -56,3 +56,5 @@ FILE ?PATH? ?LABEL?
 A word with spaces goes in quotes or braces, as in Tcl. The line `group NAME` starts a group of the menu, and each page after it is in the group. A file or a page path can be in the list one time.
 
 The order of the list is the order of the menu.
+
+Next: [Styles and templates](templates.md).

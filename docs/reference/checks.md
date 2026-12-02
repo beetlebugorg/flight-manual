@@ -26,3 +26,5 @@ flight-manual: warning: docs/index.md: the heading h3 "Deep" skips a level after
 ```
 
 These checks are the base of the accessibility work of the design. A check of the built pages in a browser (`flight-manual check`) is a later stage.
+
+Next: [How a build works](../explanation/build.md).
