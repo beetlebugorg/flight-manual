@@ -44,10 +44,13 @@ ztcl --allow file,channels --tclsh tools/compare-sites.tcl OLD NEW -url https://
 
 The tool lists the pages of only one site, and for each page the headings and the links that differ. It checks each link and each anchor of the new site. `-url` gives the URL of the site.
 
-Two kinds of link differences are on purpose, and the tool counts them apart:
+Three kinds of link differences are on purpose, and the tool counts them apart:
 
-- A full URL of the site in the old site is a relative link in the new site, to the same file.
+- A link of the old site is a relative link in the new site, to the same file: a full URL of the site, or `index.html` that is `./` in the new site.
 - A bare URL of the text, such as `https://example.com/`, is a link in the new site (the autolinks of GitHub Markdown).
+- The skip link `#content` of the new site.
+
+The anchor of a heading follows the rule of GitHub: `## v0.3.0` has the anchor `v030`. A generator with another rule gives other anchors, and the tool lists them as heading differences.
 
 Fix each other difference, or write down why it stays, before the new generator replaces the old one. The tool exits with 1 while a difference of another kind or a dead link is left.
 

@@ -523,7 +523,10 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
             }
             if {[catch {
                 set md [fm::plugin::call source $p [{*}$io read $src]]
-                set body [ztcl::markdown html $md -ids 1 \
+                # With html keep, the tag filter of GFM is off too, so that an
+                # <iframe> or a <script> of the page stays.
+                set gfm [expr {[dict get $site html] eq "keep" ? {table tasklist strike autolink} : 1}]
+                set body [ztcl::markdown html $md -ids 1 -html [dict get $site html] -gfm $gfm \
                     -link fm::build::link -heading fm::build::heading \
                     -fence fm::build::fence]
                 set body [fm::plugin::call html $p [finish $body]]

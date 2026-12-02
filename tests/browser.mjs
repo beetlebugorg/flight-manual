@@ -154,6 +154,12 @@ for (const page of pages) {
     })()`);
     check(`${at}: no part wider than the screen`, wide === "", wide);
     colors[`${page} ${v.name}`] = await js(`getComputedStyle(document.body).color + " on " + getComputedStyle(document.body).backgroundColor`);
+    // The picture is of the page as it loads, before the keys move the
+    // focus and the scroll position.
+    if (shots) {
+      const r = await send("Page.captureScreenshot", { format: "png" });
+      writeFileSync(join(shots, `${(page || "index").replace(/[/]/g, "_")}-${v.name}.png`), Buffer.from(r.result.data, "base64"));
+    }
     if (v.name !== "dark") {
       await js("document.activeElement && document.activeElement.blur()");
       await key("Tab", "Tab", 9);
@@ -173,10 +179,6 @@ for (const page of pages) {
         const there = await js(`(() => { const t = document.getElementById(${JSON.stringify(first.slice(1))}); return !!t && (location.hash === ${JSON.stringify(first)}) && t.getBoundingClientRect().top < innerHeight; })()`);
         check(`${at}: Enter on the skip link goes to the main part`, there === true, String(there));
       }
-    }
-    if (shots) {
-      const r = await send("Page.captureScreenshot", { format: "png" });
-      writeFileSync(join(shots, `${(page || "index").replace(/[/]/g, "_")}-${v.name}.png`), Buffer.from(r.result.data, "base64"));
     }
   }
   check(`${page || "/"}: the dark view has other colors`, colors[`${page} light`] !== colors[`${page} dark`], colors[`${page} light`]);

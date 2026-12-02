@@ -335,3 +335,10 @@ test build-22 {the built-in style beetlebug comes from styles/beetlebug of Fligh
     set html [fake::out [fake::build "$site\nstyle beetlebug"] index.html]
     list [string match {*<details class="bb-switch">*} $html] [regexp -all -inline {assets/[a-z]+\.(?:css|js)} $html]
 } -result {1 assets/site.css}
+
+test build-23 {raw HTML of a page is text, and HTML with html keep} -body {
+    fake::site { docs/index.md "# Pad\n\n<div class=\"x\">hi</div>\n\n<p><iframe src=\"d/\"></iframe></p>\n" }
+    lmap v {escape keep} {
+        regexp -all -inline {[^\n]*(?:hi|iframe)[^\n]*} [fake::out [fake::build "$site\nhtml $v"] index.html]
+    }
+} -result {{{&lt;div class=&quot;x&quot;&gt;hi&lt;/div&gt;} {&lt;p&gt;&lt;iframe src=&quot;d/&quot;&gt;&lt;/iframe&gt;&lt;/p&gt;}} {{<div class="x">hi</div>} {<p><iframe src="d/"></iframe></p>}}}

@@ -66,3 +66,12 @@ test sitefile-7 {the kinds of search} -body {
         set r
     }
 } -result {1 1 0 {site.fm:4: search must be json, 1, or 0}}
+
+test sitefile-8 {the key html: escape, keep, or an error} -body {
+    set r [list [dict get [fm::sitefile::parse "format 1\ntitle a\nurl https://a.b/"] html]]
+    foreach v {keep raw} {
+        if {[catch {dict get [fm::sitefile::parse "format 1\ntitle a\nurl https://a.b/\nhtml $v"] html} x]} { set x }
+        lappend r $x
+    }
+    set r
+} -result {escape keep {site.fm:4: html must be escape or keep}}

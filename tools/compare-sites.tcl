@@ -11,11 +11,11 @@
 # page (http-equiv="refresh") is a page, and its links are checked. -show
 # gives the most lines of each kind (default 20).
 #
-# The link differences of two kinds are explained, and the tool counts
+# The link differences of three kinds are explained, and the tool counts
 # them apart from the rest (fm::compare::explain): a full URL of the
-# site that NEW writes as a relative link (with -url, the URL of the
-# site), and a bare URL of the text that NEW makes a link (the autolinks
-# of GFM). The exit code is 1 when NEW has a dead link or a link
+# site (with -url) or index.html that NEW writes as a relative link, a
+# bare URL of the text that NEW makes a link (the autolinks of GFM), and
+# the skip link of NEW. The exit code is 1 when NEW has a dead link or a link
 # difference that is not explained.
 
 set here [file dirname [info script]]
@@ -79,6 +79,7 @@ set hdiff {}
 set ldiff {}
 set lrel {}
 set lauto {}
+set lskip {}
 set hpages 0
 set lpages 0
 foreach p $both {
@@ -94,14 +95,16 @@ foreach p $both {
         set e [fm::compare::explain $p $d $url $x]
         foreach l [dict get $e relative] { lappend lrel "$p: $l" }
         foreach l [dict get $e autolink] { lappend lauto "$p: $l" }
+        foreach l [dict get $e skip] { lappend lskip "$p: $l" }
         if {[llength [dict get $e other]]} { incr lpages }
         foreach l [dict get $e other] { lappend ldiff "$p: $l" }
     }
 }
 puts "pages with other headings: $hpages"
 report "heading differences (- $old, + $new)" $hdiff
-report "explained: a full URL of the site as a relative link (pairs of - and +)" $lrel
+report "explained: a link to the same file in another form, such as a full URL of the site or index.html (pairs of - and +)" $lrel
 report "explained: a bare URL of the text as a link (GFM autolinks)" $lauto
+report "explained: the skip link to the main part" $lskip
 puts "pages with other links: $lpages"
 report "link differences not explained (- $old, + $new)" $ldiff
 

@@ -27,3 +27,9 @@ test compare-5 {the link differences that Flight Manual makes on purpose} -body 
     set e [fm::compare::explain guide/index.html $lines https://a.b/site/ $old]
     list [dict get $e relative] [dict get $e autolink] [dict get $e other]
 } -result {{{- https://a.b/site/play/} {+ ../play/}} {{+ https://e.org/} {+ http://www.w.org}} {{- https://a.b/site/gone/} {+ ../x} {+ ../other/}}}
+
+test compare-6 {index.html and ./ are the same file, and the skip link is explained} -body {
+    set lines {{- index.html} {- tools.html} {+ #content} {+ ./} {+ https://e.org/t}}
+    set e [fm::compare::explain a.html $lines https://a.b/site/ <main></main>]
+    list [dict get $e relative] [dict get $e skip] [dict get $e other]
+} -result {{{- index.html} {+ ./}} {{+ #content}} {{- tools.html} {+ https://e.org/t}}}
