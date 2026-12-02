@@ -19,5 +19,7 @@ jobs:
           ztcl build
           ./build/flight-manual version
           ./build/flight-manual help | head -1 | grep -q '^usage: flight-manual'
+      - name: Check the contrast of the colors of each built-in style
+        run: ztcl --allow file,channels --tclsh tools/contrast.tcl styles/*/site.css
       - name: Build each example and compare it with the expected output
         run: tests/examples.sh

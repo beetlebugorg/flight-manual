@@ -15,8 +15,9 @@ The build:
 1. Reads the site file ([The site file](site-file.md)) and the list of pages.
 2. Reads each page with `ztcl::markdown`, with the GitHub extensions: tables, task lists, strike text, and autolinks. Raw HTML in a page goes out as text.
 3. Gives each heading an anchor (`id`) from its text.
-4. Writes each page as `PATH/index.html` of `OUT`, or as `PATH` for a page path that ends with `.html`, through the page template of the style ([Templates](templates.md)).
-5. Copies the files of the style to `OUT/assets/`, and the files of the key `assets`.
+4. Adds the highlight of code, the admonitions, and the boxes of tables ([Templates](templates.md#the-content)).
+5. Writes each page as `PATH/index.html` of `OUT`, or as `PATH` for a page path that ends with `.html`, through the page template of the style ([Templates](templates.md)).
+6. Copies the files of the style to `OUT/assets/`, and the files of the key `assets`.
 
 A link of a page goes to one of these targets:
 

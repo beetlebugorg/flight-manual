@@ -11,20 +11,22 @@
 <header class="top"><a class="logo" href="../">Basic</a></header>
 <div class="docs">
 <nav class="menu" aria-label="Pages">
-<p class="group">Start</p>
+<details open><summary>Start</summary>
 <ul>
 <li><a href="../">Basic</a></li>
 <li><a href="./" aria-current="page">Install</a></li>
 </ul>
-<p class="group">Guide</p>
+</details>
+<details><summary>Guide</summary>
 <ul>
 <li><a href="../guide/first-site/">A first site</a></li>
 </ul>
+</details>
 </nav>
 <main id="content">
 <h1 id="install">Install</h1>
 <p>Put the program on the <code>PATH</code>.</p>
-<table>
+<div class="table"><table>
 <thead>
 <tr>
 <th scope="col">Platform</th>
@@ -37,9 +39,13 @@
 <td align="center"><code>flight-manual</code></td>
 </tr>
 </tbody>
-</table>
+</table></div>
 <h2 id="check">Check</h2>
 <p>Run <code>flight-manual version</code>. See <a href="#install">the top</a>.</p>
+<nav class="pager" aria-label="Previous and next page">
+<a class="prev" rel="prev" href="../"><span>Previous</span> Basic</a>
+<a class="next" rel="next" href="../guide/first-site/"><span>Next</span> A first site</a>
+</nav>
 </main>
 </div>
 

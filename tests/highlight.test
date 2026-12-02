@@ -1,0 +1,33 @@
+# The highlight of code blocks.
+source [file join [file dirname [info script]] helpers.tcl]
+
+test highlight-1 {Tcl: comments, strings, variables, keywords, and numbers} -body {
+    fm::highlight::spans tcl "# start\nset x \"a \$b\" ;# end\nputs \$::env(HOME) \${y z} 42\n"
+} -result {<span class="tok-c"># start</span>
+<span class="tok-k">set</span> x <span class="tok-s">"a $b"</span> <span class="tok-c">;# end</span>
+<span class="tok-k">puts</span> <span class="tok-v">$::env</span>(HOME) <span class="tok-v">${y z}</span> <span class="tok-n">42</span>
+}
+
+test highlight-2 {a keyword in a longer word, and a # inside a word, stay plain} -body {
+    fm::highlight::spans tcl "sets a#b x_set\n"
+} -result "sets a#b x_set\n"
+
+test highlight-3 {sh: comments, both quotes, variables, and keywords} -body {
+    fm::highlight::spans sh "if \[ -n \"\$HOME\" \]; then echo 'a b' \$1 # c\nfi\n"
+} -result {<span class="tok-k">if</span> [ -n <span class="tok-s">"$HOME"</span> ]; <span class="tok-k">then</span> echo <span class="tok-s">'a b'</span> <span class="tok-v">$1</span><span class="tok-c"> # c</span>
+<span class="tok-k">fi</span>
+}
+
+test highlight-4 {Zig: comments, strings, builtins, keywords, and numbers} -body {
+    fm::highlight::spans zig "const x = @import(\"std\"); // c\nfn f() u8 { return 0x1F; }\n"
+} -result {<span class="tok-k">const</span> x = <span class="tok-v">@import</span>(<span class="tok-s">"std"</span>); <span class="tok-c">// c</span>
+<span class="tok-k">fn</span> f() u8 { <span class="tok-k">return</span> <span class="tok-n">0x1F</span>; }
+}
+
+test highlight-5 {JSON: keys, strings, numbers, and literals} -body {
+    fm::highlight::spans json {{"a": "b", "n": -1.5e3, "t": true}}
+} -result {{<span class="tok-p">"a"</span>: <span class="tok-s">"b"</span>, <span class="tok-p">"n"</span>: <span class="tok-n">-1.5e3</span>, <span class="tok-p">"t"</span>: <span class="tok-n">true</span>}}
+
+test highlight-6 {the text is escaped, and an unknown language gives no HTML} -body {
+    list [fm::highlight::spans tcl "a < b && c > \"<d>\""] [fm::highlight::fence text "x"] [fm::highlight::lang "Console extra"]
+} -result {{a &lt; b &amp;&amp; c &gt; <span class="tok-s">"&lt;d&gt;"</span>} {} sh}

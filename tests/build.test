@@ -48,22 +48,33 @@ docs/index.md: link to a missing anchor: #nope
 docs/index.md: link to a missing anchor: fuel.md#nope
 docs/index.md: link to a missing page of the site: https://a.b/pad/gone/}
 
-test build-5 {the menu has the groups and the labels of the list, and marks the page} -body {
+test build-5 {the menu has a group for each group of the list, open on the page of one of its pages, and its parts} -body {
     fake::site {
         docs/index.md "# Pad\n"
         docs/fuel.md "# Fuel\n"
+        docs/lox.md "# Lox\n"
+        docs/crew.md "# Crew\n"
     }
-    set r [fake::build "$site\npages {\ngroup Start\ndocs/index.md\ngroup More\ndocs/fuel.md fuel/ {The fuel}\n}"]
-    regexp -inline {<nav aria-label="Pages">.*</nav>} [fake::out $r fuel/index.html]
-} -result {{<nav aria-label="Pages"><p class="group">Start</p>
-<ul>
+    set r [fake::build "$site\npages {\ndocs/index.md\ngroup Start\ndocs/fuel.md fuel/ {The fuel}\ngroup Start/Tanks\ndocs/lox.md\ngroup More\ndocs/crew.md\n}"]
+    lindex [regexp -inline {<nav aria-label="Pages">.*</nav>} [fake::out $r fuel/index.html]] 0
+} -result {<nav aria-label="Pages"><ul>
 <li><a href="../">Pad</a></li>
 </ul>
-<p class="group">More</p>
+<details open><summary>Start</summary>
 <ul>
 <li><a href="./" aria-current="page">The fuel</a></li>
 </ul>
-</nav>}}
+<p class="part">Tanks</p>
+<ul>
+<li><a href="../lox/">Lox</a></li>
+</ul>
+</details>
+<details><summary>More</summary>
+<ul>
+<li><a href="../crew/">Crew</a></li>
+</ul>
+</details>
+</nav>}
 
 test build-6 {a style of the site replaces the page template, and a template that it lacks comes from modern} -body {
     fake::site {
@@ -109,3 +120,75 @@ test build-10 {a list of pages in a file, and a page that does not exist} -body 
     }
     fake::build "$site\npages pages.fm"
 } -result {error: site.fm: the page docs/gone.md does not exist}
+
+test build-11 {a page has a table of contents of its headings of level 2 and 3, and the links to the previous and the next page} -body {
+    fake::site {
+        docs/a.md "# A\n\n## Fuel\n\n### Lox\n\n### Kerosene\n\n## Crew\n"
+        docs/b.md "# B\n\n## One\n"
+        docs/c.md "# C\n"
+    }
+    set r [fake::build "$site\npages {\ndocs/a.md\ndocs/b.md\ndocs/c.md\n}\nstyle look"]
+    list [dict get [dict get $r write] a/index.html] [dict get [dict get $r write] b/index.html]
+} -setup {
+    set site "format 1\ntitle Pad\nurl https://a.b/pad/\n"
+    dict set fake::modern look/page.html {<a href="#m">s</a><nav aria-label="P"></nav><main id="m">{{toc}}|{{pager}}|{{content}}</main>}
+} -cleanup {
+    dict unset fake::modern look/page.html
+} -match glob -result {*<main id="m"><nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#fuel">Fuel</a>
+<ul>
+<li><a href="#lox">Lox</a></li>
+<li><a href="#kerosene">Kerosene</a></li>
+</ul>
+</li>
+<li><a href="#crew">Crew</a></li>
+</ul>
+</nav>
+|<nav class="pager" aria-label="Previous and next page">
+<a class="next" rel="next" href="../b/"><span>Next</span> B</a>
+</nav>
+|*</main>*<main id="m">|<nav class="pager" aria-label="Previous and next page">
+<a class="prev" rel="prev" href="../a/"><span>Previous</span> A</a>
+<a class="next" rel="next" href="../c/"><span>Next</span> C</a>
+</nav>
+|*</main>*}
+
+test build-12 {an admonition of GitHub gets its class and a title, and a table goes in a box} -body {
+    fake::site { docs/index.md "# Pad\n\n> \[!NOTE\]\n> Read it.\n\n> \[!WARNING\]\n>\n> Hot.\n\n> A quote.\n\n| a |\n|---|\n| 1 |\n" }
+    set html [fake::out [fake::build $site] index.html]
+    regexp {<h1 id="pad">Pad</h1>\n(.*)</main>} $html -> body
+    set body
+} -result {<blockquote class="alert note">
+<p class="alert-title">Note</p>
+<p>Read it.</p>
+</blockquote>
+<blockquote class="alert warning">
+<p class="alert-title">Warning</p>
+<p>Hot.</p>
+</blockquote>
+<blockquote>
+<p>A quote.</p>
+</blockquote>
+<div class="table"><table>
+<thead>
+<tr>
+<th scope="col">a</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+</tr>
+</tbody>
+</table></div>
+}
+
+test build-13 {a code block of a known language has the highlight, and another block stays plain} -body {
+    fake::site { docs/index.md "# Pad\n\n```tcl\nset a 1\n```\n\n```text\nset a 1\n```\n" }
+    set html [fake::out [fake::build $site] index.html]
+    regexp -all -inline {<pre>.*?</pre>} $html
+} -result {{<pre><code class="language-tcl"><span class="tok-k">set</span> a <span class="tok-n">1</span>
+</code></pre>} {<pre><code class="language-text">set a 1
+</code></pre>}}
