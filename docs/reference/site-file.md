@@ -57,4 +57,22 @@ A word with spaces goes in quotes or braces, as in Tcl. The line `group NAME` st
 
 The order of the list is the order of the menu.
 
+## Examples
+
+Each key is in a site file of `examples/`, which CI builds with `-strict`:
+
+| Key | Example |
+|---|---|
+| `format`, `title`, `url`, `description` | each example |
+| `lang` | [style/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/style/site.fm) |
+| `docs` | the default `docs`: [plugin/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/plugin/site.fm) |
+| `pages` | [basic/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/basic/site.fm), [readme/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/readme/site.fm) |
+| `style` | [style/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/style/site.fm) |
+| `assets` | [basic/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/basic/site.fm) |
+| `search` | `search 0`: [commands/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/commands/site.fm) |
+| `repo`, `branch`, `summary` | [readme/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/readme/site.fm) |
+| `plugins`, `allow` | [api/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/api/site.fm), [plugin/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/plugin/site.fm) |
+
+[Examples](../examples.md) shows each site.
+
 Next: [Styles and templates](templates.md).

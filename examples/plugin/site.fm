@@ -1,0 +1,9 @@
+# A site with a plugin that has each hook but pages: a code block
+# "tree", the text {{version}}, links "issue:N", a line of the head, an
+# edit link at the end of each page, and the file version.txt.
+format  1
+title   {Plugin example}
+url     https://example.com/plugin/
+description {A site with a plugin of two hooks.}
+repo    https://github.com/example/plugin
+plugins plugins/extra.tcl

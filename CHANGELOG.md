@@ -19,5 +19,6 @@ The first version: a docs site from a folder of Markdown files.
 - The icon of a style (`favicon.svg`, `favicon.png`, or `favicon.ico`), and an icon for the style `modern`.
 - `tests/browser.mjs`: a check of a built site in a headless Chromium, which CI runs on the docs site.
 - The docs in four parts: Start, Guides, Reference, and Explanation, with the pages What Flight Manual is, Write the pages, Give a site its look, Search, Check a site, Extend a site with a plugin, and How a build works.
+- Six examples in `examples/`, built and compared in CI: basic, readme, commands, api, plugin, and style, with the page Examples and pictures from `tools/example-shots.sh`. The reference has an example for each key, slot, and hook, and an entry for each error of the build.
 - The checks of a build: the alternative text of each picture, the levels of the headings, and the contrast of the colors of the style give warnings, and `build -strict` makes them errors.
 - A light and a dark theme in `modern`, and `tools/contrast.tcl`, which checks the contrast of each pair of colors of a style sheet.

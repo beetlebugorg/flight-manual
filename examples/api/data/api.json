@@ -1,0 +1,24 @@
+{
+  "functions": [
+    {
+      "name": "distance",
+      "summary": "Gives the distance between two points, in meters.",
+      "args": [
+        {"name": "a", "type": "point", "text": "The first point."},
+        {"name": "b", "type": "point", "text": "The second point."}
+      ],
+      "returns": "number",
+      "example": "distance {52.37 4.89} {48.86 2.35}"
+    },
+    {
+      "name": "bearing",
+      "summary": "Gives the direction from one point to another, in degrees from north.",
+      "args": [
+        {"name": "from", "type": "point", "text": "The start."},
+        {"name": "to", "type": "point", "text": "The end."}
+      ],
+      "returns": "number",
+      "example": "bearing {52.37 4.89} {48.86 2.35}"
+    }
+  ]
+}

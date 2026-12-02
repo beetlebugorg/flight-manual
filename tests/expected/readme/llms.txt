@@ -1,0 +1,6 @@
+# Tally
+
+> Tally is a small program that counts the words of a text file.
+
+- [Tally](https://example.com/tally/)
+- [Changes](https://example.com/tally/changelog/)

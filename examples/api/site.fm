@@ -1,0 +1,11 @@
+# An API reference from a data file: the plugin api.tcl reads
+# data/api.json and adds a page for each function.
+format  1
+title   {Geo API}
+url     https://example.com/geo/
+description {The functions of the library geo, which measures points on a map.}
+plugins api.tcl
+allow   file
+pages {
+    docs/index.md
+}

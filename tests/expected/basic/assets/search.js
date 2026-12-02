@@ -54,18 +54,31 @@ function has(list, word, prefix) {
   return list.some((w) => (prefix ? w.startsWith(word) : w === word));
 }
 
+// The pages with the word W in their title or in a heading.
+function namedBy(index, w, prefix) {
+  const set = new Set();
+  index.titleWords.forEach((tw, n) => {
+    if (has(tw, w, prefix) || index.headsOf[n].some((h) => has(h.words, w, prefix))) set.add(n);
+  });
+  return set;
+}
+
 // The results of QUERY: a list of {page, title, description, anchor,
 // heading}, at most LIMIT of them.
 export function search(index, query, limit = 20) {
   const qs = words(query);
   if (qs.length === 0) return [];
   const open = !/\s$/.test(query);
-  const terms = qs.map((w, i) => ({ w, prefix: open && i === qs.length - 1 }))
-    .filter((t) => !index.common.has(t.w));
-  if (terms.length === 0) return [];
+  const all = qs.map((w, i) => ({ w, prefix: open && i === qs.length - 1 }));
+  let terms = all.filter((t) => !index.common.has(t.w));
+  // A query of common words only: the index has no pages for them, so
+  // the pages with each word in the title or in a heading are the
+  // results.
+  const named = terms.length === 0;
+  if (named) terms = all;
   let found = null;
   for (const t of terms) {
-    const set = pagesOf(index, t.w, t.prefix);
+    const set = named ? namedBy(index, t.w, t.prefix) : pagesOf(index, t.w, t.prefix);
     found = found === null ? set : new Set([...found].filter((n) => set.has(n)));
     if (found.size === 0) return [];
   }

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tally</title>
+<meta name="description" content="Tally counts the words of a text file and prints the ten most common words.">
+<link rel="canonical" href="https://example.com/tally/">
+<link rel="icon" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="top"><a class="logo" href="">Tally</a><form class="search" role="search" action="search/" method="get"><label class="visually-hidden" for="site-q">Search the pages</label><input id="site-q" type="search" name="q" placeholder="Search"></form></header>
+<div class="docs">
+<nav class="menu" aria-label="Pages">
+<ul>
+<li><a href="./" aria-current="page">Tally</a></li>
+<li><a href="changelog/">Changes</a></li>
+</ul>
+</nav>
+<main id="content">
+<h1 id="tally">Tally</h1>
+<p>Tally counts the words of a text file and prints the ten most common words.</p>
+<h2 id="use">Use</h2>
+<pre><code class="language-sh">tally notes.txt
+</code></pre>
+<pre><code class="language-text">the 41
+a 30
+of 22
+</code></pre>
+<h2 id="options">Options</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th scope="col">Option</th>
+<th scope="col">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-n N</code></td>
+<td>Prints the N most common words. The default is 10.</td>
+</tr>
+<tr>
+<td><code>-i</code></td>
+<td>Counts <code>The</code> and <code>the</code> as one word.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="source">Source</h2>
+<p>The program is one file, <a href="https://github.com/example/tally/blob/trunk/src/tally.tcl">src/tally.tcl</a>. The <a href="changelog/">changes</a> list each version.</p>
+<nav class="pager" aria-label="Previous and next page">
+<a class="next" rel="next" href="changelog/"><span>Next</span> Changes</a>
+</nav>
+</main>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#use">Use</a></li>
+<li><a href="#options">Options</a></li>
+<li><a href="#source">Source</a></li>
+</ul>
+</nav>
+</div>
+
+</body></html>

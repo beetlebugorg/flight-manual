@@ -32,7 +32,7 @@ flight-manual build -strict _site
 flight-manual version
 ```
 
-[A first site](docs/first-site.md) has the steps, and [examples/basic](examples/basic) is a site with groups of pages and a picture.
+[A first site](docs/first-site.md) has the steps. [Examples](docs/examples.md) has six complete sites: a site with groups of pages, a README site, a command reference, an API reference from a data file, a plugin, and a style of its own.
 
 ## Install
 

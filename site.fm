@@ -7,12 +7,14 @@ url     https://beetlebug.org/flight-manual/
 description {Flight Manual makes a docs site from one folder of Markdown files.}
 summary {Flight Manual makes a docs site from one folder of Markdown files and a site file. It is a program of ztcl, and it reads Markdown with ztcl::markdown.}
 repo    https://github.com/beetlebugorg/flight-manual
+assets  {docs/images images}
 pages {
     group Start
     docs/README.md              ""                "Flight Manual"
     docs/what-it-is.md
     docs/install.md
     docs/first-site.md
+    docs/examples.md
     group Guides
     docs/guides/write.md
     docs/guides/style.md

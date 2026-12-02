@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://example.com/geo/</loc></url>
+<url><loc>https://example.com/geo/functions/distance/</loc></url>
+<url><loc>https://example.com/geo/functions/bearing/</loc></url>
+<url><loc>https://example.com/geo/search/</loc></url>
+</urlset>
