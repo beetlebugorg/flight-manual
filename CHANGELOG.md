@@ -6,6 +6,7 @@ The first version: a docs site from a folder of Markdown files.
 
 
 - The logo of Flight Manual in `brand/`: an open book with a gold light along its spine, the icons, the social picture, and the tool that writes the SVG files. The docs site and the README show it, and the style `modern` has its icon. The site keys `logo`, `icons`, and `image`, and the slot `{{logo}}`.
+- The site key `parts details`: each part of a group of the menu is a closed group of its own, as in the old ztk site, and the page key `open` opens the group of a page that is not in the menu. The ztk site uses both, and its menu is the same as before.
 - The key `html` of the site file: `html keep` writes the raw HTML of a page as HTML. The default `escape` writes it as text.
 - `flight-manual check`: the checks of a build with no output folder. A warning of a Markdown page names its line. The help text has no `pdf` until it exists.
 - `flight-manual serve`: the site in memory on 127.0.0.1, built again after each change, and the page in the browser loads again. `build -watch` builds again after each change.

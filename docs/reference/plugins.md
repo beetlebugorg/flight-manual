@@ -39,6 +39,7 @@ A page of the list of `pages` is a dict with the keys `src`, `page`, `group`, an
 | `description` | The meta description, as text. |
 | `head` | More lines for the `<head>`. |
 | `menu` | `0` keeps the page out of the menu and out of the links to the previous and the next page. |
+| `open` | `1` with `menu 0`: the menu of the page opens the group of the page, as for a page of the group. |
 | `within` | A page path, such as `toys/pond/`. The menu shows the page only on the pages below this path, such as the steps of one tutorial. The links to the previous and the next page stay. |
 | `class` | The class of the `<body>` of the page. A page of a Markdown file can have it too: the hook `pages` sets it in the dict of the page. |
 

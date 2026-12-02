@@ -36,6 +36,7 @@ namespace eval fm::sitefile {
         logo        {}
         icons       {}
         image       {}
+        parts       labels
         plugins     {}
         allow       {}
     }
@@ -139,6 +140,9 @@ proc fm::sitefile::parse {text {where site.fm}} {
     }
     if {[dict exists $site image] && [llength [dict get $site image]] > 1} {
         fail $where [dict get $lines image] "image is one URL"
+    }
+    if {[dict exists $site parts] && [dict get $site parts] ni {labels details}} {
+        fail $where [dict get $lines parts] "parts must be labels or details"
     }
     # The kinds of search: json (also 1), the index of lib/search.tcl, or
     # 0 for none.

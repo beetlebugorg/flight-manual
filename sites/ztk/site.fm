@@ -14,6 +14,7 @@ repo    https://github.com/beetlebugorg/ztk
 style   style
 pages   pages.fm
 search  0
+parts   details
 plugins {ztk.tcl}
 allow   {file}
 assets {
