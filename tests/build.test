@@ -398,3 +398,75 @@ test build-27 {a missing logo is an error} -body {
     fake::site { docs/index.md "# Pad\n" }
     fake::build "$site\nlogo brand/none.svg"
 } -match glob -result {error: *the file "brand/none.svg" of the site does not exist*}
+test build-28 {with parts details, each part is a closed group after its group, open only on a page of the part} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        docs/fuel.md "# Fuel\n"
+        docs/lox.md "# Lox\n"
+        docs/ch4.md "# Methane\n"
+        docs/crew.md "# Crew\n"
+    }
+    set r [fake::build "$site\nparts details\npages {\ndocs/index.md\ngroup Start\ndocs/fuel.md fuel/ {The fuel}\ngroup Start/Tanks\ndocs/lox.md\ngroup Start/Gas\ndocs/ch4.md\ngroup More\ndocs/crew.md\n}"]
+    lmap f {fuel/index.html lox/index.html} { lindex [regexp -inline {<nav aria-label="Pages">.*</nav>} [fake::out $r $f]] 0 }
+} -result {{<nav aria-label="Pages"><ul>
+<li><a href="../">Pad</a></li>
+</ul>
+<details open><summary>Start</summary>
+<ul>
+<li><a href="./" aria-current="page">The fuel</a></li>
+</ul>
+</details>
+<details class="sub"><summary>Tanks</summary>
+<ul>
+<li><a href="../lox/">Lox</a></li>
+</ul>
+</details>
+<details class="sub"><summary>Gas</summary>
+<ul>
+<li><a href="../ch4/">Methane</a></li>
+</ul>
+</details>
+<details><summary>More</summary>
+<ul>
+<li><a href="../crew/">Crew</a></li>
+</ul>
+</details>
+</nav>} {<nav aria-label="Pages"><ul>
+<li><a href="../">Pad</a></li>
+</ul>
+<details><summary>Start</summary>
+<ul>
+<li><a href="../fuel/">The fuel</a></li>
+</ul>
+</details>
+<details class="sub" open><summary>Tanks</summary>
+<ul>
+<li><a href="./" aria-current="page">Lox</a></li>
+</ul>
+</details>
+<details class="sub"><summary>Gas</summary>
+<ul>
+<li><a href="../ch4/">Methane</a></li>
+</ul>
+</details>
+<details><summary>More</summary>
+<ul>
+<li><a href="../crew/">Crew</a></li>
+</ul>
+</details>
+</nav>}}
+
+test build-29 {a page out of the menu with open 1 opens its group} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        docs/fuel.md "# Fuel\n"
+        p.tcl {
+            proc pages {list} {
+                lappend list [dict create src "" page x/ group Start label X body {<h1 id="x">X</h1>} menu 0 open 1]
+                lappend list [dict create src "" page y/ group Start label Y body {<h1 id="y">Y</h1>} menu 0]
+            }
+        }
+    }
+    set r [fake::build "$site\nplugins p.tcl\nsearch 0\npages {\ndocs/index.md\ngroup Start\ndocs/fuel.md\n}"]
+    lmap f {x/index.html y/index.html} { regexp -inline {<details[^>]*>} [fake::out $r $f] }
+} -result {{{<details open>}} <details>}

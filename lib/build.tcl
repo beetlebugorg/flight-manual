@@ -196,17 +196,31 @@ proc fm::build::summary {body} {
 
 # The menu of the page PAGE. A group is a <details> element, open on
 # the page of one of its pages. A group "GROUP/PART" is a part of GROUP,
-# with a small heading in the group. A page with the key within shows
-# only on the pages below that path.
-proc fm::build::nav {list page} {
+# with a small heading in the group. With PARTS "details", a part is a
+# <details class="sub"> of its own after the group, open on the page of
+# one of its pages. A page with the key within shows only on the pages
+# below that path. OWN is the group of a page that is not in the menu
+# and has the key open: the menu opens that group.
+proc fm::build::nav {list page {parts labels} {own ""}} {
     set out ""
     set group ""
     set part ""
     set open 0
     set active ""
+    set activeGroup ""
     foreach p $list {
-        if {[dict get $p page] eq $page} { set active [lindex [split [dict get $p group] /] 0] }
+        if {[dict get $p page] eq $page} {
+            set active [lindex [split [dict get $p group] /] 0]
+            set activeGroup [dict get $p group]
+        }
     }
+    # A page that is not in the menu opens the group OWN.
+    if {$activeGroup eq "" && $own ne ""} {
+        set active [lindex [split $own /] 0]
+        set activeGroup $own
+    }
+    # The end of the list of the group and of the part that are open.
+    set close [expr {$parts eq "details" ? "</ul>\n</details>\n" : ""}]
     set list [lmap p $list {
         if {[dict exists $p within] && ![string match [dict get $p within]* $page]} { continue }
         set p
@@ -222,18 +236,29 @@ proc fm::build::nav {list page} {
             set sub [string range $g [expr {$i + 1}] end]
         }
         if {!$open || $head ne $group} {
-            if {$open} { append out [expr {$group eq "" ? "</ul>\n" : "</ul>\n</details>\n"}] }
+            if {$open} { append out [expr {$group eq "" || ($part ne "" && $parts eq "details") ? "</ul>\n" : "</ul>\n</details>\n"}] }
+            if {$open && $part ne "" && $parts eq "details"} { append out "</details>\n" }
             set group $head
             set part ""
             if {$head ne ""} {
-                set state [expr {$head eq $active ? " open" : ""}]
+                # With parts as details, a group is open only for a page
+                # of the group that is in no part.
+                set state [expr {($parts eq "details" ? $activeGroup eq $head : $head eq $active) ? " open" : ""}]
                 append out "<details$state><summary>[esc $head]</summary>\n"
             }
             append out "<ul>\n"
             set open 1
         }
         if {$sub ne $part} {
-            append out "</ul>\n<p class=\"part\">[esc $sub]</p>\n<ul>\n"
+            if {$parts eq "details"} {
+                # Each part is a closed group of its own after the group,
+                # open for a page of the part.
+                append out [expr {$part eq "" ? "</ul>\n</details>\n" : $close}]
+                set state [expr {$activeGroup eq "$head/$sub" ? " open" : ""}]
+                append out "<details class=\"sub\"$state><summary>[esc $sub]</summary>\n<ul>\n"
+            } else {
+                append out "</ul>\n<p class=\"part\">[esc $sub]</p>\n<ul>\n"
+            }
             set part $sub
         }
         set current [expr {[dict get $p page] eq $page ? { aria-current="page"} : ""}]
@@ -656,14 +681,14 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
             set extra ""
         }
         if {[dict exists $p head]} { append extra [dict get $p head] }
-        set html [document $site $tpl $p [nav $menu [dict get $p page]] $pager $extra]
+        set html [document $site $tpl $p [nav $menu [dict get $p page] [dict get $site parts] [expr {[dict exists $p open] && [dict get $p open] ? [dict get $p group] : ""}]] $pager $extra]
         if {$html eq ""} { break }
         lappend write [fm::url::outfile [dict get $p page]] $html
     }
     if {[dict get $site search] && [llength $done]} {
         set p [dict create page search/ title Search description "Search the pages of [esc $stitle]." toc ""]
         dict set p body [searchpage search/]
-        set html [document $site $tpl $p [nav $menu search/] "" \
+        set html [document $site $tpl $p [nav $menu search/ [dict get $site parts]] "" \
             "<script type=\"module\" src=\"../assets/search.js\"></script>\n"]
         if {$html ne ""} { lappend write search/index.html $html }
         lappend write search.json [fm::search::index $done]

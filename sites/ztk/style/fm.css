@@ -19,3 +19,4 @@
 .prose > blockquote.alert { max-width: none; color: inherit; }
 .prose .alert.important, .prose .alert.caution { border-left-color: var(--warn); background: var(--warn-soft); }
 .prose .alert-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sidebar details.sub li > a { padding-left: 24px; }

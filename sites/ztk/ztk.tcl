@@ -196,7 +196,7 @@ proc z::pages {list} {
         append new [string range $body $pos end]
         lappend out [dict create src "" page $at group Widgets label [dict get $p title] \
             title [dict get $p title] description [dict get $p description] \
-            head [dict get $p head] body [looks $new $at] menu 0]
+            head [dict get $p head] body [looks $new $at] menu 0 open 1]
     }
     return $out
 }
