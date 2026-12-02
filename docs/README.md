@@ -29,6 +29,13 @@ Each guide does one task, in the order of a real project.
 - [Move from another generator](guides/move.md): the steps, and a compare of the old and the new site.
 - [Extend a site with a plugin](guides/extend.md): change the pages with Tcl.
 
+## Write good documentation
+
+Rules for docs that a person or an AI agent can follow, with the docs of ztcl and ztk as the examples.
+
+- [Write good documentation](writing/README.md): why the rules, and the order of the pages.
+- [The voice](writing/voice.md), [The page](writing/pages.md), [Reference and examples](writing/reference.md), [Review a page](writing/review.md), and [Instructions for an agent](writing/agents.md).
+
 ## Reference
 
 Each fact of the program, complete and exact.
