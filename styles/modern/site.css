@@ -66,6 +66,8 @@ input[type="search"]:focus-visible, button:focus-visible { outline: 3px solid va
 #search-results li { margin-bottom: 1rem; }
 #search-results p { margin: .15rem 0 0; color: var(--muted); }
 .logo { font-weight: 700; font-size: 1.1rem; text-decoration: none; color: var(--text); }
+.logo:has(.mark) { display: inline-flex; align-items: center; }
+.logo .mark { flex: none; width: 26px; height: 26px; margin-right: .5rem; }
 .docs { display: grid; grid-template-columns: 15rem minmax(0, 1fr) 13rem; gap: 2rem; max-width: 80rem; margin: 0 auto; padding: 1.5rem; }
 .menu { font-size: .95rem; }
 .menu ul { list-style: none; margin: 0 0 .5rem; padding: 0; }

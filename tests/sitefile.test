@@ -75,3 +75,12 @@ test sitefile-8 {the key html: escape, keep, or an error} -body {
     }
     set r
 } -result {escape keep {site.fm:4: html must be escape or keep}}
+
+test sitefile-9 {the keys logo, icons, and image} -body {
+    set d [fm::sitefile::parse "format 1\ntitle a\nurl https://a.b/"]
+    set r [list [lmap k {logo icons image} { dict get $d $k }]]
+    foreach line {{logo a.gif} {logo {a.svg b.svg}} {icons {a.svg b.jpg}} {image {a b}}} {
+        if {[catch {fm::sitefile::parse "format 1\ntitle a\nurl https://a.b/\n$line"} x]} { lappend r $x } else { lappend r ok }
+    }
+    set r
+} -result {{{} {} {}} {site.fm:4: logo is one file .svg or .png} {site.fm:4: logo is one file .svg or .png} {site.fm:4: an icon is a file .svg, .png, or .ico: b.jpg} {site.fm:4: image is one URL}}

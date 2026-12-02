@@ -1,4 +1,4 @@
-# Flight Manual
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="brand/name-dark.svg"><img src="brand/name-light.svg" alt="Flight Manual" height="64"></picture></h1>
 
 Flight Manual makes a docs site from one folder of Markdown files. It is a program of [ztcl](https://github.com/beetlebugorg/ztcl), and it reads Markdown with `ztcl::markdown`. The docs: <https://beetlebug.org/flight-manual/>, built by Flight Manual from [docs/](docs/README.md).
 

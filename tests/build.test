@@ -357,3 +357,44 @@ test build-24 {a page with within shows in the menu only below its path} -body {
     set r [fake::build "$site\nplugins p.tcl\nsearch 0"]
     lmap f {index.html a/index.html a/step/index.html b/index.html} { string match *Step</a>* [fake::out $r $f] }
 } -result {0 1 1 0}
+
+test build-25 {the keys logo, icons, and image: the files, the slot, the links, and the card} -body {
+    fake::site {
+        docs/index.md "# Pad\n\nThe start.\n"
+        docs/b.md "# B\n"
+        brand/mark.svg <svg/>
+        brand/favicon.svg <svg/>
+        brand/favicon-32.png png
+        brand/favicon.ico ico
+        brand/apple-touch-icon.png png
+        fm:styles/modern/page.html {<a class="skip" href="#content">Skip</a>
+<a class="logo" href="{{root}}">{{logo}}{{site}}</a>
+<nav aria-label="Pages">{{nav}}</nav>
+<main id="content">{{content}}</main>}
+        fm:styles/modern/favicon.svg <svg/>
+    }
+    set r [fake::build "$site\nsearch 0\nlogo brand/mark.svg\nicons {brand/favicon.svg brand/favicon-32.png brand/favicon.ico brand/apple-touch-icon.png}\nimage social.png"]
+    set b [fake::out $r b/index.html]
+    list [lsort [lsearch -all -inline [dict values [dict get $r copy]] assets/*]] [dict get [dict get $r copy] brand/favicon.svg] \
+        [regexp -inline {<a class="logo"[^\n]*} $b] \
+        [regexp -all -inline {<link rel="(?:icon|apple-touch-icon)"[^\n]*} $b] \
+        [regexp -all -inline {<meta (?:property="og|name="twitter)[^\n]*} [fake::out $r index.html]]
+} -result {{assets/apple-touch-icon.png assets/favicon-32.png assets/favicon.ico assets/favicon.svg assets/mark.svg assets/site.css} assets/favicon.svg {{<a class="logo" href="../"><img class="mark" src="../assets/mark.svg" alt="">Pad</a>}} {{<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">} {<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">} {<link rel="icon" sizes="32x32" href="../assets/favicon.ico">} {<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">}} {{<meta property="og:type" content="website">} {<meta property="og:site_name" content="Pad">} {<meta property="og:title" content="Pad">} {<meta property="og:description" content="The start.">} {<meta property="og:url" content="https://a.b/pad/">} {<meta property="og:image" content="https://a.b/pad/social.png">} {<meta name="twitter:card" content="summary_large_image">}}}
+
+test build-26 {with no logo, icons, or image, the slot is empty, the icon of the style stays, and there is no card} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        fm:styles/modern/page.html {<a class="skip" href="#content">Skip</a>
+<a class="logo" href="{{root}}">{{logo}}{{site}}</a>
+<nav aria-label="Pages">{{nav}}</nav>
+<main id="content">{{content}}</main>}
+        fm:styles/modern/favicon.svg <svg/>
+    }
+    set html [fake::out [fake::build "$site\nsearch 0"] index.html]
+    list [regexp -inline {<a class="logo"[^\n]*} $html] [regexp -all -inline {<link rel="icon"[^\n]*} $html] [string match *og:* $html]
+} -result {{{<a class="logo" href="">Pad</a>}} {{<link rel="icon" href="assets/favicon.svg">}} 0}
+
+test build-27 {a missing logo is an error} -body {
+    fake::site { docs/index.md "# Pad\n" }
+    fake::build "$site\nlogo brand/none.svg"
+} -match glob -result {error: *the file "brand/none.svg" of the site does not exist*}

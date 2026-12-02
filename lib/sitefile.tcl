@@ -33,6 +33,9 @@ namespace eval fm::sitefile {
         repo        {}
         branch      main
         summary     {}
+        logo        {}
+        icons       {}
+        image       {}
         plugins     {}
         allow       {}
     }
@@ -120,6 +123,22 @@ proc fm::sitefile::parse {text {where site.fm}} {
     }
     if {[dict exists $site repo] && ![regexp {^https?://} [dict get $site repo]]} {
         fail $where [dict get $lines repo] "repo must start with http:// or https://"
+    }
+    # The logo and the icons: files of the site of a known kind.
+    if {[dict exists $site logo] && [dict get $site logo] ne ""} {
+        if {[llength [dict get $site logo]] != 1 || ![regexp {\.(svg|png)$} [dict get $site logo]]} {
+            fail $where [dict get $lines logo] "logo is one file .svg or .png"
+        }
+    }
+    if {[dict exists $site icons]} {
+        foreach f [dict get $site icons] {
+            if {![regexp {\.(svg|png|ico)$} $f]} {
+                fail $where [dict get $lines icons] "an icon is a file .svg, .png, or .ico: $f"
+            }
+        }
+    }
+    if {[dict exists $site image] && [llength [dict get $site image]] > 1} {
+        fail $where [dict get $lines image] "image is one URL"
     }
     # The kinds of search: json (also 1), the index of lib/search.tcl, or
     # 0 for none.
