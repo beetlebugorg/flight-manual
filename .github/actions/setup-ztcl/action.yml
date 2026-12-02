@@ -7,7 +7,8 @@ inputs:
   commit:
     description: >-
       A commit of beetlebugorg/ztcl to build. Flight Manual needs
-      ztcl::markdown, which no release has yet.
+      ztcl::markdown, which no release has yet. The build is for the
+      baseline CPU, so the program in the cache runs on each runner.
     default: 671641ca8c0fba7efb4ba21003439d807339a3d2
   version:
     description: The tag of the ztcl release, when commit is empty
@@ -23,7 +24,7 @@ runs:
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ${{ runner.temp }}/ztcl-bin
-        key: ztcl-${{ runner.os }}-${{ inputs.commit }}
+        key: ztcl-baseline-${{ runner.os }}-${{ inputs.commit }}
     - if: inputs.commit != '' && steps.cache.outputs.cache-hit != 'true'
       uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
       with:
@@ -38,7 +39,7 @@ runs:
         cd "$RUNNER_TEMP/ztcl-src"
         git fetch -q --depth 1 https://github.com/beetlebugorg/ztcl "$COMMIT"
         git checkout -q FETCH_HEAD
-        zig build -Doptimize=ReleaseSafe
+        zig build -Doptimize=ReleaseSafe -Dcpu=baseline
         mkdir -p "$RUNNER_TEMP/ztcl-bin"
         cp zig-out/bin/ztcl "$RUNNER_TEMP/ztcl-bin/"
     - if: inputs.commit != ''

@@ -5,7 +5,7 @@
 # reads and writes the files that the result names.
 
 set here [file dirname [info script]]
-foreach f {cli url sitefile template highlight build} {
+foreach f {cli url sitefile template highlight search build} {
     source [file join $here lib $f.tcl]
 }
 

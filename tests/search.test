@@ -1,0 +1,31 @@
+# The search index.
+source [file join [file dirname [info script]] helpers.tcl]
+
+test search-1 {the index has the pages, the headings, and the steps of the pages of each word in base 36} -body {
+    fm::search::index {
+        {page "" title Pad description {The pad.} body {<h1 id="pad">Pad</h1><p>Fuel &amp; lox.</p>}}
+        {page fuel/ title Fuel description {} body {<h2 id="tanks">The <code>tanks</code></h2><p>Fuel.</p>}}
+    }
+} -result {{"v":1,
+"pages":[["","Pad","The pad."],
+["fuel/","Fuel",""]],
+"heads":[[1,"tanks","The tanks"]],
+"common":[],
+"words":{"fuel":"0,1",
+"lox":"0",
+"pad":"0",
+"tanks":"1",
+"the":"1"}}
+}
+
+test search-2 {a word of more than half of 20 pages or more is common} -body {
+    set pages {}
+    for {set i 0} {$i < 20} {incr i} {
+        lappend pages [dict create page p$i/ title "P$i" description "" body "<p>all [expr {$i < 10 ? "half" : ""}]</p>"]
+    }
+    regexp -inline {"common":\[[^\]]*\]} [fm::search::index $pages]
+} -result {{"common":["all"]}}
+
+test search-3 {the steps of large page numbers, and the escapes of JSON} -body {
+    list [fm::search::b36 0] [fm::search::b36 35] [fm::search::b36 36] [fm::search::b36 1295] [fm::search::str "a\"b\\c\nd"]
+} -result {0 z 10 zz {"a\"b\\c\nd"}}

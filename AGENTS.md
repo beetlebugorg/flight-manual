@@ -13,6 +13,7 @@ Use a ztcl with `ztcl::markdown`: a build of ztcl main at the commit of `.github
 | `ztcl test` | Runs the tests of `tests/`. |
 | `ztcl run ARGS` | Runs the program from the source. |
 | `ztcl build` | Makes `build/flight-manual`: one file with the runtime, `lib/`, and `styles/`. |
+| `node tests/search.test.mjs` | Checks the results of fixed queries on the search index of `tests/expected/basic/`. |
 | `ztcl --allow file,channels --tclsh tools/contrast.tcl styles/*/site.css` | Checks the contrast of each pair of colors of each built-in style. |
 | `tests/examples.sh` | Builds each site of `examples/` with `build/flight-manual` and compares the output with `tests/expected/`. `--update` writes the expected output again. |
 

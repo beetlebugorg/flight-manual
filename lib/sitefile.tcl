@@ -28,6 +28,7 @@ namespace eval fm::sitefile {
         pages       {}
         style       modern
         assets      {}
+        search      1
     }
 }
 
@@ -103,6 +104,9 @@ proc fm::sitefile::parse {text {where site.fm}} {
     }
     if {[dict exists $site assets] && [llength [dict get $site assets]] % 2} {
         fail $where [dict get $lines assets] "assets is a list of pairs: a source and its folder in the output"
+    }
+    if {[dict exists $site search] && [dict get $site search] ni {0 1}} {
+        fail $where [dict get $lines search] "search must be 1 or 0"
     }
     dict for {key value} $defaults {
         if {![dict exists $site $key]} { dict set site $key $value }

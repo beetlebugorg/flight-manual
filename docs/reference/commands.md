@@ -17,7 +17,8 @@ The build:
 3. Gives each heading an anchor (`id`) from its text.
 4. Adds the highlight of code, the admonitions, and the boxes of tables ([Templates](templates.md#the-content)).
 5. Writes each page as `PATH/index.html` of `OUT`, or as `PATH` for a page path that ends with `.html`, through the page template of the style ([Templates](templates.md)).
-6. Copies the files of the style to `OUT/assets/`, and the files of the key `assets`.
+6. Writes the search page `search/`, the index `search.json`, and the script `assets/search.js` ([Search](search.md)).
+7. Copies the files of the style to `OUT/assets/`, and the files of the key `assets`.
 
 A link of a page goes to one of these targets:
 
