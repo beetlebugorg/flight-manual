@@ -82,12 +82,12 @@ An error stops the build, and the build writes no file. Each error line starts w
 | Headings | A heading that is more than one level below the heading before it, such as an h4 after an h2. The first heading of a page must be an h1. |
 | Contrast | A pair of colors of a style sheet of the style below its least ratio: 4.5 to 1 for text, and 3 to 1 for the focus ring and the lines of a control (WCAG 2.2 AA). [Styles and templates](templates.md#the-colors) lists the pairs. The check reads each `.css` file of the style folder, in the light and the dark theme. |
 
-A warning names the file and the fault:
+A warning names the file and the fault. A warning of a Markdown page also names the line of the heading or the picture:
 
 ```
-flight-manual: warning: docs/index.md: the heading h3 "Deep" skips a level after h1
+flight-manual: warning: docs/index.md:5: the heading h3 "Deep" skips a level after h1
 ```
 
-These checks are the base of the accessibility work of the design. A check of the built pages in a browser (`flight-manual check`) is a later stage.
+A warning of a page of a plugin names the page path, and a warning of the contrast names the style sheet. `flight-manual check` gives the same warnings with no output folder ([Commands](commands.md#check)).
 
 Next: [How a build works](../explanation/build.md).

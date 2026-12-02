@@ -390,6 +390,23 @@ switch -- [dict get $r do] {
         }
         vwait forever
     }
+    check {
+        set site [dict get $r site]
+        if {![file isfile $site]} {
+            puts stderr "flight-manual: no site file $site"
+            exit 2
+        }
+        if {[catch {fm::host::make $site [dict get $r root] [dict get $r strict]} res opts]} {
+            if {[lindex [dict get $opts -errorcode] 0] ne "FM"} {
+                return -options $opts $res
+            }
+            foreach line [split $res \n] { puts stderr "flight-manual: $line" }
+            exit 1
+        }
+        foreach w [dict get $res warnings] { puts stderr "flight-manual: warning: $w" }
+        set n [llength [dict get $res warnings]]
+        puts "checked [llength [dict get $res pages]] pages: [expr {$n == 1 ? "1 warning" : "$n warnings"}]"
+    }
     error {
         puts stderr "flight-manual: [dict get $r text]"
         exit 2

@@ -305,8 +305,8 @@ test build-20 {the checks give warnings, and -strict makes them errors} -body {
     }
     set r [fake::build "$site\nassets {docs/a.png .}\nstyle look"]
     list [dict get $r warnings] [catch {fm::build::site "$site\nassets {docs/a.png .}\nstyle look" fake::io site.fm 1} msg] $msg
-} -result {{{docs/index.md: a picture with no alternative text: a.png} {docs/index.md: the heading h3 "Deep" skips a level after h1} {look/x.css: light theme: --text on --bg is 3.54 to 1: must be 4.5 to 1 or more}} 1 {docs/index.md: a picture with no alternative text: a.png
-docs/index.md: the heading h3 "Deep" skips a level after h1
+} -result {{{docs/index.md:3: the heading h3 "Deep" skips a level after h1} {docs/index.md:5: a picture with no alternative text: a.png} {look/x.css: light theme: --text on --bg is 3.54 to 1: must be 4.5 to 1 or more}} 1 {docs/index.md:3: the heading h3 "Deep" skips a level after h1
+docs/index.md:5: a picture with no alternative text: a.png
 look/x.css: light theme: --text on --bg is 3.54 to 1: must be 4.5 to 1 or more}}
 
 test build-21 {the key class of a page gives the class of its <body>} -body {

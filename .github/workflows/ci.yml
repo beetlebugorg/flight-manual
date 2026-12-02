@@ -25,6 +25,8 @@ jobs:
         run: tests/examples.sh
       - name: Check the results of fixed queries of the search
         run: node tests/search.test.mjs
+      - name: Check the docs with check -strict
+        run: ./build/flight-manual check -strict
       - name: Build the docs site with -strict
         run: ./build/flight-manual build -strict _site
       # The docs site in the Chrome of the runner: the light, the dark,
