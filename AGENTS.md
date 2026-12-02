@@ -1,6 +1,6 @@
 # Agent instructions
 
-Flight Manual makes a docs site and a PDF book from Markdown. It is a ztcl project: `ztcl.project` names its main script, its files, its capabilities, and its tests. It reads Markdown with `ztcl::markdown`.
+Flight Manual makes a docs site from Markdown (and later a PDF book). It is a ztcl project: `ztcl.project` names its main script, its files, its capabilities, and its tests. It reads Markdown with `ztcl::markdown`.
 
 Read [WRITING.md](WRITING.md) before you write code comments, commits, or PRs. Read [PROCESS.md](PROCESS.md) for the work model. Read the design, [docs/dev/markdown.md of ztcl](https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/markdown.md), before you change the program. An agent that reports a bug or asks for a feature in a GitHub Discussion follows [DISCUSSIONS.md](DISCUSSIONS.md).
 
@@ -16,6 +16,7 @@ Use a ztcl with `ztcl::markdown`: a build of ztcl main at the commit of `.github
 | `node tests/search.test.mjs` | Checks the results of fixed queries on the search index of `tests/expected/basic/`. |
 | `ztcl --allow file,channels --tclsh tools/contrast.tcl styles/*/site.css` | Checks the contrast of each pair of colors of each built-in style. |
 | `ztcl --allow file,channels --tclsh tools/compare-sites.tcl OLD NEW` | Compares two built sites page for page, and checks each link of NEW. |
+| `build/flight-manual build -strict _site` | Builds the docs site of this repository (`site.fm`) from `docs/`. CI and `.github/workflows/docs.yml` run it. |
 | `tools/compare-ztcl.sh ZTCL PYTHON OUT` | Builds the ztcl docs site with `tools/build-docs.py` and with Flight Manual, and compares them ([docs/ztcl-site.md](docs/ztcl-site.md)). |
 | `tests/examples.sh` | Builds each site of `examples/` with `build/flight-manual` and compares the output with `tests/expected/`. `--update` writes the expected output again. |
 
@@ -28,7 +29,8 @@ Use a ztcl with `ztcl::markdown`: a build of ztcl main at the commit of `.github
 5. Keep the accessibility rules of the design. A style or a template cannot turn them off, and a check of the output fails when one breaks.
 6. Add no dependency outside ztcl. Copy no code from a project with a copyleft license. Credit each source in the docs.
 7. Start each source file with a comment that explains what it does, and an SPDX line for MIT.
-8. Each command and each option of the program, each key of the site file, each slot of a template, and each hook of a plugin goes in with its entry in the reference of `docs/`, in the same PR.
+8. A new page of `docs/` goes in the list of pages of `site.fm`. A tag `vX.Y.Z` runs `.github/workflows/release.yml`; the version of `ztcl.project` and `lib/cli.tcl` and the head of `CHANGELOG.md` must be that version first.
+9. Each command and each option of the program, each key of the site file, each slot of a template, and each hook of a plugin goes in with its entry in the reference of `docs/`, in the same PR.
 
 ## Commits and merges
 
