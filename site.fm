@@ -11,6 +11,8 @@ assets  {docs/images images brand/social.png ""}
 logo    brand/mark.svg
 icons   {brand/favicon.svg brand/favicon-32.png brand/apple-touch-icon.png}
 image   social.png
+panel   1
+groups  {Guides Reference}
 pages {
     group Start
     docs/README.md              ""                "Flight Manual"

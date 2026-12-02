@@ -5,6 +5,7 @@
 The first version: a docs site from a folder of Markdown files.
 
 
+- The panel of the search field (`panel 1`): the best results drop down while the reader types, in groups (`groups`), with an exact command name first. Up, Down, Enter, Escape, `/`, and Ctrl+K or Cmd+K. The panel is a Tcl script that runs in the WebAssembly build of ztcl, with only the capabilities `dom` and `event`, and loads on the first use. The page keys `kind` and `usage`, and the site key `ztcl`. The docs site turns it on.
 - The logo of Flight Manual in `brand/`: an open book with a gold light along its spine, the icons, the social picture, and the tool that writes the SVG files. The docs site and the README show it, and the style `modern` has its icon. The site keys `logo`, `icons`, and `image`, and the slot `{{logo}}`.
 - The site key `parts details`: each part of a group of the menu is a closed group of its own, as in the old ztk site, and the page key `open` opens the group of a page that is not in the menu. The ztk site uses both, and its menu is the same as before.
 - The key `html` of the site file: `html keep` writes the raw HTML of a page as HTML. The default `escape` writes it as text.

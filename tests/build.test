@@ -199,7 +199,7 @@ test build-14 {the search page, its script, the index, and the form of the slot 
     set html [fake::out $r search/index.html]
     list [regexp -inline {<script[^>]*></script>} $html] \
         [regexp -inline {<ol id="search-results"[^>]*>} $html] \
-        [expr {[string first {"pages":[["","Pad",""]]} [fake::out $r search.json]] > 0}] \
+        [expr {[string first {"pages":[["","Pad","",0]]} [fake::out $r search.json]] > 0}] \
         [fm::build::searchform ../]
 } -result {{{<script type="module" src="../assets/search.js"></script>}} {{<ol id="search-results" data-index="../search.json" data-root="../">}} 1 {<form class="search" role="search" action="../search/" method="get"><label class="visually-hidden" for="site-q">Search the pages</label><input id="site-q" type="search" name="q" placeholder="Search"></form>}}
 
@@ -470,3 +470,17 @@ test build-29 {a page out of the menu with open 1 opens its group} -body {
     set r [fake::build "$site\nplugins p.tcl\nsearch 0\npages {\ndocs/index.md\ngroup Start\ndocs/fuel.md\n}"]
     lmap f {x/index.html y/index.html} { regexp -inline {<details[^>]*>} [fake::out $r $f] }
 } -result {{{<details open>}} <details>}
+
+test build-30 {panel 1: the files of the panel, the head of each page, and the key ztcl} -body {
+    set panel {fm:web/panel.js x fm:web/panel.tcl x fm:web/panel.css x fm:web/ztcl/ztcl.mjs x fm:web/ztcl/ztcl-host.wasm x}
+    fake::site [concat {docs/index.md "# Pad\n" z/ztcl.mjs x z/ztcl-host.wasm x} $panel]
+    set r [fake::build "$site\npanel 1"]
+    set z [fake::build "$site\npanel 1\nztcl z/"]
+    fake::site { docs/index.md "# Pad\n" }
+    list [lrange [dict get $r copy] 2 end] [regexp -all -inline {<(?:script|link rel="stylesheet" href="../assets/panel)[^>]*>} [fake::out $r search/index.html]] \
+        [lrange [dict get $z copy] end-3 end] [fake::build "$site\npanel 1"]
+} -result {{fm:web/panel.js assets/panel.js fm:web/panel.tcl assets/panel.tcl fm:web/panel.css assets/panel.css fm:web/ztcl/ztcl.mjs assets/ztcl.mjs fm:web/ztcl/ztcl-host.wasm assets/ztcl-host.wasm} {{<link rel="stylesheet" href="../assets/panel.css">} {<script type="module" src="../assets/panel.js">}} {z/ztcl.mjs assets/ztcl.mjs z/ztcl-host.wasm assets/ztcl-host.wasm} {error: site.fm: the file fm:web/panel.css of the panel does not exist
+site.fm: the file fm:web/panel.js of the panel does not exist
+site.fm: the file fm:web/panel.tcl of the panel does not exist
+site.fm: the file fm:web/ztcl/ztcl-host.wasm of the panel does not exist
+site.fm: the file fm:web/ztcl/ztcl.mjs of the panel does not exist}}

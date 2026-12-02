@@ -3,6 +3,7 @@
 #
 # Builds the docs site of this repository with -strict, serves it on a
 # local port, and checks it in a headless Chromium with tests/browser.mjs.
+# It also checks the panel of the search field on the example api.
 # CI runs it, and a gate can run the same command:
 #
 #   tests/browser.sh [CHROMIUM] [PROGRAM]
@@ -18,10 +19,16 @@ if [ -z "$browser" ]; then
 fi
 tmp=$(mktemp -d)
 "$prog" build -strict "$tmp/site" > /dev/null
+# The example api with the panel of the search field: its pages of
+# functions are commands. It goes below the docs site, at geo/.
+cp -r examples/api "$tmp/api"
+printf 'panel 1\ngroups {Functions}\n' >> "$tmp/api/site.fm"
+"$prog" build -strict -site "$tmp/api/site.fm" "$tmp/site/geo" > /dev/null
 port=${PORT:-18800}
 python3 -m http.server -d "$tmp/site" -b 127.0.0.1 "$port" > /dev/null 2>&1 &
 server=$!
 trap 'kill "$server"; rm -rf "$tmp"' EXIT
 sleep 1
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" \
-    "" install/ first-site/ examples/ reference/site-file/ reference/templates/ search/ -search site
+    "" install/ first-site/ examples/ reference/site-file/ reference/templates/ search/ -search site \
+    -panel "http://127.0.0.1:$port/geo/" -command distance -word point

@@ -39,6 +39,9 @@ namespace eval fm::sitefile {
         parts       labels
         plugins     {}
         allow       {}
+        panel       0
+        groups      {}
+        ztcl        {}
     }
 }
 
@@ -152,6 +155,18 @@ proc fm::sitefile::parse {text {where site.fm}} {
             1 - json { dict set site search 1 }
             default { fail $where [dict get $lines search] "search must be json, 1, or 0" }
         }
+    }
+    # The panel of the search field: 1 or 0. It needs the search.
+    if {[dict exists $site panel]} {
+        if {[dict get $site panel] ni {0 1}} {
+            fail $where [dict get $lines panel] "panel must be 1 or 0"
+        }
+        if {[dict get $site panel] && [dict exists $site search] && ![dict get $site search]} {
+            fail $where [dict get $lines panel] "panel 1 needs the search: remove search 0"
+        }
+    }
+    if {[dict exists $site ztcl] && [llength [dict get $site ztcl]] > 1} {
+        fail $where [dict get $lines ztcl] "ztcl is one folder"
     }
     # Raw HTML of a page: escape (the default) writes it as text, and
     # keep writes it as HTML.

@@ -3,6 +3,7 @@
 // Checks a built site in a headless Chromium:
 //
 //   node tests/browser.mjs CHROMIUM BASE PAGE... [-search WORD] [-shots DIR]
+//       [-panel URL -command NAME -word WORD]
 //
 // BASE is the URL of the site, with a "/" at its end. Each PAGE is a path
 // below BASE. The script opens each page in three views: light at
@@ -17,7 +18,24 @@
 // - the colors of the text change between the light and the dark view.
 //
 // With -search, it opens BASE + "search/", types WORD with the keyboard,
-// and checks that results show. The script talks to Chromium with the
+// and checks that results show.
+//
+// With -panel, URL is a site with "panel 1" and a page with the title
+// NAME of -command, a command. At a desktop and at a phone size, with a
+// cold cache, the script presses "/", types NAME, and checks:
+//
+// - the first result of the panel is NAME, and the ARIA of a combobox;
+// - with WORD, a word of two pages or more, Down, Down, Enter opens the
+//   second result;
+// - Enter with no result selected opens search/?q=NAME, with groups;
+// - Ctrl+K puts the focus in the field, and Escape closes the panel and
+//   keeps the text;
+// - "j" and "/" in the field type the character;
+// - on the phone, a tap on the first result opens it.
+//
+// It prints the time from the first key to the panel, and the bytes of
+// the first search, at the desktop size with no CPU throttling and with
+// a CPU 4 times slower. The script talks to Chromium with the
 // DevTools protocol on fd 3 and fd 4 (--remote-debugging-pipe): each
 // message is JSON and ends with a zero byte. It prints one line for each
 // check and exits 1 on a fault.
@@ -37,6 +55,9 @@ const opt = (name) => {
 };
 const word = opt("-search");
 const shots = opt("-shots");
+const panel = opt("-panel");
+const command = opt("-command");
+const many = opt("-word");
 const [browser, base, ...pages] = args;
 if (!browser || !base) {
   console.error("usage: node tests/browser.mjs CHROMIUM BASE PAGE... [-search WORD] [-shots DIR]");
@@ -54,7 +75,10 @@ const child = spawn(browser, ["--headless=new", "--no-sandbox", "--remote-debugg
 let next = 1;
 const waiting = new Map();
 let faults = [];
+// The bytes of each finished request, for -panel.
+let loaded = [];
 let buf = Buffer.alloc(0);
+const urls = new Map();
 child.stdio[4].on("data", (chunk) => {
   buf = Buffer.concat([buf, chunk]);
   let end;
@@ -66,6 +90,8 @@ child.stdio[4].on("data", (chunk) => {
     if (msg.method === "Runtime.consoleAPICalled" && p.type === "error") faults.push("console: " + p.args.map((a) => a.value ?? a.description).join(" "));
     if (msg.method === "Log.entryAdded" && p.entry.level === "error") faults.push("log: " + p.entry.text + " " + (p.entry.url || ""));
     if (msg.method === "Network.loadingFailed" && !p.canceled) faults.push("request failed: " + p.errorText);
+    if (msg.method === "Network.responseReceived") urls.set(p.requestId, p.response.url);
+    if (msg.method === "Network.loadingFinished") loaded.push([urls.get(p.requestId), p.encodedDataLength]);
     if (msg.method === "Network.responseReceived" && p.response.status >= 400) faults.push(`request ${p.response.status}: ${p.response.url}`);
     if (msg.id && waiting.has(msg.id)) {
       waiting.get(msg.id)(msg);
@@ -93,7 +119,7 @@ const done = (code) => {
   });
   child.kill();
 };
-setTimeout(() => { console.log("FAIL timeout"); done(1); }, 30000 + 15000 * (pages.length + 1));
+setTimeout(() => { console.log("FAIL timeout"); done(1); }, 30000 + 15000 * (pages.length + 1) + (panel ? 90000 : 0));
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -101,9 +127,20 @@ const check = (name, ok, detail = "") => {
   console.log(`${ok ? "ok" : "FAIL"} ${name}${ok ? "" : ": " + detail}`);
 };
 
-const key = async (k, code, vk) => {
-  await send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk });
-  await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk });
+// A key. TEXT is the character that it types, and MODS the modifiers
+// (2 is Ctrl).
+const key = async (k, code, vk, text = "", mods = 0) => {
+  await send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key: k, code, windowsVirtualKeyCode: vk, text, modifiers: mods });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk, modifiers: mods });
+};
+// Waits until the expression EXPR is true, at most MS milliseconds.
+const until = async (expr, ms = 10000) => {
+  for (let t = 0; t < ms; t += 25) {
+    const v = await js(expr);
+    if (v) return v;
+    await pause(25);
+  }
+  return null;
 };
 
 // Opens URL and waits for the load event and a quiet time.
@@ -198,6 +235,115 @@ if (word) {
   const status = await js(`document.getElementById("search-status").textContent`);
   check(`search: "${word}" typed gives results (${status})`, n > 0, status);
   check("search: no console error and no failed request", faults.length === 0, faults.join("; "));
+}
+
+if (panel) {
+  const shown = `[...document.querySelectorAll("#fm-panel:not(.fm-hidden) .fm-option")].filter((o) => !o.closest(".fm-hidden"))`;
+  const first = `(() => { const o = ${shown}[0]; return o ? o.querySelector(".fm-title").textContent : ""; })()`;
+  // Notes the time of the first key, and of the first frame with a
+  // result in the panel.
+  const clock = `(() => {
+    window.fmTime = {};
+    addEventListener("keydown", (e) => { fmTime.key ??= performance.now(); }, { capture: true });
+    const poll = () => { if (${shown}.length) fmTime.panel = performance.now(); else requestAnimationFrame(poll); };
+    requestAnimationFrame(poll);
+  })()`;
+  const views = [
+    { name: "desktop", width: 1200, height: 900, mobile: false, cpu: 1 },
+    { name: "desktop cpu/4", width: 1200, height: 900, mobile: false, cpu: 4 },
+    { name: "dark", width: 1200, height: 900, mobile: false, cpu: 1, dark: true },
+    { name: "phone", width: 390, height: 844, mobile: true, cpu: 1 },
+  ];
+  for (const v of views) {
+    await send("Emulation.setDeviceMetricsOverride", { width: v.width, height: v.height, deviceScaleFactor: 1, mobile: v.mobile });
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: v.dark ? "dark" : "light" }] });
+    await send("Emulation.setTouchEmulationEnabled", { enabled: v.mobile });
+    await send("Emulation.setCPUThrottlingRate", { rate: v.cpu });
+    await send("Network.clearBrowserCache");
+    faults = [];
+    await open(panel);
+    await js(clock);
+    loaded = [];
+    await key("/", "Slash", 191, "/");
+    const focused = await until(`document.activeElement && document.activeElement.id === "site-q"`);
+    check(`panel ${v.name}: "/" puts the focus in the field`, focused === true, String(focused));
+    await send("Input.insertText", { text: command });
+    const top = await until(`fmTime.panel && ${first}`, 20000);
+    const t = await js("fmTime");
+    const bytes = loaded.reduce((n, [, b]) => n + b, 0);
+    console.log(`time panel ${v.name}: first key to panel ${t.panel && t.key ? Math.round(t.panel - t.key) : "?"} ms, ${bytes} bytes in ${loaded.length} requests: ${loaded.map(([u, b]) => (u || "").split("/").pop() + " " + b).join(", ")}`);
+    check(`panel ${v.name}: the first result is the command ${command}`, top === command, String(top));
+    const aria = await js(`(() => {
+      const f = document.getElementById("site-q"), l = document.getElementById(f.getAttribute("aria-controls"));
+      if (f.getAttribute("role") !== "combobox") return "no role combobox";
+      if (f.getAttribute("aria-expanded") !== "true") return "not aria-expanded";
+      if (!l || l.getAttribute("role") !== "listbox") return "no listbox";
+      if (!l.querySelector('[role="group"] [role="option"]')) return "no group with an option";
+      const s = document.getElementById("fm-status").textContent;
+      return /result/.test(s) ? "" : "status: " + s;
+    })()`);
+    check(`panel ${v.name}: the ARIA of a combobox and the count of results`, aria === "", aria);
+    if (shots) {
+      const r = await send("Page.captureScreenshot", { format: "png" });
+      writeFileSync(join(shots, `panel-${v.name.replace(/\W+/g, "-")}.png`), Buffer.from(r.result.data, "base64"));
+    }
+    if (v.cpu !== 1 || v.dark) { await send("Emulation.setCPUThrottlingRate", { rate: 1 }); continue; }
+    if (v.mobile) {
+      const wide = await js(`document.documentElement.scrollWidth > document.documentElement.clientWidth`);
+      check(`panel ${v.name}: the open panel is not wider than the screen`, wide === false, String(wide));
+      const [x, y, href] = await js(`(() => { const o = ${shown}[0]; const r = o.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, o.href]; })()`);
+      await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      const went = await until(`location.href === ${JSON.stringify(href)}`);
+      check(`panel ${v.name}: a tap on the first result opens it`, went === true, href);
+      continue;
+    }
+    // Down, Down, Enter: the second result.
+    await js(`(() => { const f = document.getElementById("site-q"); f.value = ""; f.dispatchEvent(new Event("input")); })()`);
+    await send("Input.insertText", { text: many });
+    await until(`${shown}.length > 1`);
+    const second = await js(`${shown}[1] && ${shown}[1].href`);
+    await key("ArrowDown", "ArrowDown", 40);
+    await key("ArrowDown", "ArrowDown", 40);
+    const sel = await until(`document.getElementById("site-q").getAttribute("aria-activedescendant") === ${shown}[1].id && ${shown}[1].getAttribute("aria-selected") === "true"`);
+    check(`panel ${v.name}: Down, Down selects the second result`, sel === true, String(sel));
+    await key("Enter", "Enter", 13, "\r");
+    const went = await until(`location.href === ${JSON.stringify(second)}`);
+    check(`panel ${v.name}: Enter opens the second result`, went === true, `${second}, at ${await js("location.href")}`);
+    // Enter with no result selected: the search page, with groups.
+    await open(panel);
+    await js(`document.getElementById("site-q").focus()`);
+    await send("Input.insertText", { text: command });
+    await until(first);
+    await key("Enter", "Enter", 13, "\r");
+    const page = await until(`location.pathname.endsWith("/search/") && new URLSearchParams(location.search).get("q") === ${JSON.stringify(command)} && document.querySelector("#search-results .fm-results-group h2") && document.querySelector("#search-results a").textContent`);
+    check(`panel ${v.name}: Enter with no selection opens the search page with groups`, page === command, String(page));
+    // Ctrl+K, Escape, and the keys "j" and "/" in the field.
+    await open(panel);
+    await key("k", "KeyK", 75, "", 2);
+    const k = await until(`document.activeElement && document.activeElement.id === "site-q"`);
+    check(`panel ${v.name}: Ctrl+K puts the focus in the field`, k === true, String(k));
+    await send("Input.insertText", { text: command });
+    await until(first);
+    await key("Escape", "Escape", 27);
+    const closed = await until(`(() => { const f = document.getElementById("site-q"); return document.getElementById("fm-panel").classList.contains("fm-hidden") && f.getAttribute("aria-expanded") === "false" && f.value === ${JSON.stringify(command)}; })()`);
+    check(`panel ${v.name}: Escape closes the panel and keeps the text`, closed === true, String(closed));
+    await key("j", "KeyJ", 74, "j");
+    await key("/", "Slash", 191, "/");
+    const typed = await until(`document.getElementById("site-q").value === ${JSON.stringify(command + "j/")}`);
+    check(`panel ${v.name}: "j" and "/" in the field type the character`, typed === true, await js(`document.getElementById("site-q").value`));
+    // A query on a page with the panel loaded.
+    await js(`(() => { const f = document.getElementById("site-q"); f.value = ""; f.dispatchEvent(new Event("input")); window.fmTime = {}; })()`);
+    await until(`!${shown}.length`);
+    await js(clock);
+    await key(command[0], "Key" + command[0].toUpperCase(), command.toUpperCase().charCodeAt(0), command[0]);
+    await send("Input.insertText", { text: command.slice(1) });
+    await until(`fmTime.panel && ${first} === ${JSON.stringify(command)}`);
+    const w = await js("fmTime");
+    console.log(`time panel ${v.name}: a key to the panel, with the panel loaded, ${w.panel && w.key ? Math.round(w.panel - w.key) : "?"} ms`);
+    check(`panel ${v.name}: no console error and no failed request`, faults.length === 0, faults.join("; "));
+  }
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false });
 }
 
 console.log(failed ? `browser: ${failed} faults` : "browser: all checks passed");
