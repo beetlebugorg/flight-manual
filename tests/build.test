@@ -295,3 +295,16 @@ The pad.
 
 # Fuel
 }}
+
+test build-20 {the checks give warnings, and -strict makes them errors} -body {
+    fake::site {
+        docs/index.md "# Pad\n\n### Deep\n\n![](a.png) ![](a.png \"\")\n"
+        docs/a.png "png"
+        look/page.html {<a href="#m">s</a><nav aria-label="P"></nav><main id="m">{{content}}</main>}
+        look/x.css {:root { --bg: #fff; --text: #888; }}
+    }
+    set r [fake::build "$site\nassets {docs/a.png .}\nstyle look"]
+    list [dict get $r warnings] [catch {fm::build::site "$site\nassets {docs/a.png .}\nstyle look" fake::io site.fm 1} msg] $msg
+} -result {{{docs/index.md: a picture with no alternative text: a.png} {docs/index.md: the heading h3 "Deep" skips a level after h1} {look/x.css: light theme: --text on --bg is 3.54 to 1: must be 4.5 to 1 or more}} 1 {docs/index.md: a picture with no alternative text: a.png
+docs/index.md: the heading h3 "Deep" skips a level after h1
+look/x.css: light theme: --text on --bg is 3.54 to 1: must be 4.5 to 1 or more}}

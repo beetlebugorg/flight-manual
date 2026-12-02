@@ -12,4 +12,5 @@
 - Plugins: Tcl files of a site that run in a safe child interpreter, with the hooks `pages`, `source`, `fence`, `link`, `html`, `head`, and `files`. The key `allow file` gives them the files of the source folder.
 - `build -root DIR`, the keys `repo`, `branch`, `summary`, `plugins`, and `allow`, `sitemap.xml`, and `llms.txt` and `llms-full.txt`.
 - The ztcl docs site in `sites/ztcl/`, and `tools/compare-sites.tcl` and `tools/compare-ztcl.sh`, which compare it with the build of `tools/build-docs.py` of ztcl.
+- The checks of a build: the alternative text of each picture, the levels of the headings, and the contrast of the colors of the style give warnings, and `build -strict` makes them errors.
 - A light and a dark theme in `modern`, and `tools/contrast.tcl`, which checks the contrast of each pair of colors of a style sheet.

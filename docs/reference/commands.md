@@ -5,7 +5,7 @@ The program `flight-manual` has these commands. A command that is not ready give
 ## build
 
 ```sh
-flight-manual build ?-site FILE? ?-root DIR? OUT
+flight-manual build ?-site FILE? ?-root DIR? ?-strict? OUT
 ```
 
 Builds the site of the site file `FILE` into the folder `OUT`. With no `-site`, the site file is `site.fm` in the current folder. `-root` names the source folder: the folder of the pages and the assets. The default is the folder of the site file. [The site file](site-file.md) says which path is relative to which folder.
@@ -34,12 +34,14 @@ A link of a page goes to one of these targets:
 
 Each other link is an error. A link to an anchor that the page does not have is an error. The build gives each fault of each page, and then stops with the exit code 1. It writes no file when it finds a fault.
 
+The build also checks the alternative text of each picture, the levels of the headings, and the contrast of the colors of the style ([The checks](checks.md)). A fault of these checks is a warning on the standard error, and `-strict` makes it an error.
+
 The build writes over the files of `OUT`. It removes no file.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | The site is built. |
-| 1 | The site has a fault. Each line of the error names the file and the fault. |
+| 1 | The site has a fault, or a warning with `-strict`. Each line of the error names the file and the fault. |
 | 2 | The command line has a fault, or the site file does not exist. |
 
 ## version

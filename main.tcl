@@ -5,7 +5,7 @@
 # reads and writes the files that the result names.
 
 set here [file dirname [info script]]
-foreach f {cli url sitefile template highlight search plugin build} {
+foreach f {cli url sitefile template highlight search plugin contrast checks build} {
     source [file join $here lib $f.tcl]
 }
 
@@ -104,7 +104,7 @@ proc fm::host::io {op args} {
     tailcall $op {*}$args
 }
 
-proc fm::host::build {site out root} {
+proc fm::host::build {site out root strict} {
     variable base
     variable sitedir
     set sitedir [file dirname $site]
@@ -113,7 +113,8 @@ proc fm::host::build {site out root} {
     fconfigure $f -encoding utf-8
     set text [::read $f]
     close $f
-    set r [fm::build::site $text fm::host::io [file tail $site]]
+    set r [fm::build::site $text fm::host::io [file tail $site] $strict]
+    foreach w [dict get $r warnings] { puts stderr "flight-manual: warning: $w" }
     foreach {name html} [dict get $r write] {
         set dest [file join $out $name]
         file mkdir [file dirname $dest]
@@ -127,7 +128,8 @@ proc fm::host::build {site out root} {
         file mkdir [file dirname $dest]
         copy [path $src] $dest
     }
-    return "built [llength [dict get $r pages]] pages into $out"
+    set n [llength [dict get $r warnings]]
+    return "built [llength [dict get $r pages]] pages into $out[expr {$n ? ", with $n warnings" : ""}]"
 }
 
 set r [fm::cli::parse $argv]
@@ -141,7 +143,7 @@ switch -- [dict get $r do] {
             puts stderr "flight-manual: no site file $site"
             exit 2
         }
-        if {[catch {fm::host::build $site [dict get $r out] [dict get $r root]} msg opts]} {
+        if {[catch {fm::host::build $site [dict get $r out] [dict get $r root] [dict get $r strict]} msg opts]} {
             if {[lindex [dict get $opts -errorcode] 0] ne "FM"} {
                 return -options $opts $msg
             }

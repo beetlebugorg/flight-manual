@@ -47,6 +47,13 @@ proc fm::build::fault {msg} {
     dict lappend st errors $msg
 }
 
+# A fault of a check of lib/checks.tcl: a warning, or an error with
+# -strict.
+proc fm::build::warn {msg} {
+    variable st
+    dict lappend st warnings $msg
+}
+
 # The list of pages of the site.
 proc fm::build::pages {site io} {
     set value [dict get $site pages]
@@ -169,6 +176,7 @@ proc fm::build::fence {info text} {
 proc fm::build::heading {level text id} {
     variable st
     dict set st ids $id 1
+    dict lappend st levels [list $level $text]
     if {![dict exists $st title]} { dict set st title $text }
     if {$level == 2 || $level == 3} { dict lappend st toc [list $level $text $id] }
     return $id
@@ -388,13 +396,13 @@ proc fm::build::llms {site menu} {
 }
 
 # Builds the site of the site file TEXT. WHERE is its name in messages.
-proc fm::build::site {text io {where site.fm}} {
+proc fm::build::site {text io {where site.fm} {strict 0}} {
     variable st
     set site [fm::sitefile::parse $text $where]
     set url [dict get $site url]
     set list [pages $site $io]
     set style [styledir $site $io]
-    set st [dict create site $site io $io errors {} srcs {} paths {} copies {} outputs {} anchors {} ids {} cur {}]
+    set st [dict create site $site io $io errors {} warnings {} srcs {} paths {} copies {} outputs {} anchors {} ids {} cur {}]
     set names [lmap n [dict get $site plugins] { string cat site: [fm::url::norm $n] }]
     foreach n $names {
         if {[{*}$io kind $n] ne "file"} {
@@ -428,7 +436,10 @@ proc fm::build::site {text io {where site.fm}} {
         set name [string range $f [string length $style/] end]
         if {[string match *.html $name]} { continue }
         lappend copy $f assets/$name
-        if {[string match *.css $name] && [string first / $name] < 0} { lappend css assets/$name }
+        if {[string match *.css $name]} {
+            if {[string first / $name] < 0} { lappend css assets/$name }
+            foreach m [fm::checks::contrast [{*}$io read $f] [regsub {^site:} $f ""]] { warn $m }
+        }
     }
     foreach {src dest} [dict get $site assets] {
         set src [fm::url::norm $src]
@@ -488,16 +499,19 @@ proc fm::build::site {text io {where site.fm}} {
         dict set st cur $p
         dict set st ids {}
         dict set st toc {}
+        dict set st levels {}
         dict unset st title
         if {[dict exists $p body]} {
             # A page of a plugin, with its HTML.
             set body [dict get $p body]
-            foreach id [regexp -all -inline {\sid="([^"]*)"} $body] { dict set st ids $id 1 }
+            foreach {- id} [regexp -all -inline {\sid="([^"]*)"} $body] { dict set st ids $id 1 }
             if {![dict exists $p title] && [regexp {<h1[^>]*?>(.*?)</h1>} $body -> h1]} {
                 dict set p title [string map {&lt; < &gt; > &quot; \" &amp; &} [regsub -all {<[^>]*>} $h1 ""]]
             }
             if {[dict exists $p title]} { dict set st title [dict get $p title] }
             dict set p md ""
+            foreach m [fm::checks::headings [fm::checks::levels $body]] { warn "$page: $m" }
+            foreach m [fm::checks::imgs $body] { warn "$page: a picture with no alt attribute: $m" }
         } else {
             if {[{*}$io kind $src] ne "file"} {
                 fault "$where: the page $src does not exist"
@@ -514,7 +528,11 @@ proc fm::build::site {text io {where site.fm}} {
                 continue
             }
             dict set p md $md
-            foreach id [regexp -all -inline {\sid="([^"]*)"} $body] { dict set st ids $id 1 }
+            foreach m [fm::checks::headings [dict get $st levels]] { warn "$src: $m" }
+            if {[string first {alt=""} $body] >= 0} {
+                foreach m [fm::checks::alts $md] { warn "$src: a picture with no alternative text: $m" }
+            }
+            foreach {- id} [regexp -all -inline {\sid="([^"]*)"} $body] { dict set st ids $id 1 }
         }
         dict set anchors $page [dict get $st ids]
         set title [expr {[dict exists $st title] ? [dict get $st title] : $stitle}]
@@ -587,12 +605,14 @@ proc fm::build::site {text io {where site.fm}} {
     }
     lappend write {*}$more
 
+    set warnings [lsort -unique [dict get $st warnings]]
     set errors [dict get $st errors]
+    if {$strict} { lappend errors {*}$warnings }
     if {[llength $errors]} {
         return -code error -errorcode {FM BUILD} [join [lsort -unique $errors] \n]
     }
     set pages {}
     foreach p $done { lappend pages [dict remove $p body toc md] }
     if {[dict get $site search]} { lappend pages [dict create page search/ title Search] }
-    return [dict create write $write copy $copy pages $pages]
+    return [dict create write $write copy $copy pages $pages warnings $warnings]
 }

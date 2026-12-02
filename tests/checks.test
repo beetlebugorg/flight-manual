@@ -1,0 +1,19 @@
+# The checks of a page at build time.
+source [file join [file dirname [info script]] helpers.tcl]
+
+test checks-1 {a heading that skips a level, and a first heading below h1} -body {
+    list [fm::checks::headings {{1 A} {2 B} {3 C} {2 D} {4 E}}] [fm::checks::headings {{2 A}}] [fm::checks::headings {}]
+} -result {{{the heading h4 "E" skips a level after h2}} {{the heading h2 "A" skips a level after the start of the page}} {}}
+
+test checks-2 {a picture with no text is a fault, and a picture with an empty title is decoration} -body {
+    fm::checks::alts {![](a.png) ![x](b.png) ![](c.png "") ![](d.png '') ![](e.png ()) ![*b*](f.png)}
+} -result {a.png}
+
+test checks-3 {the pictures of HTML with no alt attribute, and the headings of HTML} -body {
+    list [fm::checks::imgs {<img src="a.png"><img src="b.png" alt=""><img alt="c" src="c.png">}] \
+        [fm::checks::levels {<h1 id="a">A <code>b</code></h1><p>x</p><h3>C</h3>}]
+} -result {a.png {{1 {A b}} {3 C}}}
+
+test checks-4 {a pair of colors below its least ratio} -body {
+    fm::checks::contrast {:root { --bg: #ffffff; --text: #777777; }} s.css
+} -result {{s.css: light theme: --text on --bg is 4.48 to 1: must be 4.5 to 1 or more}}
