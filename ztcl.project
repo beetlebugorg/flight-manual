@@ -8,6 +8,6 @@ version  0.1.0
 tcl      8.6
 main     main.tcl
 files    {lib styles web}
-allow    {file channels interp}
+allow    {file channels interp socket event clock}
 tests    tests
 requires {}

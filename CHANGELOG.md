@@ -6,6 +6,7 @@ The first version: a docs site from a folder of Markdown files.
 
 
 - The key `html` of the site file: `html keep` writes the raw HTML of a page as HTML. The default `escape` writes it as text.
+- `flight-manual serve`: the site in memory on 127.0.0.1, built again after each change, and the page in the browser loads again. `build -watch` builds again after each change.
 - The site of ztk in `sites/ztk/`, and its compare with `tools/build-docs.py` of ztk.
 - The page key `within`: the menu shows the page only on the pages below a path.
 - The site of Hangar Floor in `sites/hangar-floor/`, and its compare with `tools/build-site.tcl` of Hangar Floor.

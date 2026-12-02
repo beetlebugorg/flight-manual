@@ -4,8 +4,9 @@
 # reads the words and gives a dict that says what to do: `do` is the
 # command, or `help`, `version`, or `error` with `text`. For `build`,
 # `site` is the site file and `out` the output folder. main.tcl does
-# what the dict says. For `build`, `root` is the source folder or "", and
-# `strict` is 1 with -strict.
+# what the dict says. For `build`, `root` is the source folder or "",
+# `strict` is 1 with -strict, and `watch` is 1 with -watch. For `serve`,
+# `port` is the port and `watch` is 0 with -no-watch.
 
 namespace eval fm::cli {
     namespace export parse usage
@@ -15,16 +16,22 @@ namespace eval fm::cli {
 proc fm::cli::usage {} {
     return "usage: flight-manual COMMAND ?arguments?
 
-  build ?-site FILE? ?-root DIR? ?-strict? OUT
+  build ?-site FILE? ?-root DIR? ?-strict? ?-watch? OUT
                               Build the site of FILE (default: site.fm) into the
                               folder OUT. The pages and the assets are in DIR
                               (default: the folder of FILE). With -strict, each
-                              warning of a check is an error.
+                              warning of a check is an error. With -watch, build
+                              again after each change of a source file.
+  serve ?-site FILE? ?-root DIR? ?-port N? ?-no-watch?
+                              Build the site in memory and serve it on
+                              127.0.0.1, port N (default: 8000; 0 for a free
+                              port). Build again and load the page in the
+                              browser again after each change, except with
+                              -no-watch.
   check OUT                   Check the accessibility of the built site OUT.
                               Not ready yet.
   pdf ?-site FILE? ?-pages LIST? OUT.pdf
                               Make the PDF book of the site. Not ready yet.
-  serve OUT ?-port N?         Serve the built site on 127.0.0.1. Not ready yet.
   version                     Print the version.
   help                        Print this text."
 }
@@ -43,23 +50,43 @@ proc fm::cli::parse {argv} {
             return [dict create do version text "flight-manual $version"]
         }
         build {
-            set opts [dict create -site site.fm -root "" -strict 0]
+            set opts [dict create -site site.fm -root "" -strict 0 -watch 0]
             while {[string match -* [lindex $rest 0]]} {
                 set opt [lindex $rest 0]
-                if {$opt eq "-strict"} {
-                    dict set opts -strict 1
+                if {$opt in {-strict -watch}} {
+                    dict set opts $opt 1
                     set rest [lrange $rest 1 end]
                     continue
                 }
-                if {![dict exists $opts $opt]} { return [dict create do error text "build: unknown option \"$opt\": must be -root, -site, or -strict"] }
+                if {![dict exists $opts $opt]} { return [dict create do error text "build: unknown option \"$opt\": must be -root, -site, -strict, or -watch"] }
                 if {[llength $rest] < 2} { return [dict create do error text "build: $opt needs a value"] }
                 dict set opts $opt [lindex $rest 1]
                 set rest [lrange $rest 2 end]
             }
-            if {[llength $rest] != 1} { return [dict create do error text "usage: flight-manual build ?-site FILE? ?-root DIR? ?-strict? OUT"] }
-            return [dict create do build site [dict get $opts -site] root [dict get $opts -root] strict [dict get $opts -strict] out [lindex $rest 0]]
+            if {[llength $rest] != 1} { return [dict create do error text "usage: flight-manual build ?-site FILE? ?-root DIR? ?-strict? ?-watch? OUT"] }
+            return [dict create do build site [dict get $opts -site] root [dict get $opts -root] strict [dict get $opts -strict] watch [dict get $opts -watch] out [lindex $rest 0]]
         }
-        check - pdf - serve {
+        serve {
+            set opts [dict create -site site.fm -root "" -port 8000 -watch 1]
+            while {[llength $rest]} {
+                set opt [lindex $rest 0]
+                if {$opt eq "-no-watch"} {
+                    dict set opts -watch 0
+                    set rest [lrange $rest 1 end]
+                    continue
+                }
+                if {$opt eq "-watch" || ![dict exists $opts $opt]} {
+                    return [dict create do error text "usage: flight-manual serve ?-site FILE? ?-root DIR? ?-port N? ?-no-watch?"]
+                }
+                if {[llength $rest] < 2} { return [dict create do error text "serve: $opt needs a value"] }
+                dict set opts $opt [lindex $rest 1]
+                set rest [lrange $rest 2 end]
+            }
+            set port [dict get $opts -port]
+            if {![string is digit -strict $port] || $port > 65535} { return [dict create do error text "serve: the port must be a number from 0 to 65535"] }
+            return [dict create do serve site [dict get $opts -site] root [dict get $opts -root] port [expr {$port + 0}] watch [dict get $opts -watch]]
+        }
+        check - pdf {
             return [dict create do error text "$cmd is not ready yet: see the CHANGELOG"]
         }
         "" {
