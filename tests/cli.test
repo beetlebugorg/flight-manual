@@ -15,4 +15,8 @@ test cli-3 {each bad command line is an error} -body {
 
 test cli-4 {build reads the site file of -site, or site.fm, and the sources of -root} -body {
     list [fm::cli::parse {build out}] [fm::cli::parse {build -site docs/site.fm -root ../src out}]
-} -result {{do build site site.fm root {} out out} {do build site docs/site.fm root ../src out out}}
+} -result {{do build site site.fm root {} strict 0 out out} {do build site docs/site.fm root ../src strict 0 out out}}
+
+test cli-5 {build -strict} -body {
+    fm::cli::parse {build -strict -site s.fm out}
+} -result {do build site s.fm root {} strict 1 out out}

@@ -4,7 +4,7 @@
 # file access of a build (see the top of lib/build.tcl). The files of a
 # fake site are a dict of paths and their text.
 
-foreach f {cli url sitefile template highlight search plugin build} {
+foreach f {cli url sitefile template highlight search plugin contrast checks build} {
     source [file join [file dirname [info script]] .. lib $f.tcl]
 }
 

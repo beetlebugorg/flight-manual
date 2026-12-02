@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 #
-# Builds each site of examples/ and compares its output with the files of
-# tests/expected/NAME/. Run it from the top of the repository:
+# Builds each site of examples/ with -strict and compares its output with
+# the files of tests/expected/NAME/. Run it from the top of the repository:
 #
 #   tests/examples.sh [PROGRAM]           compare (PROGRAM: build/flight-manual)
 #   tests/examples.sh --update [PROGRAM]  write the expected output again
@@ -16,7 +16,7 @@ fail=0
 for site in examples/*/site.fm; do
     name=$(basename "$(dirname "$site")")
     out="$tmp/$name"
-    "$prog" build -site "$site" "$out" > /dev/null
+    "$prog" build -strict -site "$site" "$out" > /dev/null
     if [ "$update" = 1 ]; then
         rm -rf "tests/expected/$name"
         mkdir -p tests/expected
