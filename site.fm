@@ -23,6 +23,13 @@ pages {
     docs/guides/deploy.md
     docs/guides/move.md
     docs/guides/extend.md
+    group {Write good documentation}
+    docs/writing/README.md      writing/          "Write good documentation"
+    docs/writing/voice.md
+    docs/writing/pages.md
+    docs/writing/reference.md
+    docs/writing/review.md
+    docs/writing/agents.md
     group Reference
     docs/reference/commands.md
     docs/reference/site-file.md

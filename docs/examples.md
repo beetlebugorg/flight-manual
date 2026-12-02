@@ -52,7 +52,7 @@ pages {
 
 ## commands: a command reference
 
-[examples/commands](https://github.com/beetlebugorg/flight-manual/tree/main/examples/commands) has one page for each command of a program, in one form: what it does, the synopsis, the arguments, an example, and the commands next to it. The start page has a table of the commands.
+[examples/commands](https://github.com/beetlebugorg/flight-manual/tree/main/examples/commands) has one page for each command of a program, each in one form. A page has what the command does, the synopsis, the arguments, an example, and the commands next to it. The start page has a table of the commands.
 
 ```text
 docs/

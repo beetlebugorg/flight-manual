@@ -53,4 +53,4 @@ An error of a plugin stops the build, with the name of the plugin and of the hoo
 
 The ztcl docs site has a plugin of about 700 lines: it adds the pages of the command reference from JSON files, runs code blocks in the browser, and writes redirects. [The ztcl docs site](../explanation/ztcl-site.md) describes it.
 
-Next: [Commands](../reference/commands.md).
+Next: [Write good documentation](../writing/README.md).
