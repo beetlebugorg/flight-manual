@@ -39,7 +39,7 @@ The paths of the keys `docs`, `assets`, and the pages are relative to the source
 | `summary` | The summary of the site for `llms.txt` and `llms-full.txt`. With no summary, the build does not write them. | none |
 | `plugins` | The plugin files of the site ([Plugins](plugins.md)). | none |
 | `allow` | The capabilities of the plugins: `file` gives them the files of the source folder. | none |
-| `assets` | Pairs of a source and a folder of the output. A source file goes into the folder. The files of a source folder go into the folder, with their paths. | none |
+| `assets` | Pairs of a source and a folder of the output. A source file goes into the folder: `{docs/guide/bell.png guide}` writes `guide/bell.png`. The files of a source folder go into the folder, with their paths: `{docs/images images}`. Only the pages and the assets go to the output, so a picture next to a page needs a pair too. | none |
 
 ## The list of pages
 
@@ -49,9 +49,9 @@ The list has one page on each line:
 FILE ?PATH? ?LABEL?
 ```
 
-- `FILE` is a Markdown file, relative to the folder of the site file.
-- `PATH` is the page path: `""` for the start page, a folder that ends with `/`, or a file that ends with `.html`. The default is the path of the file in the folder `docs`, with no `.md`, as a folder. `README.md` and `index.md` are the page of their folder. So `docs/install.md` is the page `install/`, and `docs/index.md` is the start page.
-- `LABEL` is the text of the page in the menu. The default is the first heading of the page.
+- `FILE` is a Markdown file, relative to the source folder. It can be outside the folder `docs`, such as `README.md` at the top of a project.
+- `PATH` is the page path: `""` for the start page, a folder that ends with `/`, or a file that ends with `.html`. The default is the path of the file in the folder `docs`, with no `.md`, as a folder. `README.md` and `index.md` are the page of their folder. So `docs/install.md` is the page `install/`, and `docs/index.md` is the start page. A file outside the folder `docs` has its path from the source folder: `README.md` is the start page, and `CHANGELOG.md` is the page `CHANGELOG/`.
+- `LABEL` is the text of the page in the menu. The default is the first heading of the page. To give a label with the default path, write the path: `docs/install.md install/ "Get it"`.
 
 A word with spaces goes in quotes or braces, as in Tcl. The line `group NAME` starts a group of the menu, and each page after it is in the group. A file or a page path can be in the list one time.
 

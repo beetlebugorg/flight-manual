@@ -37,13 +37,13 @@ A bare URL in the text, such as `https://example.com/`, is a link.
 
 ## Pictures
 
-Put pictures in a folder and copy it with the key `assets` of the site file:
+The build copies only the pages and the assets to the output. Put pictures in a folder and copy it with the key `assets` of the site file:
 
 ```
 assets  {docs/images images}
 ```
 
-Then link to the picture with its path from the Markdown file:
+A pair can also name one file: `assets {docs/guide/bell.png guide}`. Then link to the picture with its path from the Markdown file:
 
 ```markdown
 ![The menu of a site on a phone](images/menu.png)
