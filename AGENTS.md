@@ -6,13 +6,14 @@ Read [WRITING.md](WRITING.md) before you write code comments, commits, or PRs. R
 
 ## Commands
 
-Use ztcl 1.0.0-beta.7 or later.
+Use a ztcl with `ztcl::markdown`: a build of ztcl main at the commit of `.github/actions/setup-ztcl/action.yml`.
 
 | Command | What it does |
 |---|---|
 | `ztcl test` | Runs the tests of `tests/`. |
 | `ztcl run ARGS` | Runs the program from the source. |
-| `ztcl build` | Makes `build/flight-manual`: one file with the runtime and `lib/`. |
+| `ztcl build` | Makes `build/flight-manual`: one file with the runtime, `lib/`, and `styles/`. |
+| `tests/examples.sh` | Builds each site of `examples/` with `build/flight-manual` and compares the output with `tests/expected/`. `--update` writes the expected output again. |
 
 ## Rules
 

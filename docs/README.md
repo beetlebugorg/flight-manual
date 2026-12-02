@@ -1,0 +1,5 @@
+# The docs of Flight Manual
+
+- [Commands](reference/commands.md): each command and option of `flight-manual`.
+- [The site file](reference/site-file.md): each key of the site file, and the list of pages.
+- [Styles and templates](reference/templates.md): the style folder, the slots of a template, and the rules of the page template.

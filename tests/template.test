@@ -1,0 +1,23 @@
+# The slots of a template and the rules of the page template.
+source [file join [file dirname [info script]] helpers.tcl]
+
+test template-1 {fill puts each value in its slot in one pass} -body {
+    fm::template::fill {<h1>{{title}}</h1>{{content}}} {title T content {<p>{{title}}</p>}} t
+} -result {<h1>T</h1><p>{{title}}</p>}
+
+test template-2 {a slot with no value is an error} -body {
+    catch {fm::template::fill {{{nope}}} {title T} page.html} msg
+    set msg
+} -result {page.html: unknown slot {{nope}}: the slots are title}
+
+test template-3 {a page template with the rules gives no fault} -body {
+    fm::template::check {<a class="skip" href="#content">Skip</a><nav aria-label="Pages"></nav><main id="content">{{content}}</main>} page.html
+} -result {}
+
+test template-4 {each rule of the page template that breaks gives a fault} -body {
+    list \
+        [fm::template::check {<a href="#c">s</a><nav aria-label="P"></nav>{{content}}} p] \
+        [fm::template::check {<a href="#c">s</a><nav aria-label="P"></nav><main>{{content}}</main>} p] \
+        [fm::template::check {<a href="#c">s</a><nav></nav><main id="c">{{content}}</main>} p] \
+        [fm::template::check {<a href="/">home</a><a href="#c">s</a><nav aria-label="P"></nav><main id="c">{{content}}</main>} p]
+} -result {{{p: the slot {{content}} must be in a <main> element}} {{p: the <main> element needs an id for the skip link}} {{p: a <nav> element needs a name (aria-label)}} {{p: the first link must go to the main part: href="#c"}}}

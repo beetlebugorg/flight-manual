@@ -1,0 +1,61 @@
+# The reader of the site file and of the list of pages.
+source [file join [file dirname [info script]] helpers.tcl]
+
+test sitefile-1 {each key with no value in the file has its default} -body {
+    set s [fm::sitefile::parse "format 1\ntitle Pad\nurl https://a.b/pad/\n"]
+    list [dict get $s title] [dict get $s lang] [dict get $s style] [dict get $s docs]
+} -result {Pad en modern docs}
+
+test sitefile-2 {a value in braces goes on more lines, and a comment line is skipped} -body {
+    set s [fm::sitefile::parse "# a site\nformat 1\ntitle {Launch\npad}\nurl https://a.b/\n"]
+    dict get $s title
+} -result "Launch\npad"
+
+test sitefile-3 {each fault of a site file names its line} -body {
+    lmap text {
+        "format 1\ntitle a\nurl https://a.b/\ncolour red"
+        "format 2\ntitle a\nurl https://a.b/"
+        "title a\nurl https://a.b/"
+        "format 1\nurl https://a.b/"
+        "format 1\ntitle a\nurl https://a.b"
+        "format 1\ntitle a\ntitle b\nurl https://a.b/"
+        "format 1\ntitle \{a\nurl https://a.b/"
+        "format 1\ntitle a b\nurl https://a.b/"
+        "format 1\ntitle a\nurl https://a.b/\nassets {a}"
+    } {
+        catch {fm::sitefile::parse $text} msg
+        set msg
+    }
+} -result {{site.fm:4: unknown key "colour" of format 1} {site.fm:1: format 2 is not known: must be 1} {site.fm:1: the first key must be "format 1"} {site.fm:1: the key "title" is missing} {site.fm:3: url must start with http:// or https:// and end with "/": https://a.b} {site.fm:3: the key "title" is twice in the file} {site.fm:2: a brace or a quote has no end} {site.fm:2: each line is a key and one value: title a b} {site.fm:4: assets is a list of pairs: a source and its folder in the output}}
+
+test sitefile-4 {a list of pages with groups, and the default path of each file} -body {
+    fm::sitefile::pagelist {
+        group Start
+        docs/index.md
+        docs/install.md
+        group "The guide"
+        docs/guide/README.md
+        README.md overview/ Overview
+        docs/about.md about.html
+    } docs
+} -result {{src docs/index.md page {} group Start label {}} {src docs/install.md page install/ group Start label {}} {src docs/guide/README.md page guide/ group {The guide} label {}} {src README.md page overview/ group {The guide} label Overview} {src docs/about.md page about.html group {The guide} label {}}}
+
+test sitefile-5 {each fault of a list of pages names its line} -body {
+    lmap text {
+        "a.txt"
+        "a.md b"
+        "a.md /b/"
+        "a.md ../b/"
+        "a.md x/\na.md y/"
+        "a.md x/\nb.md x/"
+        "group"
+        "a.md x/ X extra"
+    } {
+        catch {fm::sitefile::pagelist $text docs} msg
+        set msg
+    }
+} -result {{pages:1: a page is a Markdown file (.md): a.txt} {pages:1: a page path is "", a folder that ends with "/", or a file .html: b} {pages:1: a page path is relative and has no "..": /b/} {pages:1: a page path is relative and has no "..": ../b/} {pages:2: the file a.md is twice in the list} {pages:2: the page path "x/" is twice in the list} {pages:1: a group line is "group NAME"} {pages:1: a page line is "FILE ?PATH? ?LABEL?": a.md x/ X extra}}
+
+test sitefile-6 {the value of pages names a file when it is one word that ends with .fm} -body {
+    lmap v {docs/pages.fm "a.md b.md" "pages.fm\n"} { fm::sitefile::pagesfile $v }
+} -result {1 0 0}

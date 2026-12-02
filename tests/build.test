@@ -1,0 +1,111 @@
+# The build of a site, on the fake files of tests/helpers.tcl.
+source [file join [file dirname [info script]] helpers.tcl]
+
+set site "format 1\ntitle Pad\nurl https://a.b/pad/\n"
+
+test build-1 {each Markdown file of docs/ is a page when the site file has no list} -body {
+    fake::site {
+        docs/index.md "# Pad\n\nThe launch pad.\n"
+        docs/guide/fuel.md "# Fuel\n\nThe fuel.\n"
+        docs/notes.txt "not a page"
+    }
+    set r [fake::build $site]
+    list [dict keys [dict get $r write]] [dict get $r copy] [lmap p [dict get $r pages] { dict get $p page }]
+} -result {{guide/fuel/index.html index.html} {fm:styles/modern/site.css assets/site.css} {guide/fuel/ {}}}
+
+test build-2 {a page has lang, its title, the meta description, the canonical link, and the style sheet} -body {
+    fake::site { docs/guide/fuel.md "# Fuel & oxygen\n\nThe *fuel* of the \"pad\".\n" }
+    set html [fake::out [fake::build $site] guide/fuel/index.html]
+    regexp {^.*</head>} $html head
+    set head
+} -result {<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fuel &amp; oxygen · Pad</title>
+<meta name="description" content="The fuel of the &quot;pad&quot;.">
+<link rel="canonical" href="https://a.b/pad/guide/fuel/">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>}
+
+test build-3 {a link to a page, to an anchor, to a file of the assets, and to a URL of the site} -body {
+    fake::site {
+        docs/index.md "# Pad\n\n[fuel](guide/fuel.md#tanks) [top](#pad) [pic](images/a.png) [url](https://a.b/pad/guide/fuel/#tanks) [ext](https://x.y/a.md)\n"
+        docs/guide/fuel.md "# Fuel\n\n## Tanks\n\n[home](../index.md) ![a](../images/a.png)\n"
+        docs/images/a.png "png"
+    }
+    set r [fake::build "$site\nassets {docs/images images}"]
+    list [lindex [regexp -inline {<p>.*</p>} [fake::out $r index.html]] 0] [lindex [regexp -inline {<p>.*</p>} [fake::out $r guide/fuel/index.html]] 0]
+} -result {{<p><a href="guide/fuel/#tanks">fuel</a> <a href="#pad">top</a> <a href="images/a.png">pic</a> <a href="guide/fuel/#tanks">url</a> <a href="https://x.y/a.md">ext</a></p>} {<p><a href="../../">home</a> <img src="../../images/a.png" alt="a" /></p>}}
+
+test build-4 {the build gives each dead link and each missing anchor in one error} -body {
+    fake::site {
+        docs/index.md "# Pad\n\n[a](gone.md) [b](fuel.md#nope) [c](#nope) [d](https://a.b/pad/gone/)\n"
+        docs/fuel.md "# Fuel\n"
+    }
+    fake::build $site
+} -result {error: docs/index.md: link to a file that is not a page or a file of the site: gone.md
+docs/index.md: link to a missing anchor: #nope
+docs/index.md: link to a missing anchor: fuel.md#nope
+docs/index.md: link to a missing page of the site: https://a.b/pad/gone/}
+
+test build-5 {the menu has the groups and the labels of the list, and marks the page} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        docs/fuel.md "# Fuel\n"
+    }
+    set r [fake::build "$site\npages {\ngroup Start\ndocs/index.md\ngroup More\ndocs/fuel.md fuel/ {The fuel}\n}"]
+    regexp -inline {<nav aria-label="Pages">.*</nav>} [fake::out $r fuel/index.html]
+} -result {{<nav aria-label="Pages"><p class="group">Start</p>
+<ul>
+<li><a href="../">Pad</a></li>
+</ul>
+<p class="group">More</p>
+<ul>
+<li><a href="./" aria-current="page">The fuel</a></li>
+</ul>
+</nav>}}
+
+test build-6 {a style of the site replaces the page template, and a template that it lacks comes from modern} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        look/page.html {<a href="#m">Skip</a><nav aria-label="Menu"></nav><main id="m">{{content}}</main><p>{{site}}</p>}
+        look/head.html {<meta name="theme-color" content="#000">}
+        look/look.css {}
+    }
+    set html [fake::out [fake::build "$site\nstyle look"] index.html]
+    list [regexp -inline {<link rel="stylesheet"[^>]*>\n<meta name="theme-color"[^>]*>} $html] [regexp -inline {<body>.*</body>} $html]
+} -result {{{<link rel="stylesheet" href="assets/look.css">
+<meta name="theme-color" content="#000">}} {{<body>
+<a href="#m">Skip</a><nav aria-label="Menu"></nav><main id="m"><h1 id="pad">Pad</h1>
+</main><p>Pad</p>
+</body>}}}
+
+test build-7 {a page template that breaks a rule, and a style that does not exist, are errors} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        look/page.html {<nav></nav>{{content}}}
+    }
+    list [fake::build "$site\nstyle look"] [fake::build "$site\nstyle gone"]
+} -result {{error: look/page.html: a <nav> element needs a name (aria-label)
+look/page.html: the slot {{content}} must be in a <main> element} {error: site.fm: the style "gone" is not a built-in style (modern) or a folder}}
+
+test build-8 {the head cells of a table have scope="col"} -body {
+    fake::site { docs/index.md "# Pad\n\n| a | b |\n|---|:-:|\n| 1 | 2 |\n" }
+    regexp -all -inline {<th(?:\s[^>]*)?>} [fake::out [fake::build $site] index.html]
+} -result {{<th scope="col">} {<th scope="col" align="center">}}
+
+test build-9 {two files that go to one output path are an error} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        docs/assets/site.css "x"
+    }
+    fake::build "$site\nassets {docs/assets assets}"
+} -result {error: site.fm: two files go to assets/site.css: fm:styles/modern/site.css and docs/assets/site.css}
+
+test build-10 {a list of pages in a file, and a page that does not exist} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        pages.fm "docs/index.md\ndocs/gone.md\n"
+    }
+    fake::build "$site\npages pages.fm"
+} -result {error: site.fm: the page docs/gone.md does not exist}

@@ -1,0 +1,50 @@
+# The site file
+
+The site file, `site.fm` by default, names the pages and the look of a site. It has the form of `ztcl.project`: one key and its value on each line. A value in braces can go on more lines. A line that starts with `#` is a comment.
+
+```
+format  1
+title   Basic
+url     https://example.com/basic/
+description {A small site of Flight Manual.}
+assets  {docs/images images}
+pages {
+    group Start
+    docs/index.md
+    docs/install.md
+    group Guide
+    docs/guide/first-site.md  guide/first-site/  "A first site"
+}
+```
+
+A key that is not in this list is an error. A key can be in the file one time.
+
+## The keys
+
+| Key | Value | Default |
+|---|---|---|
+| `format` | `1`. It must be the first key. | none: the key must be there |
+| `title` | The name of the site. It is the text of the link to the start page, and the end of the title of each page. | none: the key must be there |
+| `url` | The URL of the site, with `http://` or `https://` and a `/` at the end. Each page has a canonical link to this URL and its page path. | none: the key must be there |
+| `lang` | The language of the pages, for `<html lang>`. | `en` |
+| `description` | The meta description of a page with no paragraph. A page with a paragraph has the text of its first paragraph, cut at 160 characters. | empty |
+| `docs` | The folder of the pages. With no `pages`, each `.md` file in it is a page. The default page path of a file is its path in this folder. | `docs` |
+| `pages` | The list of pages (below), or the name of a file that has the list. A value of one word that ends with `.fm` is a file. | each `.md` file of `docs`, in the order of their paths |
+| `style` | The look of the site: the name of a built-in style, or a folder of the site ([Templates](templates.md)). | `modern` |
+| `assets` | Pairs of a source and a folder of the output. A source file goes into the folder. The files of a source folder go into the folder, with their paths. | none |
+
+## The list of pages
+
+The list has one page on each line:
+
+```
+FILE ?PATH? ?LABEL?
+```
+
+- `FILE` is a Markdown file, relative to the folder of the site file.
+- `PATH` is the page path: `""` for the start page, a folder that ends with `/`, or a file that ends with `.html`. The default is the path of the file in the folder `docs`, with no `.md`, as a folder. `README.md` and `index.md` are the page of their folder. So `docs/install.md` is the page `install/`, and `docs/index.md` is the start page.
+- `LABEL` is the text of the page in the menu. The default is the first heading of the page.
+
+A word with spaces goes in quotes or braces, as in Tcl. The line `group NAME` starts a group of the menu, and each page after it is in the group. A file or a page path can be in the list one time.
+
+The order of the list is the order of the menu.

@@ -1,0 +1,59 @@
+# Commands
+
+The program `flight-manual` has these commands. A command that is not ready gives an error that says so.
+
+## build
+
+```sh
+flight-manual build ?-site FILE? OUT
+```
+
+Builds the site of the site file `FILE` into the folder `OUT`. With no `-site`, the site file is `site.fm` in the current folder. Each path of the site file is relative to the folder of the site file.
+
+The build:
+
+1. Reads the site file ([The site file](site-file.md)) and the list of pages.
+2. Reads each page with `ztcl::markdown`, with the GitHub extensions: tables, task lists, strike text, and autolinks. Raw HTML in a page goes out as text.
+3. Gives each heading an anchor (`id`) from its text.
+4. Writes each page as `PATH/index.html` of `OUT`, or as `PATH` for a page path that ends with `.html`, through the page template of the style ([Templates](templates.md)).
+5. Copies the files of the style to `OUT/assets/`, and the files of the key `assets`.
+
+A link of a page goes to one of these targets:
+
+| Link | The link in the output |
+|---|---|
+| A Markdown file of the list of pages, with an optional `#anchor` | The relative link to its page. |
+| `#anchor` | The anchor of the same page. |
+| A file that the build copies | The relative link to the copy. |
+| A URL of the site (it starts with the key `url`) | The relative link to its page or file. |
+| A URL with a scheme, such as `https:`, or a link that starts with `/` | The same link. |
+
+Each other link is an error. A link to an anchor that the page does not have is an error. The build gives each fault of each page, and then stops with the exit code 1. It writes no file when it finds a fault.
+
+The build writes over the files of `OUT`. It removes no file.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The site is built. |
+| 1 | The site has a fault. Each line of the error names the file and the fault. |
+| 2 | The command line has a fault, or the site file does not exist. |
+
+## version
+
+```sh
+flight-manual version
+```
+
+Prints the version, such as `flight-manual 0.1.0`. `--version` is the same command.
+
+## help
+
+```sh
+flight-manual help
+```
+
+Prints the usage. `-h` and `--help` are the same command.
+
+## check, pdf, and serve
+
+These commands are not ready. Each one gives an error with the exit code 2.

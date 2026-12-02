@@ -1,0 +1,304 @@
+# SPDX-License-Identifier: MIT
+#
+# The build of a site, with no access to the host. `site` reads the files
+# through the command prefix IO, which main.tcl gives and a test fakes:
+#
+#   {*}$io read PATH     the text of a file
+#   {*}$io files DIR     each file below the folder DIR, sorted
+#   {*}$io kind PATH     file, dir, or "" when the path does not exist
+#
+# A path is relative to the folder of the site file. A path that starts
+# with "fm:" is a file of Flight Manual, such as fm:styles/modern/page.html.
+#
+# The build reads the site file, the list of pages, the style, and each
+# page. It renders each page with ztcl::markdown: a hook of the links
+# gives each link to a page or a file of the site its relative URL, and
+# a hook of the headings keeps the anchors and the title of the page.
+# After the last page, it checks the anchor of each link to a page. The
+# result is a dict: `write` is a list of output paths and their text,
+# `copy` is a list of source paths and their output paths, and `pages`
+# is the list of pages. A fault of a page does not stop the build of the
+# other pages: the build gives each fault in one error at the end.
+
+package require ztcl::markdown
+
+namespace eval fm::build {
+    # The built-in styles, in the folder styles/ of Flight Manual.
+    variable styles {modern}
+    # The state of one build.
+    variable st
+}
+
+proc fm::build::esc {text} {
+    string map {& &amp; < &lt; > &gt; \" &quot;} $text
+}
+
+proc fm::build::fault {msg} {
+    variable st
+    dict lappend st errors $msg
+}
+
+# The list of pages of the site.
+proc fm::build::pages {site io} {
+    set value [dict get $site pages]
+    set docs [fm::url::norm [dict get $site docs]]
+    if {[string trim $value] eq ""} {
+        if {[{*}$io kind $docs] ne "dir"} {
+            return -code error -errorcode {FM SITE} "site.fm: the folder of pages \"$docs\" does not exist"
+        }
+        set text ""
+        foreach f [{*}$io files $docs] {
+            if {[string match *.md $f]} { append text [list $f] \n }
+        }
+        return [fm::sitefile::pagelist $text $docs "the folder $docs"]
+    }
+    if {[fm::sitefile::pagesfile $value]} {
+        if {[{*}$io kind $value] ne "file"} {
+            return -code error -errorcode {FM SITE} "site.fm: the file of pages \"$value\" does not exist"
+        }
+        return [fm::sitefile::pagelist [{*}$io read $value] $docs $value]
+    }
+    return [fm::sitefile::pagelist $value $docs "site.fm: pages"]
+}
+
+# The folder of the style: a built-in style or a folder of the site.
+proc fm::build::styledir {site io} {
+    variable styles
+    set name [dict get $site style]
+    if {$name in $styles} { return fm:styles/$name }
+    set dir [fm::url::norm $name]
+    if {[{*}$io kind $dir] ne "dir"} {
+        return -code error -errorcode {FM SITE} "site.fm: the style \"$name\" is not a built-in style ([join $styles {, }]) or a folder"
+    }
+    return $dir
+}
+
+# The text of a template of the style, or of the built-in style modern.
+proc fm::build::template {dir name io} {
+    if {[{*}$io kind $dir/$name] eq "file"} {
+        return [list $dir/$name [{*}$io read $dir/$name]]
+    }
+    if {[{*}$io kind fm:styles/modern/$name] eq "file"} {
+        return [list fm:styles/modern/$name [{*}$io read fm:styles/modern/$name]]
+    }
+    return [list "" ""]
+}
+
+# The hook of the links: the URL to write for HREF on the current page.
+proc fm::build::link {href} {
+    variable st
+    set src [dict get $st src]
+    set page [dict get $st page]
+    set url [dict get $st site url]
+    if {[string match $url* $href]} {
+        # A link to a URL of the site, as a README has it.
+        set rest [string range $href [string length $url] end]
+        set frag ""
+        regexp {^([^#]*)#(.*)$} $rest -> rest frag
+        set tail [expr {$frag eq "" ? "" : "#$frag"}]
+        if {[dict exists $st paths $rest]} {
+            if {$frag ne ""} { dict lappend st anchors [list $src $rest $frag $href] }
+            return [fm::url::rel $page $rest]$tail
+        }
+        if {[dict exists $st outputs $rest]} {
+            return [fm::url::rel $page $rest]$tail
+        }
+        fault "$src: link to a missing page of the site: $href"
+        return $href
+    }
+    if {[fm::url::external $href] || [string match /* $href]} {
+        return $href
+    }
+    if {[string match #* $href]} {
+        dict lappend st anchors [list $src $page [string range $href 1 end] $href]
+        return $href
+    }
+    set path $href
+    set frag ""
+    regexp {^([^#]*)#(.*)$} $href -> path frag
+    regsub {\?.*$} $path "" path
+    set tail [expr {$frag eq "" ? "" : "#$frag"}]
+    set target [fm::url::join [fm::url::dir $src] $path]
+    if {[dict exists $st srcs $target]} {
+        set other [dict get $st srcs $target]
+        if {$frag ne ""} { dict lappend st anchors [list $src $other $frag $href] }
+        return [fm::url::rel $page $other]$tail
+    }
+    if {[dict exists $st copies $target]} {
+        return [fm::url::rel $page [dict get $st copies $target]]$tail
+    }
+    fault "$src: link to a file that is not a page or a file of the site: $href"
+    return $href
+}
+
+# The hook of the headings: keeps the anchor and the first heading.
+proc fm::build::heading {level text id} {
+    variable st
+    dict set st ids $id 1
+    if {![dict exists $st title]} { dict set st title $text }
+    return $id
+}
+
+# The text of the first paragraph of BODY, as the meta description.
+proc fm::build::summary {body} {
+    if {![regexp {<p>(.*?)</p>} $body -> text]} { return "" }
+    set text [string trim [regsub -all {\s+} [regsub -all {<[^>]*>} $text ""] " "]]
+    if {[string length $text] > 160} {
+        set cut [string last " " $text 157]
+        if {$cut < 80} { set cut 157 }
+        set text "[string range $text 0 [expr {$cut - 1}]]..."
+    }
+    return $text
+}
+
+# The menu of the page PAGE.
+proc fm::build::nav {list page} {
+    set out ""
+    set group ""
+    set open 0
+    foreach p $list {
+        if {$open == 0 || [dict get $p group] ne $group} {
+            if {$open} { append out "</ul>\n" }
+            set group [dict get $p group]
+            if {$group ne ""} { append out "<p class=\"group\">[esc $group]</p>\n" }
+            append out "<ul>\n"
+            set open 1
+        }
+        set current [expr {[dict get $p page] eq $page ? { aria-current="page"} : ""}]
+        append out "<li><a href=\"[fm::url::rel $page [dict get $p page]]\"$current>[esc [dict get $p label]]</a></li>\n"
+    }
+    if {$open} { append out "</ul>\n" }
+    return $out
+}
+
+# Builds the site of the site file TEXT. WHERE is its name in messages.
+proc fm::build::site {text io {where site.fm}} {
+    variable st
+    set site [fm::sitefile::parse $text $where]
+    set list [pages $site $io]
+    if {![llength $list]} {
+        return -code error -errorcode {FM SITE} "$where: the site has no pages"
+    }
+    set style [styledir $site $io]
+    set st [dict create site $site errors {} srcs {} paths {} copies {} outputs {} anchors {} ids {}]
+    foreach p $list {
+        dict set st srcs [dict get $p src] [dict get $p page]
+        dict set st paths [dict get $p page] [dict get $p src]
+        dict set st outputs [fm::url::outfile [dict get $p page]] [dict get $p src]
+    }
+
+    # The files of the output that are copies: the files of the style
+    # other than its templates go to assets/, then each pair of assets.
+    set copy {}
+    set css {}
+    set sfiles [{*}$io files $style]
+    foreach f $sfiles {
+        set name [string range $f [string length $style/] end]
+        if {[string match *.html $name]} { continue }
+        lappend copy $f assets/$name
+        if {[string match *.css $name] && [string first / $name] < 0} { lappend css assets/$name }
+    }
+    foreach {src dest} [dict get $site assets] {
+        set src [fm::url::norm $src]
+        set dest [fm::url::norm $dest]
+        switch -- [{*}$io kind $src] {
+            file { lappend copy $src [fm::url::join $dest [lindex [split $src /] end]] }
+            dir {
+                foreach f [{*}$io files $src] {
+                    lappend copy $f [fm::url::join $dest [string range $f [string length $src/] end]]
+                }
+            }
+            default { fault "$where: the asset \"$src\" does not exist" }
+        }
+    }
+    foreach {src out} $copy {
+        if {[dict exists $st outputs $out]} {
+            fault "$where: two files go to $out: [dict get $st outputs $out] and $src"
+        }
+        dict set st outputs $out $src
+        dict set st copies $src $out
+    }
+
+    lassign [template $style page.html $io] pwhere ptext
+    lassign [template $style head.html $io] hwhere htext
+    foreach e [fm::template::check $ptext $pwhere] { fault $e }
+
+    set anchors [dict create]
+    set write {}
+    set lang [esc [dict get $site lang]]
+    set url [dict get $site url]
+    set stitle [dict get $site title]
+    foreach p $list {
+        set src [dict get $p src]
+        set page [dict get $p page]
+        if {[{*}$io kind $src] ne "file"} {
+            fault "$where: the page $src does not exist"
+            continue
+        }
+        dict set st src $src
+        dict set st page $page
+        dict set st ids {}
+        dict unset st title
+        if {[catch {
+            ztcl::markdown html [{*}$io read $src] -ids 1 \
+                -link fm::build::link -heading fm::build::heading
+        } body]} {
+            fault "$src: $body"
+            continue
+        }
+        set body [string map {<th> {<th scope="col">} {<th align=} {<th scope="col" align=}} $body]
+        dict set anchors $page [dict get $st ids]
+        set title [expr {[dict exists $st title] ? [dict get $st title] : $stitle}]
+        if {[dict get $p label] eq ""} { dict set p label $title }
+        # The summary is HTML text, so it has its escapes.
+        set desc [summary $body]
+        if {$desc eq ""} { set desc [esc [dict get $site description]] }
+        dict set p title $title
+        dict set p description $desc
+        dict set p body $body
+        lappend done $p
+    }
+    if {![info exists done]} { set done {} }
+
+    # Each link to an anchor of a page.
+    foreach a [dict get $st anchors] {
+        lassign $a src other frag href
+        if {![dict exists $anchors $other]} { continue }
+        if {![dict exists $anchors $other $frag]} {
+            fault "$src: link to a missing anchor: $href"
+        }
+    }
+
+    foreach p $done {
+        set page [dict get $p page]
+        set root [fm::url::rel $page ""]
+        if {$root eq "./"} { set root "" }
+        set title [dict get $p title]
+        set full [expr {$title eq $stitle ? [esc $title] : "[esc $title] · [esc $stitle]"}]
+        set slots [dict create \
+            site [esc $stitle] title [esc $title] root $root lang $lang \
+            url [esc $url$page] nav [nav $done $page] content [dict get $p body]]
+        set head "<!doctype html>\n<html lang=\"$lang\"><head><meta charset=\"utf-8\">\n"
+        append head "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
+        append head "<title>$full</title>\n"
+        append head "<meta name=\"description\" content=\"[dict get $p description]\">\n"
+        append head "<link rel=\"canonical\" href=\"[esc $url$page]\">\n"
+        foreach c $css { append head "<link rel=\"stylesheet\" href=\"$root$c\">\n" }
+        if {[catch {
+            append head [fm::template::fill $htext $slots $hwhere]
+            set html "$head</head>\n<body>\n[fm::template::fill $ptext $slots $pwhere]\n</body></html>\n"
+        } msg]} {
+            fault $msg
+            break
+        }
+        lappend write [fm::url::outfile $page] $html
+    }
+
+    set errors [dict get $st errors]
+    if {[llength $errors]} {
+        return -code error -errorcode {FM BUILD} [join [lsort -unique $errors] \n]
+    }
+    set pages {}
+    foreach p $done { lappend pages [dict remove $p body] }
+    return [dict create write $write copy $copy pages $pages]
+}

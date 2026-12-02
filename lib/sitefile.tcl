@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: MIT
+#
+# The reader of the site file (site.fm) and of the list of pages, with no
+# access to the host.
+#
+# The site file has the form of ztcl.project: one key and its value on
+# each line. A value in braces can go on more lines. A line that starts
+# with "#" is a comment. `parse` checks each key and gives a dict with
+# each key of the site, with the default value of each key that the file
+# does not have.
+#
+# The list of pages has one page on each line: the Markdown file, then
+# the page path and the label in the menu, both optional. A line
+# "group NAME" starts a group of the menu. `pagelist` gives a list of
+# dicts with the keys src, page, group, and label. An empty label means
+# the first heading of the page.
+
+namespace eval fm::sitefile {
+    # Each key of format 1 and its default value. A key with no default
+    # must be in the file.
+    variable defaults {
+        format      {}
+        title       {}
+        url         {}
+        lang        en
+        description {}
+        docs        docs
+        pages       {}
+        style       modern
+        assets      {}
+    }
+}
+
+# Splits TEXT into records of complete Tcl words. Each record is a list
+# of the line number and the words.
+proc fm::sitefile::records {text where} {
+    set out {}
+    set buf ""
+    set start 0
+    set n 0
+    foreach line [split $text \n] {
+        incr n
+        if {$buf eq ""} {
+            set trim [string trim $line]
+            if {$trim eq "" || [string index $trim 0] eq "#"} { continue }
+            set start $n
+            set buf $line
+        } else {
+            append buf \n $line
+        }
+        if {[info complete $buf\n]} {
+            if {[catch {llength $buf}]} {
+                return -code error -errorcode {FM SITE} "$where:$start: a line is not a list of words"
+            }
+            lappend out [list $start $buf]
+            set buf ""
+        }
+    }
+    if {$buf ne ""} {
+        return -code error -errorcode {FM SITE} "$where:$start: a brace or a quote has no end"
+    }
+    return $out
+}
+
+proc fm::sitefile::fail {where line msg} {
+    return -code error -errorcode {FM SITE} "$where:$line: $msg"
+}
+
+# Reads the text of a site file. WHERE is its name in the messages.
+proc fm::sitefile::parse {text {where site.fm}} {
+    variable defaults
+    set site [dict create]
+    set lines [dict create]
+    foreach rec [records $text $where] {
+        lassign $rec line words
+        if {[llength $words] != 2} {
+            fail $where $line "each line is a key and one value: $words"
+        }
+        lassign $words key value
+        if {![dict exists $defaults $key]} {
+            fail $where $line "unknown key \"$key\" of format 1"
+        }
+        if {[dict exists $site $key]} {
+            fail $where $line "the key \"$key\" is twice in the file"
+        }
+        dict set site $key $value
+        dict set lines $key $line
+    }
+    if {![dict exists $site format]} {
+        fail $where 1 "the first key must be \"format 1\""
+    }
+    if {[dict get $site format] ne "1"} {
+        fail $where [dict get $lines format] "format [dict get $site format] is not known: must be 1"
+    }
+    foreach key {title url} {
+        if {![dict exists $site $key] || [dict get $site $key] eq ""} {
+            fail $where 1 "the key \"$key\" is missing"
+        }
+    }
+    set url [dict get $site url]
+    if {![regexp {^https?://[^/]+/} $url] || [string index $url end] ne "/"} {
+        fail $where [dict get $lines url] "url must start with http:// or https:// and end with \"/\": $url"
+    }
+    if {[dict exists $site assets] && [llength [dict get $site assets]] % 2} {
+        fail $where [dict get $lines assets] "assets is a list of pairs: a source and its folder in the output"
+    }
+    dict for {key value} $defaults {
+        if {![dict exists $site $key]} { dict set site $key $value }
+    }
+    dict set site lines $lines
+    return $site
+}
+
+# True when the value of the key pages is the name of a file of pages.
+proc fm::sitefile::pagesfile {value} {
+    expr {[string first \n $value] < 0 && [llength $value] == 1 && [string match *.fm $value]}
+}
+
+# The page path of a Markdown file SRC in the folder DOCS of pages: the
+# path in DOCS without ".md", as a folder. README.md and index.md are the
+# page of their folder.
+proc fm::sitefile::pagepath {src docs} {
+    set path $src
+    if {$docs ne "" && [string match $docs/* $src]} {
+        set path [string range $src [string length $docs/] end]
+    }
+    set path [regsub {\.md$} $path ""]
+    set name [lindex [split $path /] end]
+    if {$name in {README index}} {
+        set dir [fm::url::dir $path]
+        if {$dir eq ""} { return "" }
+        return $dir/
+    }
+    return $path/
+}
+
+# Reads a list of pages. DOCS is the folder of the pages, for the default
+# page path.
+proc fm::sitefile::pagelist {text docs {where pages}} {
+    set out {}
+    set group ""
+    set seen [dict create]
+    foreach rec [records $text $where] {
+        lassign $rec line words
+        if {[lindex $words 0] eq "group"} {
+            if {[llength $words] != 2} {
+                fail $where $line "a group line is \"group NAME\""
+            }
+            set group [lindex $words 1]
+            continue
+        }
+        if {[llength $words] < 1 || [llength $words] > 3} {
+            fail $where $line "a page line is \"FILE ?PATH? ?LABEL?\": $words"
+        }
+        lassign $words src page label
+        if {![string match *.md $src]} {
+            fail $where $line "a page is a Markdown file (.md): $src"
+        }
+        if {[llength $words] < 2} { set page [pagepath $src $docs] }
+        if {$page ne "" && ![string match */ $page] && ![string match *.html $page]} {
+            fail $where $line "a page path is \"\", a folder that ends with \"/\", or a file .html: $page"
+        }
+        if {[string match /* $page] || [string match *..* $page]} {
+            fail $where $line "a page path is relative and has no \"..\": $page"
+        }
+        if {[dict exists $seen src $src]} {
+            fail $where $line "the file $src is twice in the list"
+        }
+        if {[dict exists $seen page $page]} {
+            fail $where $line "the page path \"$page\" is twice in the list"
+        }
+        dict set seen src $src 1
+        dict set seen page $page 1
+        lappend out [dict create src $src page $page group $group label $label]
+    }
+    return $out
+}
