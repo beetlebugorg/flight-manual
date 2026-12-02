@@ -21,7 +21,7 @@ A word is a run of letters, digits, and `_`, in lower case, of 2 to 32 character
 - each heading of level 2 and 3: its page, its anchor, and its text;
 - each word and the pages that have it. A list of pages is the steps between the page numbers in base 36, so a word of each page costs about two bytes for each page.
 
-On a site of 20 pages or more, a word of more than half of the pages is a common word, such as "the". The index lists the common words with no pages, and a query skips them.
+On a site of 20 pages or more, a word of more than half of the pages is a common word, such as "the". The index lists the common words with no pages, and a query skips them. A query of common words only gives the pages with each word in the title or in a heading.
 
 The index of the 337 Markdown files of `docs/` of ztcl (2.4 MB of text) is 516 KB. The server sends it compressed.
 

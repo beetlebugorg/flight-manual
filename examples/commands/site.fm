@@ -1,0 +1,13 @@
+# A command reference: one page for each command, in one form.
+format  1
+title   {Lamp commands}
+url     https://example.com/lamp/
+search  0
+description {The commands of the program lamp, which controls a desk lamp.}
+pages {
+    docs/index.md
+    group Commands
+    docs/commands/on.md        commands/on/        on
+    docs/commands/off.md       commands/off/       off
+    docs/commands/bright.md    commands/bright/    bright
+}

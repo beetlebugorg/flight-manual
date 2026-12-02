@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plugin example</title>
+<meta name="description" content="The plugin plugins/extra.tcl of this site has two hooks. The hook fence shows a code block with the language tree as a list of files:">
+<link rel="canonical" href="https://example.com/plugin/">
+<link rel="icon" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/site.css">
+<meta name="generator-version" content="2.4.0">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="top"><a class="logo" href="">Plugin example</a><form class="search" role="search" action="search/" method="get"><label class="visually-hidden" for="site-q">Search the pages</label><input id="site-q" type="search" name="q" placeholder="Search"></form></header>
+<div class="docs">
+<nav class="menu" aria-label="Pages">
+<ul>
+<li><a href="./" aria-current="page">Plugin example</a></li>
+</ul>
+</nav>
+<main id="content">
+<h1 id="plugin-example">Plugin example</h1>
+<p>The plugin <code>plugins/extra.tcl</code> of this site has two hooks. The hook <code>fence</code> shows a code block with the language <code>tree</code> as a list of files:</p>
+<ul class="tree">
+<li style="margin-left: 0em"><code>site.fm</code></li>
+<li style="margin-left: 0em"><code>plugins/</code></li>
+<li style="margin-left: 1em"><code>extra.tcl</code></li>
+<li style="margin-left: 0em"><code>docs/</code></li>
+<li style="margin-left: 1em"><code>index.md</code></li>
+</ul>
+<p>The hook <code>source</code> changes the text <code>2.4.0</code> to the version: this is version 2.4.0. The hook <code>link</code> makes a link <code>issue:12</code> go to <a href="https://github.com/example/plugin/issues/12">the issue 12</a> of the repository. The hook <code>head</code> adds a meta line, and the hook <code>files</code> writes <a href="version.txt">version.txt</a>.</p>
+<p>The hook <code>html</code> adds the link &quot;Edit this page&quot; at the end of each page.</p>
+<p class="edit"><a href="https://github.com/example/plugin/edit/main/docs/index.md">Edit this page</a></p>
+</main>
+</div>
+
+</body></html>

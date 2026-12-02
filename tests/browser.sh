@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+#
+# Builds the docs site of this repository with -strict, serves it on a
+# local port, and checks it in a headless Chromium with tests/browser.mjs.
+# CI runs it, and a gate can run the same command:
+#
+#   tests/browser.sh [CHROMIUM] [PROGRAM]
+#
+# CHROMIUM is google-chrome or chromium on the PATH by default, and
+# PROGRAM is build/flight-manual.
+set -eu
+browser=${1:-$(command -v google-chrome || command -v chromium || true)}
+prog=${2:-build/flight-manual}
+if [ -z "$browser" ]; then
+    echo "tests/browser.sh: no Chromium: give its path" >&2
+    exit 2
+fi
+tmp=$(mktemp -d)
+"$prog" build -strict "$tmp/site" > /dev/null
+port=${PORT:-18800}
+python3 -m http.server -d "$tmp/site" -b 127.0.0.1 "$port" > /dev/null 2>&1 &
+server=$!
+trap 'kill "$server"; rm -rf "$tmp"' EXIT
+sleep 1
+node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" \
+    "" install/ first-site/ examples/ reference/site-file/ reference/templates/ search/ -search site

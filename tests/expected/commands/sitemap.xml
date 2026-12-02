@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://example.com/lamp/</loc></url>
+<url><loc>https://example.com/lamp/commands/on/</loc></url>
+<url><loc>https://example.com/lamp/commands/off/</loc></url>
+<url><loc>https://example.com/lamp/commands/bright/</loc></url>
+</urlset>

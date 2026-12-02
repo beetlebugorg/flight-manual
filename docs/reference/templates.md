@@ -69,4 +69,8 @@ A page template must keep these rules. The build gives an error for each rule th
 
 The build also writes each head cell of a table as `<th scope="col">`.
 
+## Example
+
+[examples/style](https://github.com/beetlebugorg/flight-manual/tree/main/examples/style) has a style folder with `page.html`, `head.html`, `site.css`, and `favicon.svg`. Its templates use each slot. [Examples](../examples.md#style-a-style-of-its-own) has a picture of it.
+
 Next: [Search](search.md).

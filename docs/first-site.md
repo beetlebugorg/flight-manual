@@ -71,4 +71,4 @@ pages {
 
 [The site file](reference/site-file.md) has each key, and [Styles and templates](reference/templates.md) has the look of a site.
 
-Next: [Write the pages](guides/write.md).
+Next: [Examples](examples.md).

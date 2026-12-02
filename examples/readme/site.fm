@@ -1,0 +1,13 @@
+# A site from the README of a small project. The README is the start
+# page, and a link to a source file goes to the repository.
+format  1
+title   Tally
+url     https://example.com/tally/
+description {Tally counts the words of a text file.}
+repo    https://github.com/example/tally
+branch  trunk
+summary {Tally is a small program that counts the words of a text file.}
+pages {
+    README.md        ""          Tally
+    CHANGELOG.md     changelog/  Changes
+}

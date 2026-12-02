@@ -1,0 +1,8 @@
+# A site with a style of its own: a page template, a style sheet, and
+# an icon in the folder look/.
+format  1
+title   Harbor
+url     https://example.com/harbor/
+description {The timetable of the ferries of a small harbor.}
+style   look
+lang    en-GB

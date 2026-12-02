@@ -57,4 +57,14 @@ proc fence {page info text} {
 
 `sites/ztcl/ztcl.tcl` is the plugin of the ztcl docs site.
 
+## The examples of the hooks
+
+| Hook | Example |
+|---|---|
+| `pages` | [examples/api/api.tcl](https://github.com/beetlebugorg/flight-manual/blob/main/examples/api/api.tcl): a page for each function of a JSON file |
+| `source`, `fence`, `link`, `html`, `head`, `files` | [examples/plugin/plugins/extra.tcl](https://github.com/beetlebugorg/flight-manual/blob/main/examples/plugin/plugins/extra.tcl) |
+
+CI builds both examples with `-strict` and compares the output.
+
+
 Next: [The checks](checks.md).

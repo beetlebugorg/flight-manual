@@ -1,0 +1,39 @@
+/* The style "look" of the example: one column, a dark blue bar, and
+   the colors of the build check in :root and in the dark theme. */
+:root {
+    --bg: #ffffff;
+    --text: #1b2430;
+    --muted: #4a5666;
+    --link: #0b4f8a;
+    --code: #1b2430;
+    --code-bg: #eef2f6;
+    --focus: #0b4f8a;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #0f1720;
+        --text: #e6edf3;
+        --muted: #a9b4c0;
+        --link: #8cc4ff;
+        --code: #e6edf3;
+        --code-bg: #1b2530;
+        --focus: #8cc4ff;
+    }
+}
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 Georgia, serif; }
+a { color: var(--link); }
+a:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--bg); padding: .5rem; }
+.bar { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .75rem 1.5rem; background: #0b2a4a; color: #ffffff; }
+.bar a { color: #ffffff; text-decoration: none; font-weight: bold; }
+nav, main { max-width: 42rem; margin: 0 auto; padding: 0 1.5rem; }
+nav ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem; }
+code { background: var(--code-bg); color: var(--code); padding: 0 .2em; }
+pre { background: var(--code-bg); padding: 1rem; overflow-x: auto; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid var(--muted); padding: .3rem .6rem; text-align: left; }
+.alert { border-left: 4px solid var(--link); margin-left: 0; padding-left: 1rem; }
+.alert-title { font-weight: bold; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

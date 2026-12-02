@@ -19,6 +19,7 @@ Use a ztcl with `ztcl::markdown`: a build of ztcl main at the commit of `.github
 | `build/flight-manual build -strict _site` | Builds the docs site of this repository (`site.fm`) from `docs/`. CI and `.github/workflows/docs.yml` run it. |
 | `tools/compare-ztcl.sh ZTCL PYTHON OUT` | Builds the ztcl docs site with `tools/build-docs.py` and with Flight Manual, and compares them ([docs/explanation/ztcl-site.md](docs/explanation/ztcl-site.md)). |
 | `node tests/browser.mjs CHROMIUM BASE PAGE... -search WORD` | Checks a served site in a headless Chromium: the light, the dark, and the phone view, the keyboard, the search, and no console error or failed request. |
+| `tests/browser.sh [CHROMIUM]` | Builds the docs site, serves it on a local port, and runs `tests/browser.mjs` on it, as CI does. |
 | `tests/examples.sh` | Builds each site of `examples/` with `build/flight-manual` and compares the output with `tests/expected/`. `--update` writes the expected output again. |
 
 ## Rules

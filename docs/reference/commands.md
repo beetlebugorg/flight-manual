@@ -44,6 +44,19 @@ The build writes over the files of `OUT`. It removes no file.
 | 1 | The site has a fault, or a warning with `-strict`. Each line of the error names the file and the fault. |
 | 2 | The command line has a fault, or the site file does not exist. |
 
+Examples:
+
+```console
+$ flight-manual build _site
+built 4 pages into _site
+$ flight-manual build -strict -site examples/basic/site.fm _site
+built 4 pages into _site
+$ flight-manual build -site sites/ztcl/site.fm -root ../ztcl _ztcl
+built 967 pages into _ztcl
+```
+
+The third command reads the site file of `sites/ztcl/` and the pages of a checkout of ztcl in `../ztcl`.
+
 ## version
 
 ```sh
