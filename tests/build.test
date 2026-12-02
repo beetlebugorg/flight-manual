@@ -11,7 +11,7 @@ test build-1 {each Markdown file of docs/ is a page when the site file has no li
     }
     set r [fake::build $site]
     list [dict keys [dict get $r write]] [dict get $r copy] [lmap p [dict get $r pages] { dict get $p page }]
-} -result {{guide/fuel/index.html index.html} {fm:styles/modern/site.css assets/site.css} {guide/fuel/ {}}}
+} -result {{guide/fuel/index.html index.html search/index.html search.json} {fm:styles/modern/site.css assets/site.css fm:web/search.js assets/search.js} {guide/fuel/ {} search/}}
 
 test build-2 {a page has lang, its title, the meta description, the canonical link, and the style sheet} -body {
     fake::site { docs/guide/fuel.md "# Fuel & oxygen\n\nThe *fuel* of the \"pad\".\n" }
@@ -192,3 +192,19 @@ test build-13 {a code block of a known language has the highlight, and another b
 } -result {{<pre><code class="language-tcl"><span class="tok-k">set</span> a <span class="tok-n">1</span>
 </code></pre>} {<pre><code class="language-text">set a 1
 </code></pre>}}
+
+test build-14 {the search page, its script, the index, and the form of the slot search} -body {
+    fake::site { docs/index.md "# Pad\n" }
+    set r [fake::build $site]
+    set html [fake::out $r search/index.html]
+    list [regexp -inline {<script[^>]*></script>} $html] \
+        [regexp -inline {<ol id="search-results"[^>]*>} $html] \
+        [expr {[string first {"pages":[["","Pad",""]]} [fake::out $r search.json]] > 0}] \
+        [fm::build::searchform ../]
+} -result {{{<script type="module" src="../assets/search.js"></script>}} {{<ol id="search-results" data-index="../search.json" data-root="../">}} 1 {<form class="search" role="search" action="../search/" method="get"><label class="visually-hidden" for="site-q">Search the pages</label><input id="site-q" type="search" name="q" placeholder="Search"></form>}}
+
+test build-15 {search 0 turns the search off, and a page with the path search/ is an error} -body {
+    fake::site { docs/index.md "# Pad\n" docs/search.md "# Find\n" }
+    set off [fake::build "$site\nsearch 0"]
+    list [dict keys [dict get $off write]] [fake::build $site]
+} -result {{index.html search/index.html} {error: site.fm: the page path search/ is the page of the search: give the page another path}}

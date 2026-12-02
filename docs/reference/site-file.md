@@ -31,6 +31,7 @@ A key that is not in this list is an error. A key can be in the file one time.
 | `docs` | The folder of the pages. With no `pages`, each `.md` file in it is a page. The default page path of a file is its path in this folder. | `docs` |
 | `pages` | The list of pages (below), or the name of a file that has the list. A value of one word that ends with `.fm` is a file. | each `.md` file of `docs`, in the order of their paths |
 | `style` | The look of the site: the name of a built-in style, or a folder of the site ([Templates](templates.md)). | `modern` |
+| `search` | `1` for the search page `search/`, the index `search.json`, and the form of the slot `{{search}}`. `0` turns the search off. ([Search](search.md)) | `1` |
 | `assets` | Pairs of a source and a folder of the output. A source file goes into the folder. The files of a source folder go into the folder, with their paths. | none |
 
 ## The list of pages

@@ -8,4 +8,5 @@
 - The built-in style `modern`, and the example `examples/basic`.
 - The menu in groups and parts, the table of contents of a page, and the links to the previous and the next page.
 - The highlight of code in Tcl, the shell, Zig, and JSON, the admonitions of GitHub, and tables that scroll on a narrow screen.
+- Search with no server: an index made at build time (`search.json`), the search page `search/`, and the form of the slot `{{search}}`.
 - A light and a dark theme in `modern`, and `tools/contrast.tcl`, which checks the contrast of each pair of colors of a style sheet.

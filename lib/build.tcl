@@ -271,6 +271,61 @@ proc fm::build::finish {body} {
     return [alerts $body]
 }
 
+# The form of the search in the header of each page, for the slot
+# {{search}}. It sends the query to the search page.
+proc fm::build::searchform {root} {
+    return "<form class=\"search\" role=\"search\" action=\"${root}search/\" method=\"get\"><label class=\"visually-hidden\" for=\"site-q\">Search the pages</label><input id=\"site-q\" type=\"search\" name=\"q\" placeholder=\"Search\"></form>"
+}
+
+# The content of the search page. web/search.js fills the list.
+proc fm::build::searchpage {page} {
+    set root [fm::url::rel $page ""]
+    return "<h1 id=\"search\">Search</h1>
+<form class=\"search-page\" role=\"search\" action=\"./\" method=\"get\">
+<label for=\"search-q\">Words to find</label>
+<input id=\"search-q\" type=\"search\" name=\"q\" autocomplete=\"off\" spellcheck=\"false\">
+<button type=\"submit\">Search</button>
+</form>
+<p id=\"search-status\" role=\"status\"></p>
+<ol id=\"search-results\" data-index=\"${root}search.json\" data-root=\"$root\"></ol>
+<noscript><p>The search needs JavaScript. The menu has each page.</p></noscript>
+"
+}
+
+# The HTML of the page P: the head that Flight Manual writes, then the
+# templates of the style. TPL has the templates and the style sheets.
+# The result is "" after a fault of a template.
+proc fm::build::document {site tpl p nav pager script} {
+    set page [dict get $p page]
+    set root [fm::url::rel $page ""]
+    if {$root eq "./"} { set root "" }
+    set lang [esc [dict get $site lang]]
+    set url [dict get $site url]
+    set stitle [dict get $site title]
+    set title [dict get $p title]
+    set full [expr {$title eq $stitle ? [esc $title] : "[esc $title] · [esc $stitle]"}]
+    set search [expr {[dict get $site search] ? [searchform $root] : ""}]
+    set slots [dict create \
+        site [esc $stitle] title [esc $title] root $root lang $lang \
+        url [esc $url$page] nav $nav content [dict get $p body] \
+        toc [dict get $p toc] pager $pager search $search]
+    set head "<!doctype html>\n<html lang=\"$lang\"><head><meta charset=\"utf-8\">\n"
+    append head "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
+    append head "<title>$full</title>\n"
+    append head "<meta name=\"description\" content=\"[dict get $p description]\">\n"
+    append head "<link rel=\"canonical\" href=\"[esc $url$page]\">\n"
+    foreach c [dict get $tpl css] { append head "<link rel=\"stylesheet\" href=\"$root$c\">\n" }
+    append head $script
+    if {[catch {
+        append head [fm::template::fill [dict get $tpl head] $slots [dict get $tpl hwhere]]
+        set html "$head</head>\n<body>\n[fm::template::fill [dict get $tpl page] $slots [dict get $tpl pwhere]]\n</body></html>\n"
+    } msg]} {
+        fault $msg
+        return ""
+    }
+    return $html
+}
+
 # Builds the site of the site file TEXT. WHERE is its name in messages.
 proc fm::build::site {text io {where site.fm}} {
     variable st
@@ -325,8 +380,6 @@ proc fm::build::site {text io {where site.fm}} {
 
     set anchors [dict create]
     set write {}
-    set lang [esc [dict get $site lang]]
-    set url [dict get $site url]
     set stitle [dict get $site title]
     foreach p $list {
         set src [dict get $p src]
@@ -372,32 +425,30 @@ proc fm::build::site {text io {where site.fm}} {
         }
     }
 
+    if {[dict get $site search]} {
+        if {[dict exists $st paths search/]} {
+            fault "$where: the page path search/ is the page of the search: give the page another path"
+        }
+        foreach f {search.json assets/search.js} {
+            if {[dict exists $st outputs $f]} { fault "$where: two files go to $f: the search and [dict get $st outputs $f]" }
+        }
+    }
+    set tpl [dict create page $ptext pwhere $pwhere head $htext hwhere $hwhere css $css]
     set i -1
     foreach p $done {
         incr i
-        set page [dict get $p page]
-        set root [fm::url::rel $page ""]
-        if {$root eq "./"} { set root "" }
-        set title [dict get $p title]
-        set full [expr {$title eq $stitle ? [esc $title] : "[esc $title] · [esc $stitle]"}]
-        set slots [dict create \
-            site [esc $stitle] title [esc $title] root $root lang $lang \
-            url [esc $url$page] nav [nav $done $page] content [dict get $p body] \
-            toc [dict get $p toc] pager [pager $done $i]]
-        set head "<!doctype html>\n<html lang=\"$lang\"><head><meta charset=\"utf-8\">\n"
-        append head "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
-        append head "<title>$full</title>\n"
-        append head "<meta name=\"description\" content=\"[dict get $p description]\">\n"
-        append head "<link rel=\"canonical\" href=\"[esc $url$page]\">\n"
-        foreach c $css { append head "<link rel=\"stylesheet\" href=\"$root$c\">\n" }
-        if {[catch {
-            append head [fm::template::fill $htext $slots $hwhere]
-            set html "$head</head>\n<body>\n[fm::template::fill $ptext $slots $pwhere]\n</body></html>\n"
-        } msg]} {
-            fault $msg
-            break
-        }
-        lappend write [fm::url::outfile $page] $html
+        set html [document $site $tpl $p [nav $done [dict get $p page]] [pager $done $i] ""]
+        if {$html eq ""} { break }
+        lappend write [fm::url::outfile [dict get $p page]] $html
+    }
+    if {[dict get $site search] && [llength $done]} {
+        set p [dict create page search/ title Search description "Search the pages of [esc $stitle]." toc ""]
+        dict set p body [searchpage search/]
+        set html [document $site $tpl $p [nav $done search/] "" \
+            "<script type=\"module\" src=\"../assets/search.js\"></script>\n"]
+        if {$html ne ""} { lappend write search/index.html $html }
+        lappend write search.json [fm::search::index $done]
+        lappend copy fm:web/search.js assets/search.js
     }
 
     set errors [dict get $st errors]
@@ -406,5 +457,6 @@ proc fm::build::site {text io {where site.fm}} {
     }
     set pages {}
     foreach p $done { lappend pages [dict remove $p body toc] }
+    if {[dict get $site search]} { lappend pages [dict create page search/ title Search] }
     return [dict create write $write copy $copy pages $pages]
 }

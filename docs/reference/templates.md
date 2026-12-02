@@ -27,6 +27,7 @@ A template is HTML with slots, such as `{{title}}`. A slot has no logic. The bui
 | `{{nav}}` | The menu (below). |
 | `{{toc}}` | The table of contents of the page: a `<nav class="toc" aria-label="On this page">` with the headings of level 2, each with its headings of level 3. It is empty on a page with less than two such headings. |
 | `{{pager}}` | The links to the previous and the next page of the list: a `<nav class="pager">` with `<a class="prev" rel="prev">` and `<a class="next" rel="next">`. Each link has a `<span>` with the word Previous or Next, then the label of the page. |
+| `{{search}}` | The search form: a `<form class="search" role="search">` with a field that sends the query to the search page. It is empty with `search 0`. |
 | `{{lang}}` | The value of the key `lang`. |
 | `{{url}}` | The full URL of the page. |
 
