@@ -196,7 +196,8 @@ proc fm::build::summary {body} {
 
 # The menu of the page PAGE. A group is a <details> element, open on
 # the page of one of its pages. A group "GROUP/PART" is a part of GROUP,
-# with a small heading in the group.
+# with a small heading in the group. A page with the key within shows
+# only on the pages below that path.
 proc fm::build::nav {list page} {
     set out ""
     set group ""
@@ -206,6 +207,10 @@ proc fm::build::nav {list page} {
     foreach p $list {
         if {[dict get $p page] eq $page} { set active [lindex [split [dict get $p group] /] 0] }
     }
+    set list [lmap p $list {
+        if {[dict exists $p within] && ![string match [dict get $p within]* $page]} { continue }
+        set p
+    }]
     foreach p $list {
         set g [dict get $p group]
         set i [string first / $g]

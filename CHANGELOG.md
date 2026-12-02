@@ -6,6 +6,8 @@ The first version: a docs site from a folder of Markdown files.
 
 
 - The key `html` of the site file: `html keep` writes the raw HTML of a page as HTML. The default `escape` writes it as text.
+- The site of ztk in `sites/ztk/`, and its compare with `tools/build-docs.py` of ztk.
+- The page key `within`: the menu shows the page only on the pages below a path.
 - The site of Hangar Floor in `sites/hangar-floor/`, and its compare with `tools/build-site.tcl` of Hangar Floor.
 - The compare explains a link to `index.html` that is `./` in the new site, and the skip link.
 - The project files: README, CONTRIBUTING, SECURITY, PROCESS, AGENTS, WRITING, DISCUSSIONS, the forms of the discussions, and CI.

@@ -47,4 +47,4 @@ The compare of the pictures: 10 pages (the home page, install, a first team, the
 - The demo has the file `demo/README.md`, because the asset is the whole folder. The old build removes it.
 - The old site has the style sheet in each page. Flight Manual links to `assets/site.css`.
 
-Next: [The ztcl docs site](ztcl-site.md).
+Next: [The ztk docs site](ztk-site.md).
