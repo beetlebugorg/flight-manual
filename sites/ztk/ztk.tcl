@@ -1,0 +1,918 @@
+# SPDX-License-Identifier: MIT
+#
+# The plugin of the ztk docs site. It has the parts of
+# tools/build-docs.py of ztk that only the ztk site uses:
+#
+# - pages: the key within of each step of a game tutorial, the pages of
+#   docs/references/, and the pages of the widget
+#   reference from zig-out/fm/pages.json (sites/ztk/prepare.sh), with
+#   each refdoc: link and each refdoc-look: picture resolved;
+# - source: the comment lines of the Markdown. A live marker before a
+#   tcl block (<!-- live -->, <!-- widget: NAME; ... -->, <!-- showcase:
+#   ... -->) marks the block with a word "fm:N" in its info string. The
+#   other markers (a figure, a row of figures, a game, a replay, a stage,
+#   the widget grid, the tabs, a folded section, a <picture>) become a
+#   paragraph "FMZ..." that the hook html replaces. Another comment line
+#   goes away;
+# - fence: a live example, a synopsis, and a session of the shell;
+# - html: the HTML of the markers, the tabs and the folded sections, the
+#   window around a shot of an example, the placeholders of a heading,
+#   and the list "On this page" of a platform page;
+# - head: the scripts of a page;
+# - files: the landing page with its live examples, and the redirects of
+#   old page paths.
+#
+# It runs in a safe interpreter with the capability file of site.fm, so
+# it reads the files of the ztk checkout with fm::read, fm::files, and
+# fm::kind.
+
+package require ztcl::json
+package require ztcl::markdown
+
+namespace eval z {
+    variable site https://beetlebug.org/ztk/
+    variable repo https://github.com/beetlebugorg/ztk
+    # The pages of commands that a link cmd:NAME of the reference goes
+    # to, for a command with no entry (build-docs.py COMMAND_PAGES).
+    variable commandPages {
+        label widgets/basic/ frame widgets/basic/ checkbutton widgets/toggles/
+        radiobutton widgets/toggles/ ttk::button widgets/ttk/ bind widgets/basic/
+    }
+    variable redirects {
+        npm/ web/#install-from-npm
+        release/ changelog/
+        plan/ https://github.com/beetlebugorg/ztk/blob/main/docs/dev/plan.md
+        tk-size/ https://github.com/beetlebugorg/ztk/blob/main/docs/dev/tk-size.md
+        review/ https://github.com/beetlebugorg/ztk/blob/main/docs/dev/review.md
+        tasks/ https://github.com/beetlebugorg/ztk/blob/main/docs/dev/tasks/README.md
+        stage2-tasks/ https://github.com/beetlebugorg/ztk/blob/main/docs/dev/stage2-tasks/README.md
+        toys/backspin/ toys/
+        macos/ platforms/macos/
+        linux/ platforms/linux/
+        windows/ platforms/windows/
+        ios/ platforms/ios/
+        android/ platforms/android/
+        mobile/ platforms/phones/
+        commands/win/ commands/#windows
+    }
+    # The state of the build: the page of each source file, the pages of
+    # the widget reference by title, the games, the sizes of the PNG
+    # files, and the state of each page (its marks, its holes, and its
+    # scripts).
+    variable pageOf {}
+    variable refPages {}
+    variable toys {}
+    variable sizes {}
+    variable widgets {}
+    variable pg {}
+    # The script of the head of the landing page that applies the saved
+    # color theme before the first paint, and theme.js (style/head.html,
+    # build-docs.py THEME_HEAD).
+    variable themeHead {<script>(function(){var d=document.documentElement,t=null;d.classList.add("js");try{t=localStorage.getItem("beetlebug-theme")}catch(e){}if(t=="light"||t=="dark"){d.dataset.theme=t;var o=new MutationObserver(function(rs){rs.forEach(function(r){r.addedNodes.forEach(function(n){if(n.tagName=="SOURCE"&&/prefers-color-scheme/.test(n.media)){n.dataset.media=n.media;n.media=/dark/.test(n.media)==(t=="dark")?"all":"not all"}})})});o.observe(d,{childList:true,subtree:true});document.addEventListener("DOMContentLoaded",function(){o.disconnect()})}function f(e){var i=e.target;if(i.tagName!="IMG")return;var g=function(){i.classList.add("ready")};e.type=="load"&&i.decode?i.decode().then(g,g):g()}document.addEventListener("load",f,true);document.addEventListener("error",f,true)})()</script><script src="assets/theme.js" defer></script>}
+}
+
+proc z::esc {text} { string map {& &amp; < &lt; > &gt; \" &quot;} $text }
+proc z::unesc {text} { string map {&lt; < &gt; > &quot; \" &#39; ' &amp; &} $text }
+
+# The relative link from page FROM to page TO (build-docs.py rel).
+proc z::rel {from to} {
+    set a [lmap x [split [string trimright $from /] /] { if {$x eq ""} continue; set x }]
+    set b [lmap x [split [string trimright $to /] /] { if {$x eq ""} continue; set x }]
+    set n 0
+    while {$n < [llength $a] && $n < [llength $b] && [lindex $a $n] eq [lindex $b $n]} { incr n }
+    set parts [concat [lrepeat [expr {[llength $a] - $n}] ..] [lrange $b $n end]]
+    if {![llength $parts]} { return ./ }
+    return [join $parts /]/
+}
+
+# The link to the top of the site from PAGE: "" on the top page.
+proc z::root {p} {
+    set r [rel $p ""]
+    expr {$r eq "./" ? "" : $r}
+}
+
+# The anchor of a heading (build-docs.py slug).
+proc z::slug {text} {
+    set t [string trim [regsub -all {[^\w\- ]} [string tolower $text] ""]]
+    regsub -all { +} $t - t
+    return $t
+}
+
+proc z::json {path} {
+    if {[fm::kind $path] ne "file"} {
+        error "$path is missing: run sites/ztk/prepare.sh first"
+    }
+    ztcl::json parse [fm::read $path]
+}
+
+proc z::isfile {path} { expr {[fm::kind $path] eq "file"} }
+
+# The path of HREF relative to the folder of the source file SRC, with
+# "." and ".." resolved.
+proc z::resolve {src href} {
+    set i [string last / $src]
+    set dir [expr {$i < 0 ? "" : [string range $src 0 [expr {$i - 1}]]}]
+    set parts {}
+    foreach x [split [expr {$dir eq "" ? $href : "$dir/$href"}] /] {
+        if {$x eq ".."} { set parts [lrange $parts 0 end-1] } elseif {$x ne "." && $x ne ""} { lappend parts $x }
+    }
+    join $parts /
+}
+
+# The placeholders of a synopsis: each word in capitals is a <var>.
+proc z::synopsis {text} {
+    set out ""
+    set at 0
+    foreach m [regexp -all -inline -indices {\m[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)*\M} $text] {
+        lassign $m s e
+        append out [esc [string range $text $at [expr {$s - 1}]]] "<var>[esc [string range $text $s $e]]</var>"
+        set at [expr {$e + 1}]
+    }
+    return $out[esc [string range $text $at end]]
+}
+
+# The inline Markdown of TEXT as HTML, with no <p>.
+proc z::inline {text} {
+    regsub {^<p>(.*)</p>\n?$} [ztcl::markdown html $text] {\1}
+}
+
+# ---- pages
+
+proc z::pages {list} {
+    variable pageOf
+    variable refPages
+    variable toys
+    variable sizes
+    foreach p $list { dict set pageOf [dict get $p src] [dict get $p page] }
+    # The sizes of the PNG files (prepare.sh).
+    foreach line [split [fm::read zig-out/fm/sizes.txt] \n] {
+        if {[llength $line] == 3} { dict set sizes [lindex $line 0] [lrange $line 1 2] }
+    }
+    # The games of docs/toys/NAME.tcl, in the order of their header.
+    set games {}
+    foreach f [fm::files docs/toys] {
+        if {![regexp {^docs/toys/([^/]+)\.tcl$} $f -> stem]} { continue }
+        set code [fm::read $f]
+        set head [lindex [split [string map [list \n\n \x01] $code] \x01] 0]
+        set meta [dict create]
+        foreach {- k v} [regexp -all -inline -line {^# ([a-z]+): (.+)$} $head] { dict set meta $k $v }
+        foreach key {title widget page pitch order} {
+            if {![dict exists $meta $key]} { error "$f: the header has no line \"# $key: ...\"" }
+        }
+        dict set meta name toy-$stem
+        dict set meta code $code
+        dict set meta design docs/games/$stem/README.md
+        lappend games $meta
+    }
+    set toys [lsort -command [list apply {{a b} { expr {[dict get $a order] - [dict get $b order]} }}] $games]
+    # A step of a game tutorial (toys/GAME/STEP/) shows in the menu only
+    # on the pages of its game.
+    set out [lmap p $list {
+        if {[regexp {^(toys/[a-z]+/)[a-z-]+/$} [dict get $p page] -> game]} { dict set p within $game }
+        set p
+    }]
+    # The references.
+    lappend out [dict create src docs/references/README.md page references/ group References label "All references"]
+    dict set pageOf docs/references/README.md references/
+    foreach f [fm::files docs/references] {
+        if {![regexp {^docs/references/([^/]+)\.md$} $f -> stem] || $stem eq "README"} { continue }
+        set title [string trimleft [lindex [split [fm::read $f] \n] 0] "# "]
+        lappend out [dict create src $f page references/$stem/ group References label $title]
+        dict set pageOf $f references/$stem/
+    }
+    # The pages of the widget reference.
+    set ref [json zig-out/fm/pages.json]
+    foreach p $ref { dict set refPages [dict get $p title] [dict get $p page] }
+    foreach p $ref {
+        set at [dict get $p page]
+        set body [dict get $p body]
+        set new ""
+        set pos 0
+        foreach {m t} [regexp -all -inline -indices {href="refdoc:([^"]*)"} $body] {
+            append new [string range $body $pos [expr {[lindex $m 0] - 1}]]
+            append new "href=\"[esc [reflink [unesc [string range $body {*}$t]] $at]]\""
+            set pos [expr {[lindex $m 1] + 1}]
+        }
+        append new [string range $body $pos end]
+        lappend out [dict create src "" page $at group Widgets label [dict get $p title] \
+            title [dict get $p title] description [dict get $p description] \
+            head [dict get $p head] body [looks $new $at] menu 0]
+    }
+    return $out
+}
+
+# The href of a link of a page of the widget reference (build-docs.py
+# ref_link).
+proc z::reflink {target at} {
+    variable refPages
+    variable commandPages
+    variable pageOf
+    if {[regexp {^[a-z][a-z0-9+.-]*:} $target] && ![string match cmd:* $target]} { return $target }
+    set frag ""
+    set path $target
+    regexp {^([^#]*)#(.*)$} $target -> path frag
+    if {[string match cmd:* $path]} {
+        set name [string range $path 4 end]
+        if {[dict exists $refPages $name]} {
+            set other [dict get $refPages $name]
+        } elseif {[dict exists $commandPages $name]} {
+            set other [dict get $commandPages $name]
+        } elseif {[dict exists $commandPages [lindex $name 0]]} {
+            set other [dict get $commandPages [lindex $name 0]]
+        } else {
+            error "$at: a link to a command with no page: $name"
+        }
+    } else {
+        set other $path
+    }
+    return "[rel $at $other][expr {$frag eq "" ? "" : "#$frag"}]"
+}
+
+# Each refdoc-look: picture of a page of the widget reference: its path
+# in assets/looks/, and its width and height in CSS pixels (half the
+# pixels of the picture).
+proc z::looks {body at} {
+    variable sizes
+    set root [root $at]assets/looks/
+    set out ""
+    set pos 0
+    foreach {m t} [regexp -all -inline -indices {<img src="refdoc-look:([^"]*)" } $body] {
+        set name [unesc [string range $body {*}$t]]
+        set key zig-out/fm/looks/$name
+        if {![dict exists $sizes $key]} { error "reference $at: no picture $name" }
+        lassign [dict get $sizes $key] w h
+        append out [string range $body $pos [expr {[lindex $m 0] - 1}]]
+        append out "<img src=\"[esc $root$name]\" width=\"[expr {$w / 2}]\" height=\"[expr {$h / 2}]\" loading=\"lazy\" "
+        set pos [expr {[lindex $m 1] + 1}]
+    }
+    append out [string range $body $pos end]
+    string map [list {srcset="refdoc-look:} "srcset=\"[esc $root]"] $out
+}
+
+# ---- source
+
+# The blocks of TEXT in order: kind, start, end (not in the block),
+# attributes, and the text of a heading.
+proc z::blocks {text} {
+    set blocks {}
+    set open ""
+    foreach ev [ztcl::markdown events $text] {
+        switch -- [lindex $ev 0] {
+            enter {
+                lassign $ev - kind s e attrs
+                if {$kind in {html code heading paragraph table quote list rule}} {
+                    lappend blocks [list $kind $s $e $attrs ""]
+                    set open $kind
+                } else {
+                    set open ""
+                }
+            }
+            text {
+                if {$open eq "heading" && [llength $blocks]} {
+                    set b [lindex $blocks end]
+                    set t [expr {[llength $ev] > 3 ? [lindex $ev 3] : [string range $text [lindex $ev 1] [expr {[lindex $ev 2] - 1}]]}]
+                    lset blocks end 4 "[lindex $b 4]$t"
+                }
+            }
+            exit { set open "" }
+        }
+    }
+    return $blocks
+}
+
+# The text of a code block, as ztcl::markdown reads it.
+proc z::codetext {text s e} {
+    set block [string range $text $s [expr {$e - 1}]]
+    foreach ev [ztcl::markdown events $block] {
+        if {[lindex $ev 0] eq "text"} {
+            if {[llength $ev] > 3} { return [lindex $ev 3] }
+            return [string range $block [lindex $ev 1] [expr {[lindex $ev 2] - 1}]]
+        }
+    }
+    return ""
+}
+
+# A hole of the page P: the paragraph that the hook html replaces with
+# HTML. Gives the Markdown text of the paragraph.
+proc z::hole {p html} {
+    variable pg
+    set n [llength [dict get $pg $p holes]]
+    dict set pg $p holes [linsert [dict get $pg $p holes] end $html]
+    return "\n\nFMZHOLE$n\n\n"
+}
+
+proc z::source {page text} {
+    variable pg
+    set p [dict get $page page]
+    set src [dict get $page src]
+    dict set pg $p [dict create marks {} holes {} scripts {}]
+    set blocks [blocks $text]
+    set edits {}
+    set heading ""
+    set count 0
+    set n [llength $blocks]
+    for {set i 0} {$i < $n} {incr i} {
+        lassign [lindex $blocks $i] kind s e attrs btext
+        if {$kind eq "heading"} {
+            set heading [string trim $btext]
+            if {$heading eq "Synopsis" && $i + 1 < $n} {
+                lassign [lindex $blocks [expr {$i + 1}]] k2 s2 e2 a2
+                if {$k2 eq "code" && [dict exists $a2 info] && [lindex [dict get $a2 info] 0] eq "tcl"} {
+                    lappend edits [mark $p $text $s2 syn]
+                }
+            }
+            continue
+        }
+        if {$kind ne "html"} { continue }
+        set c [string trim [string range $text $s [expr {$e - 1}]]]
+        if {[string match <picture>* $c]} {
+            lappend edits [list $s [expr {$e - 1}] [hole $p [picture $src $p $c]]]
+            continue
+        }
+        if {![string match <!--* $c]} { continue }
+        if {[regexp {^<!-- (live(?:; .*)?|showcase: \d+x\d+; narrow: \d+x\d+|widget: ([a-z0-9-]+);.*) -->$} $c -> m name]} {
+            lassign [lindex $blocks [expr {$i + 1}]] k2 s2 e2 a2
+            if {$k2 ne "code" || ![dict exists $a2 info] || [string trim [dict get $a2 info]] ne "tcl"} {
+                error "a live marker is not just before a tcl block"
+            }
+            incr count
+            set meta [dict create name $name id [expr {$name ne "" ? "live-$name" : "live-$count"}] alt "" \
+                still [string match "*shot: update" $m] title "" window "" showcase {} resize "" shot 0]
+            if {[regexp {; title: ([^;]+);} $m -> t]} { dict set meta title [string trim $t] }
+            if {[regexp {(?:^|; )window: ([^;]+?)\s*(?:;|$)} $m -> t]} { dict set meta window $t }
+            if {[string match "showcase: *" $m]} { dict set meta showcase [regexp -all -inline {\d+x\d+} $m] }
+            if {[regexp {(?:^|; )resize: (\d+x\d+-\d+x\d+)\s*(?:;|$)} $m -> t]} { dict set meta resize $t }
+            if {[dict get $meta title] eq ""} { dict set meta title [expr {$heading ne "" ? $heading : $name}] }
+            lappend edits [list $s [expr {$s2 - 1}] ""]
+            if {$name ne ""} {
+                # An image paragraph of the same shot just before the
+                # marker goes into the figure.
+                if {$i > 0} {
+                    lassign [lindex $blocks [expr {$i - 1}]] k0 s0 e0
+                    set ptext [string trim [string range $text $s0 [expr {$e0 - 1}]]]
+                    if {$k0 eq "paragraph" && [regexp "^!\\\[(\[^\\\]]*)\\\]\\((\[^)\\s]*widget-$name-light\\.png)\\)\$" $ptext -> alt]} {
+                        dict set meta alt $alt
+                        lappend edits [list $s0 [expr {$e0 - 1}] ""]
+                    }
+                }
+                dict set meta shot [isfile docs/site/shots/widget-$name-light.png]
+            }
+            lappend edits [mark $p $text $s2 [list live $meta]]
+            continue
+        }
+        if {[regexp {^<!-- figure: ([a-z0-9-]+) \| (.+?) \| (.+) -->$} $c -> name alt caption]} {
+            # A row: the figure lines of one paragraph, with no blank line
+            # between them.
+            set figs [list [figure $p $name $alt $caption]]
+            set end $e
+            while {$i + 1 < $n} {
+                lassign [lindex $blocks [expr {$i + 1}]] k2 s2 e2
+                set c2 [string trim [string range $text $s2 [expr {$e2 - 1}]]]
+                if {$k2 ne "html" || [string trim [string range $text $end [expr {$s2 - 1}]] " "] ne "\n"
+                    || ![regexp {^<!-- figure: ([a-z0-9-]+) \| (.+?) \| (.+) -->$} $c2 -> name alt caption]} { break }
+                lappend figs [figure $p $name $alt $caption]
+                set end $e2
+                incr i
+            }
+            set h [expr {[llength $figs] > 1 ? "<div class=\"pfig-row\">[join $figs ""]</div>\n" : [lindex $figs 0]}]
+            lappend edits [list $s [expr {$end - 1}] [hole $p $h]]
+            continue
+        }
+        switch -regexp -matchvar m -- $c {
+            {^<!-- replay: ([a-z0-9-]+) -->$} { set h [replay $p [lindex $m 1]] }
+            {^<!-- toy-picker -->$} { set h [toyPicker $p] }
+            {^<!-- toy-card: ([a-z]+) -->$} { set h [toyCard $p [lindex $m 1]] }
+            {^<!-- toy-play: ([a-z]+) -->$} { set h [toyPlay $p [lindex $m 1]] }
+            {^<!-- stage: (toy-[a-z0-9-]+) -->$} { set h [stage $p [lindex $m 1]] }
+            {^<!-- widget-grid -->$} { set h [grid $p] }
+            {^<!-- tabs -->$} { set h "\x01tabs\x01" }
+            {^<!-- tab: (.+?) -->$} { set h "\x01tab\x01[lindex $m 1]\x01" }
+            {^<!-- end tabs -->$} { set h "\x01endtabs\x01" }
+            {^<!-- more: (.+?) -->$} { set h "<details class=\"more\"><summary>[lindex $m 1]</summary>" }
+            {^<!-- end more -->$} { set h "</details>" }
+            default { set h "" }
+        }
+        lappend edits [list $s [expr {$e - 1}] [expr {$h eq "" ? "" : [hole $p $h]}]]
+    }
+    # The marks go into the info string: an edit that inserts " fm:N" at
+    # the end of the first line of the block.
+    foreach ed [lsort -integer -decreasing -index 0 $edits] {
+        lassign $ed s e new
+        set text "[string range $text 0 [expr {$s - 1}]]$new[string range $text [expr {$e + 1}] end]"
+    }
+    return $text
+}
+
+# An edit that marks the code block at START with KIND: " fm:N" at the
+# end of its first line.
+proc z::mark {p text start kind} {
+    variable pg
+    set marks [dict get $pg $p marks]
+    lappend marks $kind
+    dict set pg $p marks $marks
+    set nl [string first \n $text $start]
+    return [list $nl [expr {$nl - 1}] " fm:[expr {[llength $marks] - 1}]"]
+}
+
+# The first picture of the README: a light and a dark file, as GitHub
+# shows them.
+proc z::picture {src p c} {
+    if {![regexp {<source media="\(prefers-color-scheme: dark\)" srcset="([^"]+)">} $c -> dark]
+        || ![regexp {<img src="([^"]+)" width="(\d+)" alt="([^"]+)">} $c -> light width alt]} {
+        error "a <picture> needs a dark <source> and an <img> with src, width, and alt"
+    }
+    return "<p class=\"hero-pic\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"[image $src $p $dark]\"><img src=\"[image $src $p $light]\" width=\"$width\" alt=\"$alt\"></picture></p>"
+}
+
+# The URL of a picture of docs/site/shots/ from the page P of SRC.
+proc z::image {src p href} {
+    set target [resolve $src $href]
+    if {![string match docs/site/shots/* $target] || ![isfile $target]} {
+        error "the image is not a file in docs/site/shots: $href"
+    }
+    return [root $p]assets/[string range $target 10 end]
+}
+
+# A picture of a platform page in the light and the dark scheme, or an
+# empty string when docs/site/shots has no file of NAME.
+proc z::figure {p name alt caption} {
+    variable sizes
+    set root [root $p]assets/shots/
+    set light ""
+    foreach f [list $name-light.png $name.png] {
+        if {[isfile docs/site/shots/$f]} { set light $f; break }
+    }
+    if {$light eq ""} { return "" }
+    lassign [dict get $sizes docs/site/shots/$light] w h
+    set w [expr {$w / 2}]
+    set h [expr {$h / 2}]
+    set source ""
+    if {[isfile docs/site/shots/$name-dark.png]} {
+        set source "<source srcset=\"$root$name-dark.png\" media=\"(prefers-color-scheme: dark)\">"
+    }
+    set tall [expr {$h > $w ? " tall" : ""}]
+    return "<figure class=\"pfig$tall\"><picture>$source<img src=\"$root$light\" width=\"$w\" height=\"$h\" alt=\"[esc $alt]\" loading=\"lazy\"></picture><figcaption>[inline $caption]</figcaption></figure>\n"
+}
+
+proc z::toy {p name} {
+    variable toys
+    foreach g $toys { if {[dict get $g name] eq "toy-$name"} { return $g } }
+    error "$p: no game docs/toys/$name.tcl"
+}
+
+proc z::script {p name} {
+    variable pg
+    dict set pg $p scripts $name 1
+}
+
+# The Toys page: a button for each game, one frame, the code of each
+# game in a hidden pre (assets/toys.js), and the notes of each game.
+proc z::toyPicker {p} {
+    variable toys
+    variable pageOf
+    set root [root $p]
+    set buttons ""
+    set pres ""
+    set notes ""
+    foreach g $toys {
+        set n [dict get $g name]
+        set t [dict get $g title]
+        append buttons "<button type=\"button\" data-game=\"$n\" aria-pressed=\"false\"><img src=\"${root}assets/shots/widget-$n-dark.png\" width=\"160\" height=\"90\" alt=\"\"><span>[esc $t]</span></button>"
+        append pres "<pre hidden class=\"toy-game\" data-name=\"$n\" data-slug=\"[slug $t]\" data-title=\"[esc $t]\" data-shot=\"${root}assets/shots/widget-$n\">[esc [dict get $g code]]</pre>"
+        set other [dict get $pageOf [dict get $g page]]
+        set design [dict get $pageOf [dict get $g design]]
+        set hidden [expr {$g eq [lindex $toys 0] ? "" : " hidden"}]
+        append notes "<div class=\"toy-note\" data-for=\"$n\"$hidden><p><b>[esc $t]</b>. [esc [dict get $g pitch]]</p><p class=\"muted\">The widget: <a href=\"[rel $p $other]\"><code>[esc [dict get $g widget]]</code></a>. <a href=\"[rel $p $design]\">Learn how [esc $t] works</a>.</p></div>"
+    }
+    set first [lindex $toys 0]
+    set n [dict get $first name]
+    set meta [dict create name $n id live-toys alt "The title screen of [dict get $first title]" still 1 \
+        shot [isfile docs/site/shots/widget-$n-light.png]]
+    return "<div class=\"toy-picker\"><div class=\"toy-pick\" role=\"group\" aria-label=\"Pick a game\">$buttons</div>[live $p $meta [dict get $first code]]$notes$pres</div>\n"
+}
+
+# A card of a widget page: the shot, the name, and a link to the game on
+# the Toys page.
+proc z::toyCard {p name} {
+    variable pageOf
+    set g [toy $p $name]
+    set root [root $p]
+    set n [dict get $g name]
+    set t [esc [dict get $g title]]
+    return "<a class=\"toy-card\" href=\"[rel $p [dict get $pageOf docs/toys.md]]?game=[slug [dict get $g title]]\"><picture><source srcset=\"${root}assets/shots/widget-$n-dark.png\" media=\"(prefers-color-scheme: dark)\"><img src=\"${root}assets/shots/widget-$n-light.png\" width=\"240\" height=\"135\" alt=\"\" loading=\"lazy\"></picture><span class=\"tc-text\"><span class=\"tc-kicker\">A game on this widget</span><b>$t</b><span>[esc [dict get $g pitch]]</span><span class=\"tc-go\">Play $t &#8594;</span></span></a>\n"
+}
+
+# One game in its frame, to play on the page of its tutorial.
+proc z::toyPlay {p name} {
+    set g [toy $p $name]
+    set n [dict get $g name]
+    set meta [dict create name $n id live-$n alt "The title screen of [dict get $g title]" still 1 \
+        shot [isfile docs/site/shots/widget-$n-light.png]]
+    return [live $p $meta [dict get $g code]]
+}
+
+# A replay (docs/site/replays/NAME.json, assets/replay.js) and the live
+# snippet that it drives.
+proc z::replay {p name} {
+    set rec [json docs/site/replays/$name.json]
+    set first [firstScript $rec]
+    set root [root $p]
+    return "<div class=\"replay\" data-src=\"${root}assets/replays/$name.json\"><h2 class=\"rp-title\">[esc [dict get $rec title]]</h2></div>[live $p [dict create name "" id live-replay-$name] $first]<script type=\"module\" src=\"${root}assets/replay.js\"></script>\n"
+}
+
+proc z::firstScript {rec} {
+    foreach s [dict get $rec steps] { if {[dict exists $s script]} { return [dict get $s script] } }
+    return ""
+}
+
+# A build replay of a toy on a stage of fixed size (assets/stage.js).
+proc z::stage {p name} {
+    set rec [json docs/site/replays/$name.json]
+    set root [root $p]
+    set fig [live $p [dict create name $name id live-stage-$name] [firstScript $rec]]
+    return "<section class=\"stage\" data-src=\"${root}assets/replays/$name.json\" tabindex=\"0\" aria-label=\"[esc [dict get $rec title]]. Left and Right step, Space plays.\"><div class=\"st-bar\"><button type=\"button\" class=\"st-prev\" aria-label=\"Previous step\">&#9664;</button><button type=\"button\" class=\"st-play\">Play</button><button type=\"button\" class=\"st-next\" aria-label=\"Next step\">&#9654;</button><input type=\"range\" class=\"st-range\" min=\"0\" max=\"0\" value=\"0\" aria-label=\"Step\"><span class=\"st-label\" aria-live=\"polite\"></span></div><ol class=\"st-steps\" aria-label=\"The prompts and the answers\"></ol><div class=\"st-code\" aria-label=\"The code of the step\"><pre><code></code></pre></div><div class=\"st-view\">$fig<div class=\"st-mark\" aria-hidden=\"true\"><span></span></div></div></section><script type=\"module\" src=\"${root}assets/stage.js\"></script><script type=\"module\" src=\"${root}assets/showcase.js\"></script>\n"
+}
+
+# The widget snippets of the widget pages for the overview grid: name,
+# title, kind, page, and anchor, in the order of the pages.
+proc z::widgetList {} {
+    variable widgets
+    variable pageOf
+    if {[llength $widgets]} { return $widgets }
+    dict for {src page} $pageOf {
+        if {![string match docs/widgets/* $src] || [string match *README.md $src]} { continue }
+        set text [fm::read $src]
+        set heading ""
+        set blocks [blocks $text]
+        set n [llength $blocks]
+        for {set i 0} {$i < $n} {incr i} {
+            lassign [lindex $blocks $i] kind s e attrs btext
+            if {$kind eq "heading"} { set heading [string trim $btext]; continue }
+            if {$kind ne "html"} { continue }
+            set c [string trim [string range $text $s [expr {$e - 1}]]]
+            if {![regexp {^<!-- widget: ([a-z0-9-]+);(.*) -->$} $c -> name m]} { continue }
+            if {[string match toy-* $name] || ![isfile docs/site/shots/widget-$name-light.png]} { continue }
+            set title [expr {[regexp {(?:^|;)\s*title: ([^;]+);} $m -> t] ? [string trim $t] : $heading}]
+            lassign [lindex $blocks [expr {$i + 1}]] k2 s2 e2
+            set words {}
+            foreach line [split [codetext $text $s2 $e2] \n] {
+                if {[string trim $line] eq "" || [string match #* $line]} { continue }
+                set w [lindex [regexp -inline {\S+} $line] 0]
+                if {$w ni {set proc bind after foreach wm}} { lappend words $w }
+            }
+            set kind Tk
+            if {"ztk::terminal" in $words || "ztk::tooltip" in $words} {
+                set kind ztk
+            } elseif {[llength $words] && [string match ttk::* [lindex $words 0]]} {
+                set kind ttk
+            }
+            lappend widgets [list $name $title $kind $page live-$name]
+        }
+    }
+    return $widgets
+}
+
+# The overview grid: one card for each widget snippet.
+proc z::grid {p} {
+    set root [root $p]
+    set cards ""
+    foreach w [widgetList] {
+        lassign $w name title kind other anchor
+        append cards "<a class=\"wcard\" href=\"[rel $p $other]#$anchor\"><picture><source srcset=\"${root}assets/shots/widget-$name-dark.png\" media=\"(prefers-color-scheme: dark)\"><img src=\"${root}assets/shots/widget-$name-light.png\" width=\"360\" height=\"240\" alt=\"\" loading=\"lazy\"></picture><span class=\"wname\">[esc $title]</span><span class=\"wkind\">$kind</span></a>"
+    }
+    return "<div class=\"wgrid\">$cards</div>\n"
+}
+
+# ---- live examples
+
+# The text of the title bar of an example window: the `wm title` of the
+# code, or else the first fallback that is not empty.
+proc z::wtitle {code args} {
+    if {[regexp -line {^wm title \. (?:"([^"$\[\\]*)"|\{([^\}]*)\}|([^\s"\{$\[\\]+))\s*$} $code -> a b c]} {
+        foreach g [list $a $b $c] { if {$g ne ""} { return $g } }
+        return ""
+    }
+    foreach f $args { if {$f ne ""} { return $f } }
+    return ztk
+}
+
+proc z::titlebar {title} {
+    return "<div class=\"ld-wbar\"><span class=\"ld-wtitle\">[esc $title]</span><span class=\"ld-wctl\" aria-hidden=\"true\"><i class=\"min\"></i><i class=\"max\"></i><i class=\"close\"></i></span></div>"
+}
+
+# The bar under a live example (build-docs.py demo_bar).
+proc z::demobar {resize} {
+    set b [list apply {{act text title {extra ""}} {
+        return "<button type=\"button\" data-act=\"$act\" title=\"[z::esc $title]\"$extra>$text</button>"
+    }}]
+    set out {<span class="ld-tag">Live</span>}
+    if {$resize ne ""} {
+        lassign [split $resize -] lo hi
+        append out [{*}$b narrow Narrow "Make the window [lindex [split $lo x] 0] pixels wide"]
+        append out [{*}$b wide Wide "Make the window [lindex [split $hi x] 0] pixels wide"]
+    }
+    append out [{*}$b reset Reset "Put back the code of the page"]
+    append out {<a data-act="play" title="Open this code in the playground">Playground</a>}
+    append out [{*}$b share "Copy link" "Copy a link to this code in the playground"]
+    append out {<select data-act="renderer" title="The renderer of the window" aria-label="Renderer"><option value="auto">Auto</option><option value="webgpu">WebGPU</option><option value="webgl2">WebGL 2</option><option value="cpu">CPU</option></select>}
+    append out {<select data-act="theme" title="The theme of the window" aria-label="Theme"><option value="modern">Modern</option><option value="classic">Classic Tk</option></select>}
+    append out [{*}$b stress Stress "Add 1,000 labels that change in each frame, and watch the frame time" { aria-pressed="false"}]
+    append out [{*}$b xray X-ray "Show the box of each widget and the cells of each grid" { aria-pressed="false"}]
+    append out [{*}$b inspect Inspect "Point at a widget to see its options; click it to edit them" { aria-pressed="false"}]
+    append out [{*}$b console Console "Type Tcl commands, such as ztk::debug explain, into the running window" { aria-pressed="false"}]
+    append out {<span class="ld-hud" data-act="hud" aria-live="off"></span>}
+    return "<figcaption class=\"ld-bar\">$out</figcaption>"
+}
+
+# The HTML of a live snippet (build-docs.py live_figure). P is the page,
+# or "" for the landing page.
+proc z::live {p meta code} {
+    foreach k {name id alt still title window showcase resize shot} d {"" "" "" 0 "" "" {} "" 0} {
+        if {![dict exists $meta $k]} { dict set meta $k $d }
+    }
+    if {$p ne "\x00"} { script $p live }
+    set root [root $p]
+    set name [dict get $meta name]
+    if {[dict get $meta shot]} {
+        set alt [esc [expr {[dict get $meta alt] ne "" ? [dict get $meta alt] : "The widget $name"}]]
+        set pic "<picture><source srcset=\"${root}assets/shots/widget-$name-dark.png\" media=\"(prefers-color-scheme: dark)\"><img src=\"${root}assets/shots/widget-$name-light.png\" width=\"360\" height=\"240\" alt=\"$alt\" loading=\"lazy\"></picture>"
+    } else {
+        set pic {<span class="ld-empty">The live window shows here.</span>}
+    }
+    set data [expr {$name ne "" ? " data-name=\"[esc $name]\"" : ""}]
+    if {[dict get $meta still] && [dict get $meta shot]} { append data { data-still="1"} }
+    set codeHtml "<div class=\"ld-code\"><pre><code class=\"language-tcl\">[esc $code]</code></pre></div>"
+    set lines [regexp -all \n $code]
+    if {[llength [dict get $meta showcase]]} {
+        script $p showcase
+        lassign [lmap x [dict get $meta showcase] { split $x x }] wh nwh
+        lassign $wh w h
+        lassign $nwh nw nh
+        return "<figure class=\"showcase\" data-size=\"${w}x$h\" data-narrow=\"${nw}x$nh\" style=\"--ar: $w / $h; --nar: $nw / $nh\"><div class=\"sc-stage\"><p class=\"sc-poster\">The piece starts when it comes into view. It needs JavaScript and WebAssembly.</p></div><details class=\"sc-code\"><summary>The code: $lines lines of Tcl</summary>$codeHtml</details></figure>\n"
+    }
+    if {[string match toy-* $name]} {
+        script $p toys
+        set pic [string map {{width="360" height="240"} {width="480" height="270"}} $pic]
+        return "<figure class=\"live-demo toy\" id=\"[dict get $meta id]\"$data data-size=\"480x270\"><div class=\"ld-view\"><div class=\"ld-frame\">$pic</div></div><details class=\"ld-more\"><summary>The code: $lines lines of Tcl</summary>$codeHtml<div class=\"ld-bar\"><span class=\"ld-tag\">Live</span></div></details><div class=\"ld-err\" role=\"status\" hidden></div></figure>\n"
+    }
+    set title [wtitle $code [dict get $meta window] [dict get $meta title] $name]
+    set cls live-demo
+    if {[dict get $meta resize] ne ""} {
+        append data " data-resize=\"[dict get $meta resize]\""
+        append cls " resizable"
+    }
+    return "<figure class=\"$cls\" id=\"[dict get $meta id]\"$data>$codeHtml<div class=\"ld-view\"><div class=\"ld-win\">[titlebar $title]<div class=\"ld-frame\">$pic</div></div></div>[demobar [dict get $meta resize]]<div class=\"ld-err\" role=\"status\" hidden></div></figure>\n"
+}
+
+# ---- fence
+
+proc z::fence {page info text} {
+    variable pg
+    set p [dict get $page page]
+    set lang [lindex $info 0]
+    set k ""
+    foreach w $info { if {[regexp {^fm:(\d+)$} $w -> k]} break }
+    if {$k eq ""} {
+        if {$lang eq "console"} { return [console $text] }
+        return ""
+    }
+    set kind [lindex [dict get $pg $p marks] $k]
+    switch -- [lindex $kind 0] {
+        syn { return "<pre class=\"ref-syn\"><code>[synopsis [string trimright $text \n]]</code></pre>\n" }
+        live { return [live $p [lindex $kind 1] $text] }
+    }
+    return ""
+}
+
+# A session of the shell: a line that starts with "$ " is a command, and
+# the other lines are its output.
+proc z::console {text} {
+    set lines {}
+    foreach line [split [string trimright $text \n] \n] {
+        if {[string match {$ *} $line]} {
+            lappend lines "<span class=\"ref-p\">\$ </span>[esc [string range $line 2 end]]"
+        } else {
+            lappend lines [esc $line]
+        }
+    }
+    return "<pre class=\"ref-ex session\"><code>[join $lines \n]</code></pre>\n"
+}
+
+# ---- html
+
+proc z::html {page body} {
+    variable pg
+    set p [dict get $page page]
+    set src [dict get $page src]
+    if {![dict exists $pg $p]} { dict set pg $p [dict create marks {} holes {} scripts {}] }
+    # The holes of the markers.
+    set holes [dict get $pg $p holes]
+    set out ""
+    set at 0
+    foreach {m n} [regexp -all -inline -indices {<p>FMZHOLE(\d+)</p>\n?} $body] {
+        append out [string range $body $at [expr {[lindex $m 0] - 1}]] [lindex $holes [string range $body {*}$n]]
+        set at [expr {[lindex $m 1] + 1}]
+    }
+    set body $out[string range $body $at end]
+    set body [tabs $src $body]
+    # The window around a shot of an example (build-docs.py example_shots).
+    set out ""
+    set at 0
+    foreach {m path name} [regexp -all -inline -indices {<img src="([^"]*assets/shots/)([a-z0-9-]+)-light\.png"[^>]*>} $body] {
+        set img [string range $body {*}$m]
+        set path [string range $body {*}$path]
+        set name [string range $body {*}$name]
+        append out [string range $body $at [expr {[lindex $m 0] - 1}]]
+        set at [expr {[lindex $m 1] + 1}]
+        if {![isfile examples/$name.tcl]} { append out $img; continue }
+        set text [fm::read examples/$name.tcl]
+        # A title with a variable, as `wm title . "ttk widgets: $theme theme"`.
+        set t ""
+        set pos 0
+        foreach {vm v} [regexp -all -inline -indices {\$(\w+)} $text] {
+            set var [string range $text {*}$v]
+            append t [string range $text $pos [expr {[lindex $vm 0] - 1}]]
+            append t [expr {[regexp "\\mset $var (\\w+)" $text -> val] ? $val : "\$$var"}]
+            set pos [expr {[lindex $vm 1] + 1}]
+        }
+        append t [string range $text $pos end]
+        set dark ""
+        if {[isfile docs/site/shots/$name-dark.png]} {
+            set dark "<source srcset=\"$path$name-dark.png\" media=\"(prefers-color-scheme: dark)\">"
+        }
+        append out "<span class=\"ld-win ld-shot\">[titlebar [wtitle $t $name]]<picture>$dark$img</picture></span>"
+    }
+    set body $out[string range $body $at end]
+    # The placeholders of a heading that is one synopsis in code.
+    set out ""
+    set at 0
+    foreach {m a t b} [regexp -all -inline -indices {(<h3[^>]*><code>)([^<]*)(</code></h3>)} $body] {
+        append out [string range $body $at [expr {[lindex $t 0] - 1}]] [synopsis [unesc [string range $body {*}$t]]]
+        set at [expr {[lindex $t 1] + 1}]
+    }
+    set body $out[string range $body $at end]
+    if {[string match docs/platforms/* $src]} { set body [onpage $body] }
+    return $body
+}
+
+# A tab group (build-docs.py tabs): a radio input selects a tab, so the
+# group works with no script. assets/tabs.js selects the same name in
+# each group of the site.
+proc z::tabs {src body} {
+    variable groups
+    if {![info exists groups]} { set groups 0 }
+    set out ""
+    set at 0
+    while {[set s [string first "\x01tabs\x01" $body $at]] >= 0} {
+        set e [string first "\x01endtabs\x01" $body $s]
+        if {$e < 0} { error "$src: a <!-- tabs --> line has no <!-- end tabs -->" }
+        append out [string range $body $at [expr {$s - 1}]]
+        set inner [string range $body [expr {$s + 6}] [expr {$e - 1}]]
+        incr groups
+        set parts [split [string map [list "\x01tab\x01" \x02] $inner] \x02]
+        if {[string trim [lindex $parts 0]] ne "" || [llength $parts] < 2} {
+            error "$src: <!-- tabs --> needs a <!-- tab: NAME --> line first"
+        }
+        set g "<div class=\"tabs\">"
+        set k 0
+        foreach part [lrange $parts 1 end] {
+            set i [string first \x01 $part]
+            set name [string range $part 0 [expr {$i - 1}]]
+            set content [string range $part [expr {$i + 1}] end]
+            set key tabs$groups-$k
+            set checked [expr {$k == 0 ? " checked" : ""}]
+            append g "\n<input type=\"radio\" name=\"tabs$groups\" id=\"$key\" data-tab=\"$name\"$checked><label for=\"$key\">$name</label><div class=\"tab\">$content</div>"
+            incr k
+        }
+        append out "$g</div>"
+        set at [expr {$e + 9}]
+    }
+    append out [string range $body $at end]
+    if {[string first \x01 $out] >= 0} {
+        error "$src: a <!-- tabs -->, <!-- tab: -->, or <!-- end tabs --> line has no pair"
+    }
+    return $out
+}
+
+# A page of a platform section: the class "pf" for its spacing, and a
+# list "On this page" of its h2 headings after the first paragraph, when
+# it has four or more.
+proc z::onpage {body} {
+    set heads {}
+    foreach {- id text} [regexp -all -inline {<h2 id="([^"]*)">((?:[^<]|<(?!/h2>))*)</h2>} $body] {
+        lappend heads $id [regsub -all {<[^>]*>} $text ""]
+    }
+    if {[llength $heads] >= 8} {
+        set items ""
+        foreach {a t} $heads { append items "<li><a href=\"#$a\">$t</a></li>" }
+        set nav "<nav class=\"onpage\" aria-label=\"On this page\"><b>On this page</b><ul>$items</ul></nav>\n"
+        set i [string first </p> $body]
+        if {$i >= 0} {
+            set body "[string range $body 0 [expr {$i + 3}]]\n$nav[string range $body [expr {$i + 4}] end]"
+        } else {
+            set body $nav$body
+        }
+    }
+    return "<div class=\"pf\">$body</div>"
+}
+
+# ---- head
+
+proc z::head {page} {
+    variable pg
+    set p [dict get $page page]
+    if {![dict exists $pg $p]} { return "" }
+    set root [root $p]
+    set out ""
+    foreach name {live showcase tabs toys} {
+        if {[dict exists [dict get $pg $p scripts] $name]} {
+            append out "<script type=\"module\" src=\"${root}assets/$name.js\"></script>\n"
+        }
+    }
+    return $out
+}
+
+# ---- files
+
+proc z::files {} {
+    variable redirects
+    variable toys
+    set out {}
+    set all $redirects
+    foreach folder {tasks stage2-tasks} {
+        foreach f [fm::files docs/dev/$folder] {
+            if {[regexp "^docs/dev/$folder/(\\d\[^/\]*)\\.md\$" $f -> stem]} {
+                dict set all $folder/$stem/ https://github.com/beetlebugorg/ztk/blob/main/$f
+            }
+        }
+    }
+    dict for {old new} $all {
+        if {![string match https:* $new]} {
+            set frag ""
+            regexp {^([^#]*)#(.*)$} $new -> new frag
+            set new "[rel $old $new][expr {$frag eq "" ? "" : "#$frag"}]"
+        }
+        set t [esc $new]
+        lappend out ${old}index.html "<!doctype html><meta charset=\"utf-8\"><title>Moved</title><meta http-equiv=\"refresh\" content=\"0; url=$t\"><link rel=\"canonical\" href=\"$t\"><a href=\"$t\">This page moved.</a>\n"
+    }
+    lappend out index.html [landing] .nojekyll ""
+    return $out
+}
+
+# The landing page: docs/site/index.html with its live examples.
+proc z::landing {} {
+    variable toys
+    set html [fm::read docs/site/index.html]
+    # The tablet of the hero: only with its picture from the iPad Simulator.
+    set tablet docs/site/shots/ios-ipad-toy-lamplighter
+    if {![isfile $tablet-light.png]} {
+        regsub {\n *<div class="hl-tablet">.*?</div>} $html "" html
+    } elseif {![isfile $tablet-dark.png]} {
+        regsub -all {<source srcset="assets/shots/ios-ipad-[^"]*"[^>]*>} $html "" html
+    }
+    set hero [dict create name hero id live-hero alt "The window of the snippet: a greeting form, a scale that drives a progress bar, and a switch" \
+        still 1 shot [isfile docs/site/shots/widget-hero-light.png]]
+    set fig [string map {{class="live-demo"} {class="live-demo stack"}} [live "" $hero [fm::read docs/site/hero.tcl]]]
+    set html [string map [list "<!-- live: hero -->" $fig] $html]
+    foreach {- name} [regexp -all -inline {<!-- live: (toy-[a-z]+) -->} $html] {
+        set g [toy docs/site/index.html [string range $name 4 end]]
+        set meta [dict create name $name id live-$name alt "The toy [string range $name 4 end] before it runs" still 1 \
+            shot [isfile docs/site/shots/widget-$name-light.png]]
+        set html [string map [list "<!-- live: $name -->" [live "" $meta [dict get $g code]]] $html]
+    }
+    set html [regsub {</head>} $html "<script type=\"module\" src=\"assets/live.js\"></script>\n</head>"]
+    if {[string first {data-name="toy-} $html] >= 0} {
+        set html [regsub {</head>} $html "<script type=\"module\" src=\"assets/toys.js\"></script>\n</head>"]
+    }
+    # The color theme (build-docs.py theme).
+    variable themeHead
+    set i [string first </head> $html]
+    return "[string range $html 0 [expr {$i - 1}]]$themeHead\n[string range $html $i end]"
+}
+
+# ---- link
+
+# A link to a widget of the reference (docs/reference/NAME.tcl) goes to
+# its page. A link to the web build (play/) stays as it is.
+proc z::link {page href} {
+    variable site
+    set src [dict get $page src]
+    # The web build (play/) is not part of this build, as in a build of
+    # build-docs.py with no --live: the link keeps its URL.
+    if {[string match ${site}play/* $href]} { return $href }
+    if {$src eq "" || [regexp {^[a-z][a-z0-9+.-]*:|^#|^/} $href]} { return "" }
+    set frag ""
+    regexp {^([^#]*)(#.*)?$} $href -> href frag
+    if {[regexp {^docs/reference/([A-Za-z0-9_-]+)\.tcl$} [resolve $src $href] -> name] && $name ne "_settings" && [isfile docs/reference/$name.tcl]} {
+        return "[rel [dict get $page page] reference/$name/]$frag"
+    }
+    return ""
+}
+
+proc pages {list} { z::pages $list }
+proc link {page href} { z::link $page $href }
+proc source {page text} { z::source $page $text }
+proc fence {page info text} { z::fence $page $info $text }
+proc html {page body} { z::html $page $body }
+proc head {page} { z::head $page }
+proc files {} { z::files }

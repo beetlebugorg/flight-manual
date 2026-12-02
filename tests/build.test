@@ -342,3 +342,18 @@ test build-23 {raw HTML of a page is text, and HTML with html keep} -body {
         regexp -all -inline {[^\n]*(?:hi|iframe)[^\n]*} [fake::out [fake::build "$site\nhtml $v"] index.html]
     }
 } -result {{{&lt;div class=&quot;x&quot;&gt;hi&lt;/div&gt;} {&lt;p&gt;&lt;iframe src=&quot;d/&quot;&gt;&lt;/iframe&gt;&lt;/p&gt;}} {{<div class="x">hi</div>} {<p><iframe src="d/"></iframe></p>}}}
+
+test build-24 {a page with within shows in the menu only below its path} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        docs/a.md "# A\n"
+        docs/b.md "# B\n"
+        p.tcl {
+            proc pages {list} {
+                lappend list [dict create src "" page a/step/ group G label Step body {<h1 id="s">Step</h1>} within a/]
+            }
+        }
+    }
+    set r [fake::build "$site\nplugins p.tcl\nsearch 0"]
+    lmap f {index.html a/index.html a/step/index.html b/index.html} { string match *Step</a>* [fake::out $r $f] }
+} -result {0 1 1 0}
