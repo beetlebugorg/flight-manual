@@ -1,0 +1,72 @@
+# A first site
+
+This page makes a site of two pages, builds it, and opens it.
+
+## The files
+
+Make a folder with a site file and a folder `docs/`:
+
+```
+my-site/
+  site.fm
+  docs/
+    index.md
+    install.md
+```
+
+`site.fm` names the site and its URL:
+
+```
+format  1
+title   Rocket
+url     https://example.com/rocket/
+```
+
+`docs/index.md` is the start page, and `docs/install.md` is the page `install/`:
+
+```markdown
+# Rocket
+
+Rocket is a small tool. Read [Install](install.md) first.
+```
+
+```markdown
+# Install
+
+Put the program on the `PATH`.
+
+## Check
+
+Run `rocket version`.
+```
+
+A link to a Markdown file of the site goes to its page, and a link with `#check` goes to the anchor of the heading "Check".
+
+## The build
+
+```sh
+cd my-site
+flight-manual build -strict _site
+```
+
+The build writes `_site/index.html`, `_site/install/index.html`, the search page `_site/search/`, the style sheet of the style `modern`, `search.json`, and `sitemap.xml`. Open the site with a local server, because the search loads its index with `fetch`:
+
+```sh
+python3 -m http.server -d _site 8000
+```
+
+## The menu
+
+With no key `pages`, the menu has each page in the order of the paths of the files. A list of pages gives the order, the groups, and the labels:
+
+```
+pages {
+    group Start
+    docs/index.md
+    docs/install.md
+    group Guide
+    docs/launch.md  launch/  "Launch the rocket"
+}
+```
+
+[The site file](reference/site-file.md) has each key, and [Styles and templates](reference/templates.md) has the look of a site.

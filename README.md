@@ -1,29 +1,24 @@
 # Flight Manual
 
-Flight Manual makes a docs site and a PDF book from one folder of Markdown files. It is a program of [ztcl](https://github.com/beetlebugorg/ztcl), and it reads Markdown with `ztcl::markdown`.
-
-> [!NOTE]
-> Flight Manual is in its first stage. `build` makes a site of plain pages, and the other commands are not ready. The design is [docs/dev/markdown.md](https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/markdown.md) of ztcl, which the owner approved on 2026-12-02. The [CHANGELOG](CHANGELOG.md) lists what works.
+Flight Manual makes a docs site from one folder of Markdown files. It is a program of [ztcl](https://github.com/beetlebugorg/ztcl), and it reads Markdown with `ztcl::markdown`. The docs: <https://beetlebug.org/flight-manual/>, built by Flight Manual from [docs/](docs/README.md).
 
 ## What it makes
 
-- A static site: the pages, a menu in groups, the previous and the next page, a search box that needs no server, `sitemap.xml`, `llms.txt`, and `llms-full.txt`.
-- A check of each link and each anchor, and of each page: a title, a meta description, one h1, and a canonical link.
-- The accessibility rules of WCAG 2.2 AA, in the pages and in a check of the built site.
-- A tagged PDF (PDF/UA) of the whole site, or of one page or one section, with a title page, the contents with page numbers, running heads, links, and bookmarks.
+Version 0.1.0 makes a static site:
 
-A site selects its look with one style: the colors, the fonts, the style sheets, and the templates of the site and of the PDF. Flight Manual has the built-in styles `modern` and `1950s`, a style that looks like a flight manual of the 1950s, and the styles of the ztcl, ztk, and Hangar Floor sites. A site can also give a style of its own.
+- a page for each Markdown file, with a menu in groups, a table of contents, and the links to the previous and the next page;
+- the highlight of code in Tcl, the shell, Zig, and JSON, the admonitions of GitHub, and tables;
+- a light and a dark theme with no script, and a search that needs no server;
+- `sitemap.xml`, `llms.txt`, and `llms-full.txt`;
+- an error for each dead link and each missing anchor, and a warning for each picture with no alternative text, each heading that skips a level, and each pair of colors below the contrast of WCAG 2.2 AA (`-strict` makes them errors).
+
+A site has one style, the built-in style `modern` or a folder of its own with its templates and style sheets. A site can add plugins: Tcl files that run in a sandbox and change the pages. Flight Manual builds the docs site of ztcl with a plugin ([docs/ztcl-site.md](docs/ztcl-site.md)).
+
+The design has more for later versions: a check of the built pages in a browser, more built-in styles, and a tagged PDF book of the site. The design is [docs/dev/markdown.md](https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/markdown.md) of ztcl.
 
 ## Use
 
-```sh
-flight-manual build OUT        # the site of ./site.fm into the folder OUT
-flight-manual check OUT        # the accessibility check of a built site
-flight-manual pdf OUT.pdf      # the PDF book
-flight-manual version
-```
-
-`build`, `help`, and `version` work today. A small site has a site file and a folder of Markdown files:
+A small site has a site file, `site.fm`, and a folder `docs/` of Markdown files:
 
 ```
 format  1
@@ -31,7 +26,17 @@ title   Basic
 url     https://example.com/basic/
 ```
 
-With this `site.fm` and the folder `docs/`, `flight-manual build _site` writes a page for each `.md` file of `docs/`. [examples/basic](examples/basic) is a site with groups of pages and a picture. The [docs](docs/README.md) have the reference of each command, each key of the site file, and each slot of a template.
+```sh
+flight-manual build _site       # a page for each .md file of docs/, in _site/
+flight-manual build -strict _site
+flight-manual version
+```
+
+[A first site](docs/first-site.md) has the steps, and [examples/basic](examples/basic) is a site with groups of pages and a picture.
+
+## Install
+
+Download the program for Linux on x86_64 from the [releases](https://github.com/beetlebugorg/flight-manual/releases): one file with the Tcl runtime in it. [Install](docs/install.md) has the steps and the build from source.
 
 ## Build from source
 
@@ -42,10 +47,12 @@ ztcl test                       # the tests of tests/
 ztcl build                      # build/flight-manual: one file with the runtime
 ./build/flight-manual version
 tests/examples.sh               # build each site of examples/ and compare it with tests/expected/
+build/flight-manual build -strict _site   # the docs site of this repository
 ```
 
 ## Project
 
+- [CHANGELOG.md](CHANGELOG.md): the changes of each version.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how a change starts.
 - [SECURITY.md](SECURITY.md): how to report a security problem.
 - [PROCESS.md](PROCESS.md): the work model.

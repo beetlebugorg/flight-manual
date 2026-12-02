@@ -25,3 +25,5 @@ jobs:
         run: tests/examples.sh
       - name: Check the results of fixed queries of the search
         run: node tests/search.test.mjs
+      - name: Build the docs site with -strict
+        run: ./build/flight-manual build -strict _site
