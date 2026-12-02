@@ -29,6 +29,7 @@ namespace eval fm::sitefile {
         style       modern
         assets      {}
         search      1
+        html        escape
         repo        {}
         branch      main
         summary     {}
@@ -128,6 +129,11 @@ proc fm::sitefile::parse {text {where site.fm}} {
             1 - json { dict set site search 1 }
             default { fail $where [dict get $lines search] "search must be json, 1, or 0" }
         }
+    }
+    # Raw HTML of a page: escape (the default) writes it as text, and
+    # keep writes it as HTML.
+    if {[dict exists $site html] && [dict get $site html] ni {escape keep}} {
+        fail $where [dict get $lines html] "html must be escape or keep"
     }
     dict for {key value} $defaults {
         if {![dict exists $site $key]} { dict set site $key $value }

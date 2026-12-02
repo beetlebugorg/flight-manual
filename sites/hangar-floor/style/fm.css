@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: MIT
+ *
+ * The markup of Flight Manual in the look of tools/site.css of
+ * hangar-floor: the menu has a <details> with a <ul> for each group, and
+ * the old site has an <h2> and links. The skip link shows only with the
+ * focus. */
+nav details { margin: 0; }
+nav summary { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); margin: 18px 0 6px; list-style: none; cursor: default; pointer-events: none; }
+nav summary::-webkit-details-marker { display: none; }
+nav ul { list-style: none; margin: 0; padding: 0; }
+nav li { margin: 0; }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 8px; top: 8px; z-index: 3; background: var(--bg); padding: 6px 10px; }
+/* Each group shows its links, as the old menu does: a closed <details>
+ * shows its content too. */
+nav details::details-content { content-visibility: visible; display: contents; }

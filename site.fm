@@ -40,4 +40,5 @@ pages {
     group Explanation
     docs/explanation/build.md
     docs/explanation/ztcl-site.md
+    docs/explanation/hangar-floor-site.md
 }

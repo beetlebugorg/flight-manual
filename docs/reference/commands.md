@@ -13,7 +13,7 @@ Builds the site of the site file `FILE` into the folder `OUT`. With no `-site`, 
 The build:
 
 1. Reads the site file ([The site file](site-file.md)) and the list of pages.
-2. Runs the plugins of the site ([Plugins](plugins.md)), and reads each page with `ztcl::markdown`, with the GitHub extensions: tables, task lists, strike text, and autolinks. Raw HTML in a page goes out as text.
+2. Runs the plugins of the site ([Plugins](plugins.md)), and reads each page with `ztcl::markdown`, with the GitHub extensions: tables, task lists, strike text, and autolinks. Raw HTML in a page goes out as text, or as HTML with `html keep` in the site file (with no tag filter).
 3. Gives each heading an anchor (`id`) from its text.
 4. Adds the highlight of code, the admonitions, and the boxes of tables ([Templates](templates.md#the-content)).
 5. Writes each page as `PATH/index.html` of `OUT`, or as `PATH` for a page path that ends with `.html`, through the page template of the style ([Templates](templates.md)).

@@ -108,28 +108,35 @@ proc fm::compare::sitepath {file href url} {
 }
 
 # Sorts the link differences of the page FILE (the lines of `diff`) into
-# the two kinds that Flight Manual makes on purpose, and the rest:
+# the kinds that Flight Manual makes on purpose, and the rest:
 #
-#   relative  a full URL of the site in OLD ("- URL") and the relative
-#             link to the same file in NEW ("+ HREF"). URL is the key url
-#             of the site.
+#   relative  a link in OLD ("- HREF") and a link in NEW ("+ HREF") to the
+#             same file in another form: a full URL of the site (URL is
+#             the key url of the site) or index.html in OLD, and a
+#             relative link such as ./ in NEW.
 #   autolink  a link in NEW to a URL that is text on the page of OLD: a
 #             bare URL that the autolinks of GFM make a link. A bare URL
 #             of the site is a relative link in NEW.
+#   skip      the skip link of NEW to the main part ("+ #content").
 #
-# It gives a dict with the keys relative, autolink, and other, each a
-# list of lines.
+# It gives a dict with the keys relative, autolink, skip, and other, each
+# a list of lines.
 proc fm::compare::explain {file lines url oldhtml} {
     set minus {}
     set plus {}
     foreach l $lines {
         if {[string match "- *" $l]} { lappend minus [string range $l 2 end] } else { lappend plus [string range $l 2 end] }
     }
-    set out [dict create relative {} autolink {} other {}]
+    set out [dict create relative {} autolink {} skip {} other {}]
+    set i [lsearch -exact $plus #content]
+    if {$i >= 0} {
+        dict lappend out skip "+ #content"
+        set plus [lreplace $plus $i $i]
+    }
     foreach m $minus {
         set want [sitepath $file $m $url]
         set hit -1
-        if {$url ne "" && [string first $url $m] == 0} {
+        if {($url ne "" && [string first $url $m] == 0) || ![regexp {^([a-zA-Z][a-zA-Z0-9+.-]*:|/|#)} $m]} {
             set i 0
             foreach p $plus {
                 if {![string match *:* [lindex [split $p #] 0]] && [sitepath $file $p $url] eq $want} { set hit $i; break }

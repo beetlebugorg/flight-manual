@@ -5,6 +5,9 @@
 The first version: a docs site from a folder of Markdown files.
 
 
+- The key `html` of the site file: `html keep` writes the raw HTML of a page as HTML. The default `escape` writes it as text.
+- The site of Hangar Floor in `sites/hangar-floor/`, and its compare with `tools/build-site.tcl` of Hangar Floor.
+- The compare explains a link to `index.html` that is `./` in the new site, and the skip link.
 - The project files: README, CONTRIBUTING, SECURITY, PROCESS, AGENTS, WRITING, DISCUSSIONS, the forms of the discussions, and CI.
 - `flight-manual help` and `flight-manual version`.
 - `flight-manual build`: a site of plain pages from a folder of Markdown files and a site file, with the page template of a style, the title and the meta description of each page, the links between pages, the anchors of the headings, and the copied assets. Each dead link and each missing anchor is an error.

@@ -1,0 +1,46 @@
+# The docs site of Hangar Floor, built by Flight Manual from a checkout
+# of hangar-floor:
+#
+#   build/flight-manual build -site sites/hangar-floor/site.fm -root HANGAR_FLOOR OUT
+#
+# The pages and the groups follow tools/build-site.tcl of hangar-floor.
+# The plugin hf.tcl makes the page of the tools from the header of each
+# tool, as that script does, and sends a link to the folder of the tools
+# to that page. The pages have raw HTML (the demo frame), so html is keep.
+format  1
+title   {Hangar Floor}
+url     https://beetlebug.org/hangar-floor/
+description {Hangar Floor: a Claude Code skill that runs a small team of AI coding sessions on a project, with a status page.}
+repo    https://github.com/beetlebugorg/hangar-floor
+search  0
+html    keep
+style   style
+plugins hf.tcl
+allow   file
+assets  {tools/site.css assets skills/hangar-floor/assets/site demo}
+pages {
+    docs/index.md                                    ""                      Home
+    group Start
+    docs/install.md                                  install.html            Install
+    docs/first-team.md                               first-team.html         "A first team"
+    group Guides
+    docs/guide-update.md                             guide-update.html       "The update with tick"
+    skills/hangar-floor/references/gate.md           gate.html               "The gate"
+    skills/hangar-floor/references/milestones.md     milestones.html         Milestones
+    skills/hangar-floor/references/release.md        release.html            "The release"
+    docs/guide-estimates.md                          guide-estimates.html    Estimates
+    docs/guide-second-repo.md                        guide-second-repo.html  "A second repository"
+    docs/guide-helper.md                             guide-helper.html       "A helper agent"
+    skills/hangar-floor/references/briefs.md         briefs.html             "Briefs for workers"
+    skills/hangar-floor/references/troubleshooting.md troubleshooting.html   "Faults and fixes"
+    docs/hosting-aws.md                              hosting-aws.html        "Host it on AWS"
+    docs/guide-offline.md                            guide-offline.html      "Try it with no GitHub"
+    group Reference
+    skills/hangar-floor/references/data-shapes.md    data-shapes.html        "The data format"
+    skills/hangar-floor/assets/site/README.md        status-page.html        "The status page"
+    skills/hangar-floor/references/github.md         github.html             "GitHub access"
+    CHANGELOG.md                                     changelog.html          Changes
+    group Explanation
+    docs/how-it-works.md                             how-it-works.html       "How it works"
+    docs/limits.md                                   limits.html             Limits
+}

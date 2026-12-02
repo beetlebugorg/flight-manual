@@ -34,6 +34,7 @@ The paths of the keys `docs`, `assets`, and the pages are relative to the source
 | `pages` | The list of pages (below), or the name of a file that has the list. A value of one word that ends with `.fm` is a file. | each `.md` file of `docs`, in the order of their paths |
 | `style` | The look of the site: the name of a built-in style, or a folder of the site ([Templates](templates.md)). | `modern` |
 | `search` | The kind of search. `json` (or `1`) is the search page `search/`, the index `search.json`, and the form of the slot `{{search}}`. `0` turns the search off. ([Search](search.md)) | `json` |
+| `html` | Raw HTML of a page. `escape` writes it as text. `keep` writes it as HTML, also `<iframe>` and `<script>` (no tag filter of GitHub): use it only when each page comes from a person that you trust, because a `<script>` of a page then runs in the browser of each reader. | `escape` |
 | `repo` | The URL of the repository of the source folder, such as `https://github.com/NAME/REPO`. A link to a file of the source folder that is not part of the site goes to its page in the repository: `REPO/blob/BRANCH/PATH`, or `REPO/tree/BRANCH/PATH` for a folder. With no `repo`, such a link is an error. | none |
 | `branch` | The branch of the links of `repo`. | `main` |
 | `summary` | The summary of the site for `llms.txt` and `llms-full.txt`. With no summary, the build does not write them. | none |
