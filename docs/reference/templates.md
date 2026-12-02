@@ -7,12 +7,13 @@ A style folder has:
 - `page.html`: the template of the body of each page.
 - `head.html`: more lines for the `<head>` of each page. It is optional.
 - Each other file, such as a style sheet or a picture. The build copies these files to `assets/` of the output, with their paths in the style folder. Each `.css` file at the top of the style folder gets a `<link rel="stylesheet">` in each page, in the order of the names.
+- `favicon.svg`, `favicon.png`, or `favicon.ico`: the icon of the site. Each page gets a `<link rel="icon">` to the first of them in the order of the names. With no icon, a browser asks the server for `/favicon.ico`.
 
 A template that the style does not have comes from the style `modern`.
 
 ## The page
 
-Flight Manual writes the start of each page outside the templates: `<html lang>`, the character set, the viewport, the `<title>`, the meta description, the canonical link, and the links to the style sheets. Then it writes `head.html`, and then the body from `page.html`.
+Flight Manual writes the start of each page outside the templates: `<html lang>`, the character set, the viewport, the `<title>`, the meta description, the canonical link, the link to the icon, and the links to the style sheets. Then it writes `head.html`, and then the body from `page.html`.
 
 ## The slots
 

@@ -27,3 +27,14 @@ jobs:
         run: node tests/search.test.mjs
       - name: Build the docs site with -strict
         run: ./build/flight-manual build -strict _site
+      # The docs site in the Chrome of the runner: the light, the dark,
+      # and the phone view, the keyboard, the search, and no console
+      # error or failed request (tests/browser.mjs).
+      - name: Check the docs site in a browser
+        run: |
+          python3 -m http.server -d _site -b 127.0.0.1 8000 > /dev/null 2>&1 &
+          server=$!
+          sleep 1
+          node tests/browser.mjs "$(command -v google-chrome || command -v chromium)" http://127.0.0.1:8000/ \
+            "" install/ first-site/ reference/site-file/ reference/templates/ search/ -search site
+          kill "$server"
