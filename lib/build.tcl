@@ -353,6 +353,7 @@ proc fm::build::document {site tpl p nav pager script} {
     append head "<title>$full</title>\n"
     append head "<meta name=\"description\" content=\"[dict get $p description]\">\n"
     append head "<link rel=\"canonical\" href=\"[esc $url$page]\">\n"
+    if {[dict get $tpl icon] ne ""} { append head "<link rel=\"icon\" href=\"$root[dict get $tpl icon]\">\n" }
     foreach c [dict get $tpl css] { append head "<link rel=\"stylesheet\" href=\"$root$c\">\n" }
     append head $script
     if {[catch {
@@ -431,6 +432,7 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
     # other than its templates go to assets/, then each pair of assets.
     set copy {}
     set css {}
+    set icons {}
     set sfiles [{*}$io files $style]
     foreach f $sfiles {
         set name [string range $f [string length $style/] end]
@@ -440,6 +442,7 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
             if {[string first / $name] < 0} { lappend css assets/$name }
             foreach m [fm::checks::contrast [{*}$io read $f] [regsub {^site:} $f ""]] { warn $m }
         }
+        if {$name in {favicon.svg favicon.png favicon.ico}} { dict set icons $name assets/$name }
     }
     foreach {src dest} [dict get $site assets] {
         set src [fm::url::norm $src]
@@ -569,7 +572,8 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
             if {[dict exists $st outputs $f]} { fault "$where: two files go to $f: the search and [dict get $st outputs $f]" }
         }
     }
-    set tpl [dict create page $ptext pwhere $pwhere head $htext hwhere $hwhere css $css]
+    set icon [expr {[dict size $icons] ? [lindex [dict values $icons] 0] : ""}]
+    set tpl [dict create page $ptext pwhere $pwhere head $htext hwhere $hwhere css $css icon $icon]
     set menu {}
     foreach p $done {
         if {![dict exists $p menu] || [dict get $p menu]} { lappend menu $p }
