@@ -3,7 +3,7 @@
 Flight Manual makes a docs site and a PDF book from one folder of Markdown files. It is a program of [ztcl](https://github.com/beetlebugorg/ztcl), and it reads Markdown with `ztcl::markdown`.
 
 > [!NOTE]
-> Flight Manual is in its first stage. This repository has the project files, and the program has only `help` and `version`. The design is [docs/dev/markdown.md](https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/markdown.md) of ztcl, which the owner approved on 2026-12-02. The [CHANGELOG](CHANGELOG.md) lists what works.
+> Flight Manual is in its first stage. `build` makes a site of plain pages, and the other commands are not ready. The design is [docs/dev/markdown.md](https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/markdown.md) of ztcl, which the owner approved on 2026-12-02. The [CHANGELOG](CHANGELOG.md) lists what works.
 
 ## What it makes
 
@@ -23,16 +23,25 @@ flight-manual pdf OUT.pdf      # the PDF book
 flight-manual version
 ```
 
-Only `help` and `version` work today.
+`build`, `help`, and `version` work today. A small site has a site file and a folder of Markdown files:
+
+```
+format  1
+title   Basic
+url     https://example.com/basic/
+```
+
+With this `site.fm` and the folder `docs/`, `flight-manual build _site` writes a page for each `.md` file of `docs/`. [examples/basic](examples/basic) is a site with groups of pages and a picture. The [docs](docs/README.md) have the reference of each command, each key of the site file, and each slot of a template.
 
 ## Build from source
 
-Flight Manual needs ztcl 1.0.0-beta.7 or later on the PATH.
+Flight Manual needs a ztcl with the module `ztcl::markdown` on the PATH. No release of ztcl has the module yet, so build ztcl from its main branch at the commit of `.github/actions/setup-ztcl/action.yml`.
 
 ```sh
 ztcl test                       # the tests of tests/
 ztcl build                      # build/flight-manual: one file with the runtime
 ./build/flight-manual version
+tests/examples.sh               # build each site of examples/ and compare it with tests/expected/
 ```
 
 ## Project

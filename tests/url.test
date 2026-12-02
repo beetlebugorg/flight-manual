@@ -1,0 +1,20 @@
+# The paths and the relative links of lib/url.tcl.
+source [file join [file dirname [info script]] helpers.tcl]
+
+test url-1 {norm drops "." and the empty parts, and ".." removes the part before it} -body {
+    lmap p {a/./b//c a/b/../c ../a a/.. . "" /a/b/} { fm::url::norm $p }
+} -result {a/b/c a/c ../a {} {} {} a/b}
+
+test url-2 {the file of the output of each kind of page path} -body {
+    lmap p {"" install/ a/b/ about.html} { fm::url::outfile $p }
+} -result {index.html install/index.html a/b/index.html about.html}
+
+test url-3 {a relative link between pages} -body {
+    list [fm::url::rel "" install/] [fm::url::rel install/ ""] [fm::url::rel install/ install/] \
+        [fm::url::rel a/b/ a/c/] [fm::url::rel a/b/ assets/site.css] [fm::url::rel about.html a/] \
+        [fm::url::rel a/x.html a/y.html]
+} -result {install/ ../ ./ ../c/ ../../assets/site.css a/ y.html}
+
+test url-4 {a link with a scheme, or one that starts with "//", is external} -body {
+    lmap h {https://a.b mailto:x@y //cdn/x a.md #top C:x} { fm::url::external $h }
+} -result {1 1 1 0 0 1}

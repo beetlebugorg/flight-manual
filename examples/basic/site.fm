@@ -1,0 +1,13 @@
+# A small site: two groups of pages and a picture.
+format  1
+title   Basic
+url     https://example.com/basic/
+description {A small site of Flight Manual.}
+assets  {docs/images images}
+pages {
+    group Start
+    docs/index.md
+    docs/install.md
+    group Guide
+    docs/guide/first-site.md  guide/first-site/  "A first site"
+}

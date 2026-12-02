@@ -19,3 +19,5 @@ jobs:
           ztcl build
           ./build/flight-manual version
           ./build/flight-manual help | head -1 | grep -q '^usage: flight-manual'
+      - name: Build each example and compare it with the expected output
+        run: tests/examples.sh
