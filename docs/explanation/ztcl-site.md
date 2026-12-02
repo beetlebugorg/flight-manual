@@ -29,7 +29,8 @@ The result on 2026-12-02, with ztcl at 671641ca, on Linux x86_64 (the ztcl runne
 |---|---|
 | Pages | 982 in each site, 982 in both |
 | Pages with other headings | 0 |
-| Pages with other links | 12, with 40 different links |
+| Link differences | 40, each of a kind below |
+| Link differences not explained | 0 |
 | Dead links and anchors of Flight Manual | 0 |
 
 | Build | Time | Peak memory |
@@ -38,10 +39,10 @@ The result on 2026-12-02, with ztcl at 671641ca, on Linux x86_64 (the ztcl runne
 | `prepare.sh` (`refdoc.tcl`) | 4.54 s | 86 MB |
 | `flight-manual build` | 1.89 s | 142 MB |
 
-The 40 links that differ are of two kinds:
+The 40 links that differ are of two kinds. Each kind is a decision of the design, and `tools/compare-sites.tcl -url URL` counts it apart from the rest. The tool exits with 1 for a link difference of another kind.
 
-- 12 links are bare URLs in the text, such as `https://www.tcl-lang.org/` on the page of references. `ztcl::markdown` reads them as links with the extended autolinks of GFM. `build-docs.py` reads CommonMark with no such extension, so they stay text. In the design, the output of the spec is the rule.
-- 28 links are 14 pairs of a link to a URL of the site that is not a Markdown page, such as `https://beetlebug.org/ztcl/playground/`. `build-docs.py` keeps the full URL. Flight Manual writes the relative link, such as `../playground/`, so the link works on each server and from the disk, and the build checks it.
+- 12 links are bare URLs in the text, such as `https://www.tcl-lang.org/` on the page of references. `ztcl::markdown` reads them as links with the extended autolinks of GFM. `build-docs.py` reads CommonMark with no such extension, so they stay text. Flight Manual keeps the autolinks: the docs of ztcl are GitHub Markdown, and GitHub shows these URLs as links too. Two of them are URLs of the site, so they become relative links.
+- 28 links are 14 pairs of a link to a URL of the site that is not a Markdown page, such as `https://beetlebug.org/ztcl/playground/`. `build-docs.py` keeps the full URL. Flight Manual writes the relative link, such as `../playground/`, so the link works on each server and from the disk, and the build checks it. A relative link goes to the same file as the full URL, so a reader sees no difference.
 
 What differs and is not in the compare:
 

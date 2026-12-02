@@ -21,5 +21,6 @@ The first version: a docs site from a folder of Markdown files.
 - The docs in four parts: Start, Guides, Reference, and Explanation, with the pages What Flight Manual is, Write the pages, Give a site its look, Search, Check a site, Extend a site with a plugin, and How a build works.
 - Six examples in `examples/`, built and compared in CI: basic, readme, commands, api, plugin, and style, with the page Examples and pictures from `tools/example-shots.sh`. The reference has an example for each key, slot, and hook, and an entry for each error of the build.
 - The section Write good documentation: the voice, the page, reference and examples, a review checklist, and instructions for an agent, with the templates of `templates/`.
+- `tools/compare-sites.tcl -url URL` counts the link differences that Flight Manual makes on purpose (a full URL of the site as a relative link, and a bare URL as a link) apart from the rest, and exits with 1 for a difference of another kind.
 - The checks of a build: the alternative text of each picture, the levels of the headings, and the contrast of the colors of the style give warnings, and `build -strict` makes them errors.
 - A light and a dark theme in `modern`, and `tools/contrast.tcl`, which checks the contrast of each pair of colors of a style sheet.

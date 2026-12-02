@@ -39,4 +39,4 @@ sys.exit(r.returncode)' "$name" "$@"
 (cd "$ztcl" && measure "build-docs.py (with refdoc.tcl)" "$python" tools/build-docs.py "$out/py")
 measure "prepare.sh (refdoc.tcl)" "$here/sites/ztcl/prepare.sh" "$ztcl"
 measure "flight-manual build" "$here/build/flight-manual" build -site "$here/sites/ztcl/site.fm" -root "$ztcl" "$out/fm"
-ztcl --allow file,channels --tclsh "$here/tools/compare-sites.tcl" "$out/py" "$out/fm"
+ztcl --allow file,channels --tclsh "$here/tools/compare-sites.tcl" "$out/py" "$out/fm" -url https://beetlebug.org/ztcl/

@@ -39,9 +39,16 @@ A part of the old generator that only your site has, such as a block that runs c
 Build the site with both generators on the same commit, and compare them:
 
 ```sh
-ztcl --allow file,channels --tclsh tools/compare-sites.tcl OLD NEW
+ztcl --allow file,channels --tclsh tools/compare-sites.tcl OLD NEW -url https://example.com/docs/
 ```
 
-The tool lists the pages of only one site, and for each page the headings and the links that differ. It checks each link and each anchor of the new site. Fix each difference, or write down why it stays, before the new generator replaces the old one.
+The tool lists the pages of only one site, and for each page the headings and the links that differ. It checks each link and each anchor of the new site. `-url` gives the URL of the site.
+
+Two kinds of link differences are on purpose, and the tool counts them apart:
+
+- A full URL of the site in the old site is a relative link in the new site, to the same file.
+- A bare URL of the text, such as `https://example.com/`, is a link in the new site (the autolinks of GitHub Markdown).
+
+Fix each other difference, or write down why it stays, before the new generator replaces the old one. The tool exits with 1 while a difference of another kind or a dead link is left.
 
 Next: [Extend a site with a plugin](extend.md).

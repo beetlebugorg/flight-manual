@@ -3,23 +3,36 @@
 # Compares two built sites page for page, and checks the links of the
 # second one (lib/compare.tcl):
 #
-#   ztcl --allow file,channels --tclsh tools/compare-sites.tcl OLD NEW ?-show N?
+#   ztcl --allow file,channels --tclsh tools/compare-sites.tcl OLD NEW ?-show N? ?-url URL?
 #
 # It prints the pages of only one site, and for each page of both sites
 # the differences of its headings and of its links. Then it prints each
 # relative link of NEW to a missing file or a missing anchor. A redirect
 # page (http-equiv="refresh") is a page, and its links are checked. -show
-# gives the most lines of each kind (default 20). The exit code is 1 when
-# NEW has a dead link.
+# gives the most lines of each kind (default 20).
+#
+# The link differences of two kinds are explained, and the tool counts
+# them apart from the rest (fm::compare::explain): a full URL of the
+# site that NEW writes as a relative link (with -url, the URL of the
+# site), and a bare URL of the text that NEW makes a link (the autolinks
+# of GFM). The exit code is 1 when NEW has a dead link or a link
+# difference that is not explained.
 
 set here [file dirname [info script]]
 foreach f {url compare} { source [file join $here .. lib $f.tcl] }
 
 lassign $argv old new
 set show 20
-if {[lindex $argv 2] eq "-show"} { set show [lindex $argv 3] }
+set url ""
+foreach {opt value} [lrange $argv 2 end] {
+    switch -- $opt {
+        -show { set show $value }
+        -url { set url $value }
+        default { set old "" }
+    }
+}
 if {$old eq "" || $new eq ""} {
-    puts stderr "usage: tools/compare-sites.tcl OLD NEW ?-show N?"
+    puts stderr "usage: tools/compare-sites.tcl OLD NEW ?-show N? ?-url URL?"
     exit 2
 }
 
@@ -64,6 +77,8 @@ report "pages only in $new" $onlyNew
 
 set hdiff {}
 set ldiff {}
+set lrel {}
+set lauto {}
 set hpages 0
 set lpages 0
 foreach p $both {
@@ -76,14 +91,19 @@ foreach p $both {
     }
     set d [fm::compare::diff [fm::compare::links $x] [fm::compare::links $y]]
     if {[llength $d]} {
-        incr lpages
-        foreach l $d { lappend ldiff "$p: $l" }
+        set e [fm::compare::explain $p $d $url $x]
+        foreach l [dict get $e relative] { lappend lrel "$p: $l" }
+        foreach l [dict get $e autolink] { lappend lauto "$p: $l" }
+        if {[llength [dict get $e other]]} { incr lpages }
+        foreach l [dict get $e other] { lappend ldiff "$p: $l" }
     }
 }
 puts "pages with other headings: $hpages"
 report "heading differences (- $old, + $new)" $hdiff
+report "explained: a full URL of the site as a relative link (pairs of - and +)" $lrel
+report "explained: a bare URL of the text as a link (GFM autolinks)" $lauto
 puts "pages with other links: $lpages"
-report "link differences (- $old, + $new)" $ldiff
+report "link differences not explained (- $old, + $new)" $ldiff
 
 # The dead links of NEW.
 set ids [dict create]
@@ -105,4 +125,4 @@ foreach p $b {
     }
 }
 report "dead links in $new" $dead
-exit [expr {[llength $dead] ? 1 : 0}]
+exit [expr {[llength $dead] || [llength $ldiff] ? 1 : 0}]
