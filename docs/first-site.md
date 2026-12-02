@@ -22,7 +22,7 @@ title   Rocket
 url     https://example.com/rocket/
 ```
 
-`docs/index.md` is the start page, and `docs/install.md` is the page `install/`:
+`docs/index.md` is the start page, and `docs/install.md` is the page `install/`. A project with a `README.md` at its top can use it as the start page in place of `docs/index.md`: [the example readme](examples.md#readme-a-site-from-the-readme-of-a-project) shows how.
 
 ```markdown
 # Rocket

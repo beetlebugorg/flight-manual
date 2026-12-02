@@ -35,4 +35,10 @@ Build with `-strict` in CI. Each warning is then an error, and the job fails:
 flight-manual build -strict _site
 ```
 
+With `-strict`, a warning prints as an error, with no word `warning:`:
+
+```text
+flight-manual: docs/index.md: the heading h3 "Deep" skips a level after h1
+```
+
 Next: [Deploy to GitHub Pages](deploy.md).
