@@ -17,23 +17,41 @@ package require ztcl::markdown
 
 namespace eval fm::checks {}
 
-# LEVELS is a list of the level and the text of each heading, in order.
-proc fm::checks::headings {levels} {
+# LEVELS is a list of the level and the text of each heading, in order,
+# and LINES the line of each heading in the source, or empty. Gives a
+# list of the line ("" with no LINES) and the message of each fault.
+proc fm::checks::headings {levels {lines {}}} {
     set out {}
     set prev 0
+    set i 0
     foreach h $levels {
         lassign $h level text
         if {$level > $prev + 1} {
             set was [expr {$prev ? "h$prev" : "the start of the page"}]
-            lappend out "the heading h$level \"$text\" skips a level after $was"
+            lappend out [list [lindex $lines $i] "the heading h$level \"$text\" skips a level after $was"]
         }
         set prev $level
+        incr i
     }
     return $out
 }
 
-# The URL of each picture of the Markdown MD with no alternative text
-# that is not marked as decoration.
+# The line of the character OFFSET of TEXT, from 1.
+proc fm::checks::line {text offset} {
+    expr {[regexp -all \n [string range $text 0 [expr {$offset - 1}]]] + 1}
+}
+
+# The line of each heading of the Markdown MD, in order.
+proc fm::checks::headingLines {md} {
+    set out {}
+    foreach ev [ztcl::markdown events $md] {
+        if {[lindex $ev 0] eq "enter" && [lindex $ev 1] eq "heading"} { lappend out [line $md [lindex $ev 2]] }
+    }
+    return $out
+}
+
+# The line and the URL of each picture of the Markdown MD with no
+# alternative text that is not marked as decoration.
 proc fm::checks::alts {md} {
     set out {}
     set img ""
@@ -49,7 +67,7 @@ proc fm::checks::alts {md} {
             lassign $img s e attrs
             set src [string range $md $s [expr {$e - 1}]]
             if {$text eq "" && ![regexp {\s(""|''|\(\))\)$} $src]} {
-                lappend out [dict get $attrs url]
+                lappend out [list [line $md $s] [dict get $attrs url]]
             }
             set img ""
         }

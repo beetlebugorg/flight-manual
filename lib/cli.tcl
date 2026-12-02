@@ -6,7 +6,8 @@
 # `site` is the site file and `out` the output folder. main.tcl does
 # what the dict says. For `build`, `root` is the source folder or "",
 # `strict` is 1 with -strict, and `watch` is 1 with -watch. For `serve`,
-# `port` is the port and `watch` is 0 with -no-watch.
+# `port` is the port and `watch` is 0 with -no-watch. `check` has the
+# keys `site`, `root`, and `strict`.
 
 namespace eval fm::cli {
     namespace export parse usage
@@ -28,10 +29,10 @@ proc fm::cli::usage {} {
                               port). Build again and load the page in the
                               browser again after each change, except with
                               -no-watch.
-  check OUT                   Check the accessibility of the built site OUT.
-                              Not ready yet.
-  pdf ?-site FILE? ?-pages LIST? OUT.pdf
-                              Make the PDF book of the site. Not ready yet.
+  check ?-site FILE? ?-root DIR? ?-strict?
+                              Run the checks of build with no output folder,
+                              and print each warning with its file and line.
+                              With -strict, a warning gives the exit code 1.
   version                     Print the version.
   help                        Print this text."
 }
@@ -86,8 +87,21 @@ proc fm::cli::parse {argv} {
             if {![string is digit -strict $port] || $port > 65535} { return [dict create do error text "serve: the port must be a number from 0 to 65535"] }
             return [dict create do serve site [dict get $opts -site] root [dict get $opts -root] port [expr {$port + 0}] watch [dict get $opts -watch]]
         }
-        check - pdf {
-            return [dict create do error text "$cmd is not ready yet: see the CHANGELOG"]
+        check {
+            set opts [dict create -site site.fm -root "" -strict 0]
+            while {[llength $rest]} {
+                set opt [lindex $rest 0]
+                if {$opt eq "-strict"} {
+                    dict set opts -strict 1
+                    set rest [lrange $rest 1 end]
+                    continue
+                }
+                if {![dict exists $opts $opt]} { return [dict create do error text "usage: flight-manual check ?-site FILE? ?-root DIR? ?-strict?"] }
+                if {[llength $rest] < 2} { return [dict create do error text "check: $opt needs a value"] }
+                dict set opts $opt [lindex $rest 1]
+                set rest [lrange $rest 2 end]
+            }
+            return [dict create do check site [dict get $opts -site] root [dict get $opts -root] strict [dict get $opts -strict]]
         }
         "" {
             return [dict create do error text "no command: run flight-manual help"]

@@ -30,10 +30,10 @@ These limits are true for version 0.1.0:
 
 - It has two built-in styles, `modern` and `beetlebug`. A site can give its own style folder.
 - It builds a site in one language.
-- Raw HTML in Markdown shows as text, and so does an HTML comment. A plugin can write HTML.
+- Raw HTML in Markdown shows as text, and so does an HTML comment, except with `html keep` in the site file. A plugin can write HTML.
 - Front matter (a block of YAML between `---` lines) is not part of CommonMark. It shows as text.
 - The highlight knows four languages: Tcl, the shell, Zig, and JSON.
-- `flight-manual check` (a check of the built pages) and `pdf` (a PDF book) are not ready.
+- It makes no PDF book yet.
 - The release has a program for Linux on x86_64 only. On macOS and Windows, build it from source.
 
 Next: [Install](install.md).

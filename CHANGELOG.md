@@ -6,6 +6,7 @@ The first version: a docs site from a folder of Markdown files.
 
 
 - The key `html` of the site file: `html keep` writes the raw HTML of a page as HTML. The default `escape` writes it as text.
+- `flight-manual check`: the checks of a build with no output folder. A warning of a Markdown page names its line. The help text has no `pdf` until it exists.
 - `flight-manual serve`: the site in memory on 127.0.0.1, built again after each change, and the page in the browser loads again. `build -watch` builds again after each change.
 - The site of ztk in `sites/ztk/`, and its compare with `tools/build-docs.py` of ztk.
 - The page key `within`: the menu shows the page only on the pages below a path.

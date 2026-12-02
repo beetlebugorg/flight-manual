@@ -1,6 +1,6 @@
 # Commands
 
-The program `flight-manual` has these commands. A command that is not ready gives an error that says so.
+The program `flight-manual` has these commands.
 
 ## build
 
@@ -108,8 +108,24 @@ flight-manual help
 
 Prints the usage. `-h` and `--help` are the same command.
 
-## check and pdf
+## check
 
-These commands are not ready. Each one gives an error with the exit code 2.
+```sh
+flight-manual check ?-site FILE? ?-root DIR? ?-strict?
+```
+
+Runs the build in memory, with each check of [The checks](checks.md), and writes no file. It prints each warning with its file, and with its line for a Markdown page, and then the count. `-site` and `-root` are the same as for `build`.
+
+```console
+$ flight-manual check
+flight-manual: warning: docs/index.md:5: the heading h3 "Deep" skips a level after h1
+checked 4 pages: 1 warning
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | No error, and no warning with `-strict`. |
+| 1 | The site has a fault, or a warning with `-strict`. |
+| 2 | The command line has a fault, or the site file does not exist. |
 
 Next: [The site file](site-file.md).

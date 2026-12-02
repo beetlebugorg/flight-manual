@@ -519,7 +519,7 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
             }
             if {[dict exists $p title]} { dict set st title [dict get $p title] }
             dict set p md ""
-            foreach m [fm::checks::headings [fm::checks::levels $body]] { warn "$page: $m" }
+            foreach m [fm::checks::headings [fm::checks::levels $body]] { warn "$page: [lindex $m 1]" }
             foreach m [fm::checks::imgs $body] { warn "$page: a picture with no alt attribute: $m" }
         } else {
             if {[{*}$io kind $src] ne "file"} {
@@ -540,9 +540,15 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
                 continue
             }
             dict set p md $md
-            foreach m [fm::checks::headings [dict get $st levels]] { warn "$src: $m" }
+            foreach m [fm::checks::headings [dict get $st levels] [fm::checks::headingLines $md]] {
+                lassign $m line msg
+                warn "$src:[expr {$line eq "" ? "" : "$line:"}] $msg"
+            }
             if {[string first {alt=""} $body] >= 0} {
-                foreach m [fm::checks::alts $md] { warn "$src: a picture with no alternative text: $m" }
+                foreach m [fm::checks::alts $md] {
+                    lassign $m line url
+                    warn "$src:$line: a picture with no alternative text: $url"
+                }
             }
             foreach {- id} [regexp -all -inline {\sid="([^"]*)"} $body] { dict set st ids $id 1 }
         }

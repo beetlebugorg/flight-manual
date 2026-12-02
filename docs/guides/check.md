@@ -17,8 +17,16 @@ Fix the link or the anchor in the Markdown file, then build again. [The checks](
 A warning does not stop the build:
 
 ```text
-flight-manual: warning: docs/index.md: the heading h3 "Deep" skips a level after h1
+flight-manual: warning: docs/index.md:5: the heading h3 "Deep" skips a level after h1
 built 4 pages into _site, with 1 warning
+```
+
+A warning of a Markdown page names the file and the line. `flight-manual check` runs the same checks and writes no file:
+
+```console
+$ flight-manual check
+flight-manual: warning: docs/index.md:5: the heading h3 "Deep" skips a level after h1
+checked 4 pages: 1 warning
 ```
 
 | Warning | Fix |
@@ -29,16 +37,17 @@ built 4 pages into _site, with 1 warning
 
 ## Stop a bad build in CI
 
-Build with `-strict` in CI. Each warning is then an error, and the job fails:
+Run `check -strict` in CI, or build with `-strict`. Each warning is then an error, and the job fails with the exit code 1:
 
 ```sh
+flight-manual check -strict
 flight-manual build -strict _site
 ```
 
 With `-strict`, a warning prints as an error, with no word `warning:`:
 
 ```text
-flight-manual: docs/index.md: the heading h3 "Deep" skips a level after h1
+flight-manual: docs/index.md:5: the heading h3 "Deep" skips a level after h1
 ```
 
 Next: [Deploy to GitHub Pages](deploy.md).
