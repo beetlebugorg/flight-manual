@@ -33,7 +33,7 @@ package require ztcl::markdown
 
 namespace eval fm::build {
     # The built-in styles, in the folder styles/ of Flight Manual.
-    variable styles {modern}
+    variable styles {modern beetlebug}
     # The state of one build.
     variable st
 }
@@ -358,7 +358,8 @@ proc fm::build::document {site tpl p nav pager script} {
     append head $script
     if {[catch {
         append head [fm::template::fill [dict get $tpl head] $slots [dict get $tpl hwhere]]
-        set html "$head</head>\n<body>\n[fm::template::fill [dict get $tpl page] $slots [dict get $tpl pwhere]]\n</body></html>\n"
+        set bclass [expr {[dict exists $p class] && [dict get $p class] ne "" ? " class=\"[esc [dict get $p class]]\"" : ""}]
+        set html "$head</head>\n<body$bclass>\n[fm::template::fill [dict get $tpl page] $slots [dict get $tpl pwhere]]\n</body></html>\n"
     } msg]} {
         fault $msg
         return ""
