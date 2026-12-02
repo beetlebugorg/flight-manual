@@ -336,6 +336,22 @@ proc fm::build::searchpage {page} {
 "
 }
 
+# The link of the icon FILE of the output. The kind and the size come
+# from the name: favicon-32.png is 32 by 32, apple-touch-icon.png is for
+# the home screen of a phone, and an .ico file has the size 32 by 32 so
+# that a browser takes the SVG file before it.
+proc fm::build::iconlink {root file} {
+    set name [lindex [split $file /] end]
+    set href [esc $root$file]
+    if {[string match apple-touch-icon*.png $name]} { return "<link rel=\"apple-touch-icon\" href=\"$href\">\n" }
+    switch -glob -- $name {
+        *.svg { return "<link rel=\"icon\" type=\"image/svg+xml\" href=\"$href\">\n" }
+        *.ico { return "<link rel=\"icon\" sizes=\"32x32\" href=\"$href\">\n" }
+    }
+    if {[regexp {(\d+)\.png$} $name -> n]} { return "<link rel=\"icon\" type=\"image/png\" sizes=\"${n}x$n\" href=\"$href\">\n" }
+    return "<link rel=\"icon\" type=\"image/png\" href=\"$href\">\n"
+}
+
 # The HTML of the page P: the head that Flight Manual writes, then the
 # templates of the style. TPL has the templates and the style sheets.
 # The result is "" after a fault of a template.
@@ -349,17 +365,35 @@ proc fm::build::document {site tpl p nav pager script} {
     set title [dict get $p title]
     set full [expr {$title eq $stitle ? [esc $title] : "[esc $title] · [esc $stitle]"}]
     set search [expr {[dict get $site search] ? [searchform $root] : ""}]
+    set logo [dict get $tpl logo]
+    if {$logo ne ""} { set logo "<img class=\"mark\" src=\"$root$logo\" alt=\"\">" }
     set slots [dict create \
         site [esc $stitle] title [esc $title] root $root lang $lang \
         url [esc $url$page] nav $nav content [dict get $p body] \
-        toc [dict get $p toc] pager $pager search $search]
+        toc [dict get $p toc] pager $pager search $search logo $logo]
     set head "<!doctype html>\n<html lang=\"$lang\"><head><meta charset=\"utf-8\">\n"
     append head "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
     append head "<title>$full</title>\n"
     append head "<meta name=\"description\" content=\"[dict get $p description]\">\n"
     append head "<link rel=\"canonical\" href=\"[esc $url$page]\">\n"
-    if {[dict get $tpl icon] ne ""} { append head "<link rel=\"icon\" href=\"$root[dict get $tpl icon]\">\n" }
+    if {[llength [dict get $site icons]]} {
+        foreach i [dict get $tpl icon] { append head [iconlink $root $i] }
+    } elseif {[dict get $tpl icon] ne ""} {
+        append head "<link rel=\"icon\" href=\"$root[dict get $tpl icon]\">\n"
+    }
     foreach c [dict get $tpl css] { append head "<link rel=\"stylesheet\" href=\"$root$c\">\n" }
+    # The card of a link in a chat or a social site, with the key image.
+    set image [dict get $site image]
+    if {$image ne ""} {
+        if {![regexp {^https?://} $image]} { set image $url[fm::url::norm $image] }
+        append head "<meta property=\"og:type\" content=\"website\">\n"
+        append head "<meta property=\"og:site_name\" content=\"[esc $stitle]\">\n"
+        append head "<meta property=\"og:title\" content=\"$full\">\n"
+        append head "<meta property=\"og:description\" content=\"[dict get $p description]\">\n"
+        append head "<meta property=\"og:url\" content=\"[esc $url$page]\">\n"
+        append head "<meta property=\"og:image\" content=\"[esc $image]\">\n"
+        append head "<meta name=\"twitter:card\" content=\"summary_large_image\">\n"
+    }
     append head $script
     if {[catch {
         append head [fm::template::fill [dict get $tpl head] $slots [dict get $tpl hwhere]]
@@ -443,12 +477,28 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
     foreach f $sfiles {
         set name [string range $f [string length $style/] end]
         if {[string match *.html $name]} { continue }
+        # The icons of the site replace the icons of the style.
+        if {$name in {favicon.svg favicon.png favicon.ico} && [llength [dict get $site icons]]} { continue }
         lappend copy $f assets/$name
         if {[string match *.css $name]} {
             if {[string first / $name] < 0} { lappend css assets/$name }
             foreach m [fm::checks::contrast [{*}$io read $f] [regsub {^site:} $f ""]] { warn $m }
         }
         if {$name in {favicon.svg favicon.png favicon.ico}} { dict set icons $name assets/$name }
+    }
+    # The logo and the icons of the site go to assets/, and replace the
+    # icon of the style.
+    set logo ""
+    foreach f [concat [dict get $site logo] [dict get $site icons]] {
+        set f [fm::url::norm $f]
+        if {[{*}$io kind $f] ne "file"} { fault "$where: the file \"$f\" of the site does not exist"; continue }
+        set out assets/[lindex [split $f /] end]
+        if {$out ni $copy} { lappend copy $f $out }
+        if {$f eq [fm::url::norm [dict get $site logo]]} { set logo $out }
+    }
+    if {[llength [dict get $site icons]]} {
+        set icons [dict create]
+        foreach f [dict get $site icons] { dict set icons $f assets/[lindex [split $f /] end] }
     }
     foreach {src dest} [dict get $site assets] {
         set src [fm::url::norm $src]
@@ -587,8 +637,12 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
             if {[dict exists $st outputs $f]} { fault "$where: two files go to $f: the search and [dict get $st outputs $f]" }
         }
     }
-    set icon [expr {[dict size $icons] ? [lindex [dict values $icons] 0] : ""}]
-    set tpl [dict create page $ptext pwhere $pwhere head $htext hwhere $hwhere css $css icon $icon]
+    if {[llength [dict get $site icons]]} {
+        set icon [dict values $icons]
+    } else {
+        set icon [expr {[dict size $icons] ? [lindex [dict values $icons] 0] : ""}]
+    }
+    set tpl [dict create page $ptext pwhere $pwhere head $htext hwhere $hwhere css $css icon $icon logo $logo]
     set menu {}
     foreach p $done {
         if {![dict exists $p menu] || [dict get $p menu]} { lappend menu $p }

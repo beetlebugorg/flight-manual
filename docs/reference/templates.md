@@ -12,7 +12,7 @@ A style folder has:
 - `page.html`: the template of the body of each page.
 - `head.html`: more lines for the `<head>` of each page. It is optional.
 - Each other file, such as a style sheet or a picture. The build copies these files to `assets/` of the output, with their paths in the style folder. Each `.css` file at the top of the style folder gets a `<link rel="stylesheet">` in each page, in the order of the names.
-- `favicon.svg`, `favicon.png`, or `favicon.ico`: the icon of the site. Each page gets a `<link rel="icon">` to the first of them in the order of the names. With no icon, a browser asks the server for `/favicon.ico`.
+- `favicon.svg`, `favicon.png`, or `favicon.ico`: the icon of the site. Each page gets a `<link rel="icon">` to the first of them in the order of the names. The key `icons` of the site file replaces it. With no icon, a browser asks the server for `/favicon.ico`.
 
 A template that the style does not have comes from the style `modern`.
 
@@ -33,6 +33,7 @@ A template is HTML with slots, such as `{{title}}`. A slot has no logic. The bui
 | `{{nav}}` | The menu (below). |
 | `{{toc}}` | The table of contents of the page: a `<nav class="toc" aria-label="On this page">` with the headings of level 2, each with its headings of level 3. It is empty on a page with less than two such headings. |
 | `{{pager}}` | The links to the previous and the next page of the list: a `<nav class="pager">` with `<a class="prev" rel="prev">` and `<a class="next" rel="next">`. Each link has a `<span>` with the word Previous or Next, then the label of the page. |
+| `{{logo}}` | The logo of the key `logo`: an `<img class="mark" alt="">` before the name, or empty with no logo. |
 | `{{search}}` | The search form: a `<form class="search" role="search">` with a field that sends the query to the search page. It is empty with `search 0`. |
 | `{{lang}}` | The value of the key `lang`. |
 | `{{url}}` | The full URL of the page. |
