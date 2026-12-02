@@ -68,3 +68,5 @@ A page template must keep these rules. The build gives an error for each rule th
 - The first link of the template goes to the `<main>` element: `href="#ID"` with the `id` of `<main>`.
 
 The build also writes each head cell of a table as `<th scope="col">`.
+
+Next: [Search](search.md).

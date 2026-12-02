@@ -63,3 +63,5 @@ Prints the usage. `-h` and `--help` are the same command.
 ## check, pdf, and serve
 
 These commands are not ready. Each one gives an error with the exit code 2.
+
+Next: [The site file](site-file.md).

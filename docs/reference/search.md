@@ -32,3 +32,5 @@ A page is a result when it has each word of the query. The last word also matche
 The order of the results is the score of each page: 4 for each word of the query in the title, and 2 for each word in the heading with the most words of the query. Pages with the same score are in the order of the menu. The link of a result goes to that heading, when a heading has a word of the query.
 
 `tests/search.test.mjs` checks the results of fixed queries on the index of `examples/basic`.
+
+Next: [Plugins](plugins.md).

@@ -129,7 +129,8 @@ proc fm::host::build {site out root strict} {
         copy [path $src] $dest
     }
     set n [llength [dict get $r warnings]]
-    return "built [llength [dict get $r pages]] pages into $out[expr {$n ? ", with $n warnings" : ""}]"
+    set w [expr {$n == 1 ? "1 warning" : "$n warnings"}]
+    return "built [llength [dict get $r pages]] pages into $out[expr {$n ? ", with $w" : ""}]"
 }
 
 set r [fm::cli::parse $argv]

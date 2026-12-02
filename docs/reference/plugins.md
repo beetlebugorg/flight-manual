@@ -56,3 +56,5 @@ proc fence {page info text} {
 ```
 
 `sites/ztcl/ztcl.tcl` is the plugin of the ztcl docs site.
+
+Next: [The checks](checks.md).

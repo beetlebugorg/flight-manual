@@ -1,6 +1,6 @@
 # Deploy to GitHub Pages
 
-A workflow of GitHub Actions can build the site on each push to `main` and publish it on GitHub Pages. Turn on GitHub Pages for the repository first, with "GitHub Actions" as the source.
+This guide publishes a site on GitHub Pages, with a workflow of GitHub Actions that builds it on each push to `main`. Turn on GitHub Pages for the repository first, with "GitHub Actions" as the source.
 
 ```yaml
 name: Docs
@@ -40,3 +40,5 @@ Pin each action to a commit, as the workflows of this repository do, and check t
 The key `url` of the site file is the URL of the site on GitHub Pages, such as `https://NAME.github.io/REPO/`. Each page has a canonical link to it, and `sitemap.xml` lists it. The links between the pages are relative, so the site works in each folder of a server.
 
 The docs of Flight Manual are built and published this way by `.github/workflows/docs.yml` of this repository.
+
+Next: [Move from another generator](move.md).

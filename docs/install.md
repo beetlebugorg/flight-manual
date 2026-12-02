@@ -1,5 +1,7 @@
 # Install
 
+This page installs the program `flight-manual` from a release or from source, and checks that it runs.
+
 ## The release for Linux
 
 Each [release](https://github.com/beetlebugorg/flight-manual/releases) has the program for Linux on x86_64, with the Tcl runtime in it, and the file `SHA256SUMS`.
@@ -38,3 +40,5 @@ build/flight-manual version
 ## The capabilities
 
 The program has the capabilities `file`, `channels`, and `interp` of ztcl, and no other: no `exec`, no `socket`, and no `env`. It reads the files of the site and writes the files of the output folder. `interp` makes a child interpreter for each plugin, and the child has only the capabilities that the site file gives in `allow`.
+
+Next: [A first site](first-site.md).

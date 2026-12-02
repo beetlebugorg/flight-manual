@@ -10,10 +10,17 @@ repo    https://github.com/beetlebugorg/flight-manual
 pages {
     group Start
     docs/README.md              ""                "Flight Manual"
+    docs/what-it-is.md
     docs/install.md
     docs/first-site.md
-    docs/deploy.md
-    docs/move.md
+    group Guides
+    docs/guides/write.md
+    docs/guides/style.md
+    docs/guides/search.md
+    docs/guides/check.md
+    docs/guides/deploy.md
+    docs/guides/move.md
+    docs/guides/extend.md
     group Reference
     docs/reference/commands.md
     docs/reference/site-file.md
@@ -21,6 +28,7 @@ pages {
     docs/reference/search.md
     docs/reference/plugins.md
     docs/reference/checks.md
-    group Sites
-    docs/ztcl-site.md
+    group Explanation
+    docs/explanation/build.md
+    docs/explanation/ztcl-site.md
 }
