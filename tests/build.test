@@ -484,3 +484,17 @@ site.fm: the file fm:web/panel.js of the panel does not exist
 site.fm: the file fm:web/panel.tcl of the panel does not exist
 site.fm: the file fm:web/ztcl/ztcl-host.wasm of the panel does not exist
 site.fm: the file fm:web/ztcl/ztcl.mjs of the panel does not exist}}
+
+test build-31 {the key reference: the files .tcl of a folder in the format of ztcl, but _settings.tcl, give entries of search.json; a missing folder is a fault} -body {
+    fake::site {
+        docs/index.md "# Pad\n\nThe launch pad.\n"
+        ref/lsort.tcl "command lsort {\n    synopsis {lsort list}\n    option -decreasing { summary {From the largest.} }\n}\n"
+        ref/_settings.tcl "command nope {}\n"
+        ref/notes.md "command nope {}\n"
+    }
+    set r [fake::build "${site}reference {ref cmd}\n"]
+    set json [fake::out $r search.json]
+    list [lindex [regexp -inline {"entries":\[.*?\]\],} $json] 0] [fake::build "${site}reference gone\n"]
+} -result {{"entries":[[3,"","","Pad","The launch pad."],
+[0,"cmd/lsort/","","lsort","lsort list"],
+[1,"cmd/lsort/","-decreasing","lsort -decreasing","From the largest."]],} {error: site.fm: the folder of the reference "gone" does not exist}}

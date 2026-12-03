@@ -1,0 +1,35 @@
+# The reader of a command reference in the format of ztcl.
+source [file join [file dirname [info script]] helpers.tcl]
+
+test reference-1 {a command, its options, and its subcommands, with their pages; the other declarations are skipped} -body {
+    fm::reference::records {
+        # A comment.
+        command {string match} {
+            area strings
+            synopsis {string match ?-nocase? pattern string}
+            summary {
+                Tells whether a string
+                matches a pattern.
+            }
+            example {string match a* abc} {1}
+            option -nocase { summary {Ignores the case.} look {a b} -with {-x 1} }
+        }
+        command ttk::entry {
+            summary {Makes an entry.}
+            subcommand {get} {
+                synopsis {PATHNAME get}
+                summary {Gives the text.}
+                option -x { summary {Not an option of the command.} }
+            }
+        }
+    } ref.tcl reference/
+} -result {{name {string match} synopsis {string match ?-nocase? pattern string} summary {Tells whether a string matches a pattern.} page reference/string-match/ options {{name -nocase summary {Ignores the case.} anchor -nocase}} subcommands {}} {name ttk::entry synopsis {} summary {Makes an entry.} page reference/ttk-entry/ options {} subcommands {{name {ttk::entry get} synopsis {PATHNAME get} summary {Gives the text.} page reference/ttk-entry/get/}}}}
+
+test reference-2 {a file runs nothing: a word in brackets stays as its text; an error names the file} -body {
+    set r [fm::reference::records {command x { summary {a [exec ls] b} }} cmds/x.tcl reference/]
+    list [dict get [lindex $r 0] summary] [catch {fm::reference::records "command x \{" cmds/x.tcl reference/} msg] $msg
+} -result {{a [exec ls] b} 1 {cmds/x.tcl: a brace or a quote has no end}}
+
+test reference-3 {the slug of a name, as refdoc.tcl of ztcl makes it} -body {
+    lmap n {lsort ::oo::class ttk::entry tk_getOpenFile "dict get" ::} { fm::reference::slug $n }
+} -result {lsort oo-class ttk-entry tk_getOpenFile dict-get op}

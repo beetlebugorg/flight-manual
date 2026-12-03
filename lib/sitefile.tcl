@@ -42,6 +42,8 @@ namespace eval fm::sitefile {
         panel       0
         groups      {}
         ztcl        {}
+        reference   {}
+        kinds       {}
     }
 }
 
@@ -164,6 +166,11 @@ proc fm::sitefile::parse {text {where site.fm}} {
         if {[dict get $site panel] && [dict exists $site search] && ![dict get $site search]} {
             fail $where [dict get $lines panel] "panel 1 needs the search: remove search 0"
         }
+    }
+    # The command reference of the search: a folder, and the folder of
+    # its pages (default reference/).
+    if {[dict exists $site reference] && [llength [dict get $site reference]] > 2} {
+        fail $where [dict get $lines reference] "reference is a folder and the folder of its pages"
     }
     if {[dict exists $site ztcl] && [llength [dict get $site ztcl]] > 1} {
         fail $where [dict get $lines ztcl] "ztcl is one folder"

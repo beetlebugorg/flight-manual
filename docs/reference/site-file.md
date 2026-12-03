@@ -47,6 +47,8 @@ The paths of the keys `docs`, `assets`, and the pages are relative to the source
 | `panel` | `1` turns on the panel of the search field: the best results drop down while the reader types ([Search](search.md)). It needs the search. | `0` |
 | `groups` | The order of the first groups of the results of the search, such as `{Commands Guides}`. The other groups follow in the order of the menu. | the order of the menu |
 | `ztcl` | A folder of the source with a newer `ztcl-host.wasm` and `ztcl.mjs` for the panel. | the files of Flight Manual |
+| `reference` | A folder of a command reference in the format of ztcl, and the folder of its pages, such as `{docs/reference reference}`. Each command, option, and subcommand of the files `.tcl` of the folder is an entry of the index of the search, with the anchor of each option. A file whose name starts with `_` is not read. ([Search](search.md)) | none |
+| `kinds` | The order of the kinds of the entries of the search, such as `{command heading}`. The other kinds follow in their default order. A name that is not a kind adds one, for the page key `entry`. ([Search](search.md)) | `command option subcommand guide heading text` |
 | `assets` | Pairs of a source and a folder of the output. A source file goes into the folder: `{docs/guide/bell.png guide}` writes `guide/bell.png`. The files of a source folder go into the folder, with their paths: `{docs/images images}`. Only the pages and the assets go to the output, so a picture next to a page needs a pair too. | none |
 
 ## The list of pages

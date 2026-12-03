@@ -24,11 +24,27 @@ With no JavaScript, the search page says that the search needs JavaScript. Each 
 
 ## The index
 
-A word is a run of letters, digits, and `_`, in lower case, of 2 to 32 characters. `ztcl::markdown` is two words: `ztcl` and `markdown`. The index has:
+A word is a run of letters, digits, and `_`, in lower case, of 2 to 32 characters. `ztcl::markdown` is two words: `ztcl` and `markdown`.
+
+An entry is a thing that a result can name. Its kind is one of these, in this order by default:
+
+| Kind | Entries |
+|---|---|
+| `command` | A page with the key `usage`, a page of a command of the reference, and a command of the reference with no page of the site. The line is its synopsis or its usage. |
+| `option` | An option of a command of the reference. The anchor is the name of the option, as the reference pages of ztcl and ztk have it. |
+| `subcommand` | A subcommand of a command of the reference, such as `dict get`, on the page `reference/dict/get/`. |
+| `guide` | Each other page. The line is its description. |
+| `heading` | Each heading of level 2 and 3, with its anchor. The line is the title of its page. |
+| `text` | A page that has the words of the query in its text. These are the words of the index, and they have no entries. |
+
+The key `kinds` of the site file changes the order and adds kinds, and the page key `entry` gives the kind of a page. The key `reference` names a folder of a command reference in the format of ztcl (`docs/reference/*.tcl` of ztcl and ztk). The build reads the files as data and runs none of their code: it takes `command`, `synopsis`, `summary`, `option`, and `subcommand`, and skips each other declaration.
+
+The index has:
 
 - the names of the groups of the results, in their order;
 - each page: its path, its title, its meta description, the number of its group, and the usage line of a command;
 - each heading of level 2 and 3: its page, its anchor, and its text;
+- the kinds of the entries, in their order, and each entry: its kind, its page, its anchor, its title, and one line of text (format 2).
 - each word and the pages that have it. A list of pages is the steps between the page numbers in base 36, so a word of each page costs about two bytes for each page.
 
 On a site of 20 pages or more, a word of more than half of the pages is a common word, such as "the". The index lists the common words with no pages, and a query skips them. A query of common words only gives the pages with each word in the title or in a heading.

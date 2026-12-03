@@ -6,7 +6,11 @@ test search-1 {the index has the pages, the headings, and the steps of the pages
         {page "" title Pad description {The pad.} body {<h1 id="pad">Pad</h1><p>Fuel &amp; lox.</p>}}
         {page fuel/ title Fuel description {} body {<h2 id="tanks">The <code>tanks</code></h2><p>Fuel.</p>}}
     }
-} -result {{"v":1,
+} -result {{"v":2,
+"kinds":["command","option","subcommand","guide","heading","text"],
+"entries":[[3,"","","Pad","The pad."],
+[3,"fuel/","","Fuel",""],
+[4,"fuel/","tanks","The tanks","Fuel"]],
 "groups":["Pages"],
 "pages":[["","Pad","The pad.",0],
 ["fuel/","Fuel","",0]],
@@ -40,3 +44,40 @@ test search-4 {the group of a page: the site order first, then the menu; kind an
     regexp {"groups":([^\n]*)\n"pages":\[(.*)\],\n"heads"} $out - g p
     list $g [split $p \n]
 } -result {{["Commands","Guides","Extra","Pages"],} {{["","Pad","",3],} {["a/","lsort","",0,"lsort ?-option? list"],} {["b/","B","",1]}}}
+
+test search-5 {the entries of a reference: a command with and with no page, its options with their anchors, and its subcommands} -body {
+    set refs [fm::reference::records {
+        command lsort {
+            synopsis {lsort ?-option ...? list}
+            summary {Sorts the elements of a list.}
+            option -decreasing { summary {Sorts from the largest element.} }
+        }
+        command dict {
+            summary {Works with dicts.}
+            subcommand get {
+                synopsis {dict get dictionary ?key ...?}
+                summary {Gives a value.}
+            }
+        }
+    } ref.tcl reference/]
+    set out [fm::search::index {
+        {page reference/lsort/ title lsort description {} body {}}
+        {page guide/ title Guide description {A guide.} body {}}
+    } {} $refs]
+    regexp {"entries":\[(.*?)\],\n"groups"} $out - e
+    set e
+} -result {[0,"reference/lsort/","","lsort","lsort ?-option ...? list"],
+[3,"guide/","","Guide","A guide."],
+[1,"reference/lsort/","-decreasing","lsort -decreasing","Sorts from the largest element."],
+[0,"reference/dict/","","dict","Works with dicts."],
+[2,"reference/dict/get/","","dict get","dict get dictionary ?key ...?"]}
+
+test search-6 {the order of the kinds of the site, a kind that the site adds, and the key entry of a page} -body {
+    set out [fm::search::index {
+        {page a/ title A description {} body {} entry tutorial}
+        {page b/ title B description {} body {} usage {b ?x?}}
+    } {} {} {heading tutorial}]
+    regexp {"kinds":(.*?),\n"entries":\[(.*?)\],\n"groups"} $out - k e
+    list $k $e
+} -result {{["heading","tutorial","command","option","subcommand","guide","text"]} {[1,"a/","","A",""],
+[2,"b/","","B","b ?x?"]}}

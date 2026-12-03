@@ -7,7 +7,7 @@
 # -watch it builds again when a file that the last build read changes.
 
 set here [file dirname [info script]]
-foreach f {cli url sitefile template highlight search plugin contrast checks build serve} {
+foreach f {cli url sitefile template highlight reference search plugin contrast checks build serve} {
     source [file join $here lib $f.tcl]
 }
 
