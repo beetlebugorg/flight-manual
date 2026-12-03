@@ -104,3 +104,8 @@ test sitefile-11 {the keys panel, groups, and ztcl of the panel of the search} -
     }
     set r
 } -result {0 1 {Commands Guides} {site.fm:4: panel must be 1 or 0} {site.fm:5: panel 1 needs the search: remove search 0} {site.fm:4: ztcl is one folder}}
+
+test sitefile-12 {the key reference: a folder and the folder of its pages, no more} -body {
+    list [dict get [fm::sitefile::parse "format 1\ntitle T\nurl https://a.b/\nreference {docs/reference ref}\nkinds {command heading}\n"] reference] \
+        [catch {fm::sitefile::parse "format 1\ntitle T\nurl https://a.b/\nreference {a b c}\n"} msg] $msg
+} -result {{docs/reference ref} 1 {site.fm:4: reference is a folder and the folder of its pages}}

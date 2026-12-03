@@ -1,4 +1,7 @@
-{"v":1,
+{"v":2,
+"kinds":["command","option","subcommand","guide","heading","text"],
+"entries":[[3,"","","Harbor","The ferries leave from pier 2. This page has the timetable of the summer."],
+[4,"","timetable","Timetable","Harbor"]],
 "groups":["Pages"],
 "pages":[["","Harbor","The ferries leave from pier 2. This page has the timetable of the summer.",0]],
 "heads":[[0,"timetable","Timetable"]],

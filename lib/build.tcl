@@ -478,6 +478,32 @@ proc fm::build::llms {site menu} {
 }
 
 # Builds the site of the site file TEXT. WHERE is its name in messages.
+# The records of the command reference of the site key `reference`
+# (lib/reference.tcl): each file .tcl of its folder whose name does not
+# start with "_", such as _settings.tcl.
+proc fm::build::references {site io} {
+    set value [dict get $site reference]
+    if {![llength $value]} { return {} }
+    set dir [fm::url::norm [lindex $value 0]]
+    set prefix reference/
+    if {[llength $value] > 1} { set prefix [string trimright [lindex $value 1] /]/ }
+    if {[{*}$io kind $dir] ne "dir"} {
+        fault "site.fm: the folder of the reference \"$dir\" does not exist"
+        return {}
+    }
+    set out {}
+    foreach f [{*}$io files $dir] {
+        set name [lindex [split $f /] end]
+        if {![string match *.tcl $name] || [string match _* $name]} { continue }
+        if {[catch {fm::reference::records [{*}$io read $f] $f $prefix} recs]} {
+            fault $recs
+            continue
+        }
+        lappend out {*}$recs
+    }
+    return $out
+}
+
 proc fm::build::site {text io {where site.fm} {strict 0}} {
     variable st
     set site [fm::sitefile::parse $text $where]
@@ -708,7 +734,7 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
         set script [expr {[dict get $site panel] ? "" : "<script type=\"module\" src=\"../assets/search.js\"></script>\n"}]
         set html [document $site $tpl $p [nav $menu search/ [dict get $site parts]] "" $script]
         if {$html ne ""} { lappend write search/index.html $html }
-        lappend write search.json [fm::search::index $done [dict get $site groups]]
+        lappend write search.json [fm::search::index $done [dict get $site groups] [references $site $io] [dict get $site kinds]]
         if {[dict get $site panel]} {
             dict for {src out} [panelfiles $site] {
                 if {[{*}$io kind $src] ne "file"} { fault "$where: the file $src of the panel does not exist" }

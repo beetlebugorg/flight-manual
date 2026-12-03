@@ -4,6 +4,9 @@ title   Basic
 url     https://example.com/basic/
 description {A small site of Flight Manual.}
 assets  {docs/images images}
+# The command reference of the search, and the order of the kinds of its entries.
+reference {reference reference}
+kinds   {command guide}
 pages {
     group Start
     docs/index.md
