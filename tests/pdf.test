@@ -5,7 +5,7 @@ source [file join [file dirname [info script]] helpers.tcl]
 # The fonts of Flight Manual as files of the fake site.
 proc fonts {} {
     set out {}
-    dict for {face file} $fm::pdf::faces {
+    dict for {face file} $::fm::pdf::faces {
         set f [open [file join [file dirname [info script]] .. fonts $file] rb]
         dict set out fm:fonts/$file [read $f]
         close $f
@@ -45,7 +45,7 @@ test pdf-3 {each page has the links to its PDF and to the book on the line of it
         [lmap {- h} [regexp -inline -all {href="([^"]*\.pdf)"} $html] { set h }]
 } -result {1 2 {fuel.pdf ../pad.pdf}}
 
-test pdf-4 {the book has a page with PART for each group and the text of each page} -body {
+test pdf-4 {the title of the book is the title of the site} -body {
     fake::site [dict merge $fontfiles $pages]
     set r [fake::build "$site\npdf {}"]
     set doc [dict get [dict get $r binary] pad-book.pdf]
@@ -53,6 +53,21 @@ test pdf-4 {the book has a page with PART for each group and the text of each pa
     regexp {/Title \(([^)]*)\)} $doc -> title
     set title
 } -result {Pad Book}
+
+test pdf-9 {with two h1 on a page, the head wraps only the first} -body {
+    fake::site [dict merge $fontfiles $pages {docs/fuel.md "# Fuel\n\nText.\n\n# More\n\nMore text.\n"}]
+    set r [fake::build "$site\npdf {}"]
+    set html [fake::out $r fuel/index.html]
+    list [regexp {<div class="page-head"><h1 id="fuel">Fuel</h1><span class="page-pdfs">.*?</span></div>\s*<p>Text.</p>} $html] \
+        [regexp {<div class="page-head">[^\n]*<h1 id="more">} $html]
+} -result {1 0}
+
+test pdf-10 {a picture in a list item goes into the PDF with no warning} -body {
+    fake::site [dict merge $fontfiles $pages {docs/fuel.md "# Fuel\n\n- ![pic](images/pic.png)\n"} [list docs/images/pic.png [binary decode base64 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==]]]
+    set r [fake::build "$site\npdf {}\nassets {docs/images images}"]
+    if {[string match error:* $r]} { return $r }
+    lsearch -all -inline [dict get $r warnings] *figure*
+} -result {}
 
 test pdf-5 {a key of pdf that is not known is an error with its line} -body {
     fake::site [dict merge $fontfiles $pages]
