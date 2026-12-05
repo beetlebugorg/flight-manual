@@ -312,6 +312,9 @@ namespace eval fm::host::server {
     variable copy {}
     # The PDFs of the last build, from fm::host::pdfs: a name and its bytes.
     variable binary {}
+    # 1 from a build until its PDFs are set: a request of a PDF then gets
+    # 503, not the PDF of the last build.
+    variable pending 0
     variable version 0
     variable error ""
     variable watch 1
@@ -331,8 +334,15 @@ proc fm::host::server::done {how r ms} {
     if {$how eq "ok"} {
         keep $r
         set error ""
-        fm::host::pdfs::start [dict get $r pdfjobs] [list apply {{files notes ms} {
+        variable binary
+        variable pending
+        set jobs [dict get $r pdfjobs]
+        # A build with no PDFs removes the PDFs of the last build.
+        if {$jobs eq ""} { set binary {} }
+        set pending [expr {$jobs ne ""}]
+        fm::host::pdfs::start $jobs [list apply {{files notes ms} {
             set fm::host::server::binary $files
+            set fm::host::server::pending 0
             foreach w [fm::host::pdfs::warnings $notes] { puts stderr "flight-manual: warning: $w" }
             puts "set [expr {[llength $files] / 2}] PDFs in $ms ms"
             flush stdout
@@ -395,6 +405,11 @@ proc fm::host::server::answer {ch line} {
             reply $ch "200 OK" $type [encoding convertto utf-8 $body] $method
         }
         bytes {
+            variable pending
+            if {$pending} {
+                reply $ch "503 Service Unavailable" "text/plain; charset=utf-8" "the PDF is being made again\n" $method {Retry-After 2}
+                return
+            }
             reply $ch "200 OK" $type [dict get $binary $name] $method
         }
         file {
@@ -453,7 +468,7 @@ switch -- [dict get $r do] {
                     fm::host::write $r $out
                     puts [fm::host::summary $r " into $out" $ms]
                     fm::host::pdfs::start [dict get $r pdfjobs] [list apply {{out files notes ms} {
-                        fm::host::write [dict create write {} binary $files warnings [fm::host::pdfs::warnings $notes]] $out
+                        fm::host::write [dict create write {} copy {} binary $files warnings [fm::host::pdfs::warnings $notes]] $out
                         puts "set [expr {[llength $files] / 2}] PDFs into $out in $ms ms"
                         flush stdout
                     }} $out]
