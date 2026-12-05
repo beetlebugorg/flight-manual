@@ -505,6 +505,16 @@ proc fm::build::pdfs {o menu io} {
     return [list $out $files]
 }
 
+# The file of the PDF of each page of MENU that has text, by its page.
+proc fm::build::pdfnames {o menu} {
+    set files {}
+    foreach p $menu {
+        if {![dict exists $p md] || [dict get $p md] eq ""} { continue }
+        dict set files [dict get $p page] [fm::pdf::pagefile [dict get $p page] [dict get $o file]]
+    }
+    return $files
+}
+
 # BODY with the links to the PDF of the page and to the book on the line
 # of its first heading, as small icons in square frames.
 proc fm::build::pdfhead {body page file book} {
@@ -577,7 +587,7 @@ proc fm::build::references {site io} {
     return $out
 }
 
-proc fm::build::site {text io {where site.fm} {strict 0}} {
+proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     variable st
     set site [fm::sitefile::parse $text $where]
     set url [dict get $site url]
@@ -792,7 +802,8 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
     set binary {}
     if {$pdfs} {
         set o [fm::pdf::options $site]
-        lassign [pdfs $o $menu $io] binary pdfpages
+        # With PDF 0 (serve), the pages get their links, and no PDF is set.
+        lassign [expr {$pdf ? [pdfs $o $menu $io] : [list {} [pdfnames $o $menu]]}] binary pdfpages
     }
     foreach p $done {
         if {$pdfs && [dict exists $pdfpages [dict get $p page]]} {
