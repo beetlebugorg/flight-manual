@@ -30,12 +30,15 @@
 # other pages: the build gives each fault in one error at the end.
 
 package require ztcl::markdown
+package require ztcl::crypto
 
 namespace eval fm::build {
     # The built-in styles, in the folder styles/ of Flight Manual.
     variable styles {modern beetlebug}
     # The state of one build.
     variable st
+    # The PDFs of the run: a hash of the inputs of each, and its result.
+    variable pdfcache {}
 }
 
 proc fm::build::esc {text} {
@@ -447,18 +450,23 @@ proc fm::build::document {site tpl p nav pager script} {
     return $html
 }
 
-# The PDFs of the pages of MENU with the settings O of fm::pdf::options:
-# the book and one PDF for each page with Markdown. Gives the files to
-# write (a name and its bytes) and the PDF of each page path.
-proc fm::build::pdfs {o menu io} {
+# The jobs of the PDFs of the pages of MENU, with the settings O of
+# fm::pdf::options: the book and one PDF for each page with Markdown (see
+# setpdfs). Gives the jobs, the PDF of each page path, and the fonts.
+proc fm::build::pdfprep {o menu io} {
     variable st
-    set fonts {}
-    dict for {face file} $::fm::pdf::faces {
-        if {[{*}$io kind fm:fonts/$file] ne "file"} {
-            fault "the font fonts/$file of Flight Manual is missing"
-            return [list {} {}]
+    variable fonts
+    # The fonts are files of Flight Manual: they do not change in a run.
+    if {![info exists fonts]} {
+        set f {}
+        dict for {face file} $::fm::pdf::faces {
+            if {[{*}$io kind fm:fonts/$file] ne "file"} {
+                fault "the font fonts/$file of Flight Manual is missing"
+                return [list {} {} {}]
+            }
+            dict set f $face [{*}$io bytes fm:fonts/$file]
         }
-        dict set fonts $face [{*}$io bytes fm:fonts/$file]
+        set fonts $f
     }
     set pages {}
     set files {}
@@ -476,43 +484,122 @@ proc fm::build::pdfs {o menu io} {
         lappend pages $p
         dict set files [dict get $p page] [fm::pdf::pagefile [dict get $p page] $book]
     }
-    set out {}
     foreach name [concat $book [dict values $files]] {
         if {[dict exists $st outputs $name]} {
             fault "two files go to $name: the PDF and [dict get $st outputs $name]"
         }
         dict set st outputs $name pdf
     }
-    if {[catch {fm::pdf::book $o $pages $fonts} r]} {
-        fault "the PDF $book: $r"
-        return [list {} {}]
-    }
-    lassign $r bytes msgs
-    foreach m $msgs { warn $m }
-    foreach m [fm::checks::pdf $bytes] { fault "$book: $m" }
-    lappend out $book $bytes
+    set jobs [list [list $book book $pages "the PDF $book"]]
     foreach p $pages {
-        if {[catch {fm::pdf::page $o $p $fonts} r]} {
-            fault "the PDF of [dict get $p src]: $r"
+        lappend jobs [list [dict get $files [dict get $p page]] page $p "the PDF of [dict get $p src]"]
+    }
+    return [list $jobs $files $fonts]
+}
+
+# The files of the RESULTS of setpdfs (a name and its bytes), and the
+# faults and the warnings: a list of fault or warn and the text.
+proc fm::build::pdffiles {results} {
+    set out {}
+    set notes {}
+    foreach {name res} $results {
+        lassign $res ok bytes msgs
+        if {!$ok} {
+            lappend notes fault $bytes
             continue
         }
-        lassign $r bytes msgs
-        set name [dict get $files [dict get $p page]]
-        foreach m $msgs { warn $m }
-        foreach m [fm::checks::pdf $bytes] { fault "$name: $m" }
+        foreach m $msgs { lappend notes warn $m }
+        foreach m [fm::checks::pdf $bytes] { lappend notes fault "$name: $m" }
         lappend out $name $bytes
     }
+    return [list $out $notes]
+}
+
+# The PDFs of MENU, set now: the files to write (a name and its bytes)
+# and the PDF of each page path.
+proc fm::build::pdfs {o menu io} {
+    lassign [pdfprep $o $menu $io] jobs files fonts
+    if {$jobs eq ""} { return [list {} {}] }
+    lassign [pdffiles [setpdfs $o $jobs $fonts]] out notes
+    foreach {how text} $notes { $how $text }
     return [list $out $files]
 }
 
-# The file of the PDF of each page of MENU that has text, by its page.
-proc fm::build::pdfnames {o menu} {
-    set files {}
-    foreach p $menu {
-        if {![dict exists $p md] || [dict get $p md] eq ""} { continue }
-        dict set files [dict get $p page] [fm::pdf::pagefile [dict get $p page] [dict get $o file]]
+# The hex SHA-256 of the text DATA.
+proc fm::build::key {data} {
+    binary encode hex [ztcl::crypto hash sha256 [encoding convertto utf-8 $data]]
+}
+
+# The result of each job of JOBS, in the order of JOBS. A job is a list:
+# the name of its file, its kind (book or page), its input (the pages of
+# the book, or one page), and the label of its error. The result is the
+# name and a list: 1, the bytes, and the messages, or 0 and the error.
+# The cache keeps the result of each job by a hash of its inputs, for the
+# run of the program: a rebuild of serve or of build -watch sets only the
+# PDFs whose inputs changed. The cache keeps only the jobs of the last
+# build.
+proc fm::build::setpdfs {o jobs fonts} {
+    variable pdfcache
+    set fkey [key $fonts]
+    set keys {}
+    set work {}
+    foreach j $jobs {
+        lassign $j name kind in label
+        set k [key [list $kind $o $in $fkey]]
+        lappend keys $k
+        if {![dict exists $pdfcache $k]} { dict set work $k [list $kind $in $label] }
     }
-    return $files
+    set pdfcache [dict merge $pdfcache [runpdfs $o $work $fonts]]
+    set keep {}
+    foreach k $keys { dict set keep $k [dict get $pdfcache $k] }
+    set pdfcache $keep
+    set out {}
+    foreach j $jobs k $keys { lappend out [lindex $j 0] [dict get $pdfcache $k] }
+    return $out
+}
+
+# The results of the jobs of WORK (a key, and the kind, the input, and the
+# label of the job), by key. With more than one job and a pool of threads,
+# the jobs run at the same time; else one after the other.
+proc fm::build::runpdfs {o work fonts} {
+    set out {}
+    set pool [expr {[dict size $work] > 1 ? [pool $fonts] : ""}]
+    if {$pool ne ""} {
+        set ids {}
+        dict for {k w} $work {
+            lassign $w kind in label
+            dict set ids [tpool::post $pool [list fm::pdf::run $kind $o $in $label]] $k
+        }
+        set left [dict keys $ids]
+        while {[llength $left]} {
+            foreach id [tpool::wait $pool $left left] {
+                dict set out [dict get $ids $id] [tpool::get $pool $id]
+            }
+        }
+        return $out
+    }
+    dict for {k w} $work {
+        lassign $w kind in label
+        dict set out $k [fm::pdf::run $kind $o $in $label $fonts]
+    }
+    return $out
+}
+
+# The pool of threads for the PDFs, made one time for the run: each worker
+# loads lib/pdf.tcl (pdflib, set by main.tcl) and the fonts one time. It
+# is "" with no capability thread or no pdflib, as in the tests.
+proc fm::build::pool {fonts} {
+    variable pool
+    variable pdflib
+    if {[info exists pool]} { return $pool }
+    set pool ""
+    if {[info commands ::tpool::create] eq "" || ![info exists pdflib]} { return "" }
+    set init [list apply {{lib fonts} {
+        source $lib
+        set ::fm::pdf::fonts $fonts
+    }} $pdflib $fonts]
+    set pool [tpool::create -minworkers 0 -maxworkers 4 -idletime 2 -initcmd $init]
+    return $pool
 }
 
 # BODY with the links to the PDF of the page and to the book on the line
@@ -800,10 +887,18 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     # The PDF output: the book of the menu and a PDF of each page of it.
     set pdfs [dict exists [dict get $site lines] pdf]
     set binary {}
+    set pdfjobs {}
     if {$pdfs} {
         set o [fm::pdf::options $site]
-        # With PDF 0 (serve), the pages get their links, and no PDF is set.
-        lassign [expr {$pdf ? [pdfs $o $menu $io] : [list {} [pdfnames $o $menu]]}] binary pdfpages
+        # With PDF 1, the PDFs are set now. With PDF defer (serve and
+        # build -watch), the pages get their links, and the result has the
+        # jobs of the PDFs (pdfjobs) for setpdfs in the background.
+        if {$pdf eq "defer"} {
+            lassign [pdfprep $o $menu $io] jobs pdfpages fonts
+            if {$jobs ne ""} { set pdfjobs [list $o $jobs $fonts] }
+        } else {
+            lassign [pdfs $o $menu $io] binary pdfpages
+        }
     }
     foreach p $done {
         if {$pdfs && [dict exists $pdfpages [dict get $p page]]} {
@@ -856,5 +951,5 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     set pages {}
     foreach p $done { lappend pages [dict remove $p body toc md] }
     if {[dict get $site search]} { lappend pages [dict create page search/ title Search] }
-    return [dict create write $write binary $binary copy $copy pages $pages warnings $warnings]
+    return [dict create write $write binary $binary copy $copy pages $pages warnings $warnings pdfjobs $pdfjobs]
 }
