@@ -128,7 +128,8 @@ proc fm::host::io {op args} {
 
 # Builds the site of the site file SITE in memory, and gives the result
 # of fm::build::site.
-proc fm::host::make {site root strict} {
+# PDF 0 makes the links to the PDFs but not the PDFs: serve shows no PDF.
+proc fm::host::make {site root strict {pdf 1}} {
     variable base
     variable sitedir
     variable deps
@@ -140,7 +141,7 @@ proc fm::host::make {site root strict} {
     fconfigure $f -encoding utf-8
     set text [::read $f]
     close $f
-    set r [fm::build::site $text fm::host::io [file tail $site] $strict]
+    set r [fm::build::site $text fm::host::io [file tail $site] $strict $pdf]
     foreach {src name} [dict get $r copy] { dep [path $src] file }
     return $r
 }
@@ -208,20 +209,20 @@ namespace eval fm::host::watch {
     variable args {}
     variable stamps {}
 }
-proc fm::host::watch::start {site root strict done} {
-    variable args [list $site $root $strict $done]
+proc fm::host::watch::start {site root strict done {pdf 1}} {
+    variable args [list $site $root $strict $done $pdf]
     variable stamps [fm::host::stamps]
     after 300 fm::host::watch::poll
 }
 proc fm::host::watch::poll {} {
     variable args
     variable stamps
-    lassign $args site root strict done
+    lassign $args site root strict done pdf
     set now [fm::host::stamps]
     set changed [fm::serve::changes $stamps $now]
     if {[llength $changed]} {
         set t [clock milliseconds]
-        set ok [expr {![catch {fm::host::make $site $root $strict} r opts]}]
+        set ok [expr {![catch {fm::host::make $site $root $strict $pdf} r opts]}]
         set ms [expr {[clock milliseconds] - $t}]
         # The files of this build, also after a fault.
         set stamps [fm::host::stamps]
@@ -365,6 +366,8 @@ switch -- [dict get $r do] {
         if {[dict get $r watch]} {
             puts "watching the files of the site: stop with Ctrl-C"
             flush stdout
+            # A change sets the pages again but not the PDFs, which take
+            # seconds: the PDFs stay those of the first build.
             fm::host::watch::start $site [dict get $r root] [dict get $r strict] [list apply {{out how r ms} {
                 if {$how eq "ok"} {
                     fm::host::write $r $out
@@ -374,7 +377,7 @@ switch -- [dict get $r do] {
                     puts "the build failed in $ms ms: $out keeps the last good build"
                 }
                 flush stdout
-            }} $out]
+            }} $out] 0
             vwait forever
         }
     }
@@ -386,7 +389,7 @@ switch -- [dict get $r do] {
         }
         set fm::host::server::watch [dict get $r watch]
         set t [clock milliseconds]
-        if {[catch {fm::host::make $site [dict get $r root] 0} res opts]} {
+        if {[catch {fm::host::make $site [dict get $r root] 0 0} res opts]} {
             if {[lindex [dict get $opts -errorcode] 0] ne "FM"} {
                 return -options $opts $res
             }
@@ -401,7 +404,7 @@ switch -- [dict get $r do] {
         puts "serving http://127.0.0.1:[lindex [fconfigure $s -sockname] 2]/ : stop with Ctrl-C"
         flush stdout
         if {[dict get $r watch]} {
-            fm::host::watch::start $site [dict get $r root] 0 fm::host::server::done
+            fm::host::watch::start $site [dict get $r root] 0 fm::host::server::done 0
         }
         vwait forever
     }

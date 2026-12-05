@@ -69,6 +69,12 @@ test pdf-10 {a picture in a list item goes into the PDF with no warning} -body {
     lsearch -all -inline [dict get $r warnings] *figure*
 } -result {}
 
+test pdf-11 {with pdf 0, as serve builds, the pages have their links and no PDF is set} -body {
+    fake::site [dict merge $fontfiles $pages]
+    set r [fm::build::site "$site\npdf {}" fake::io site.fm 0 0]
+    list [dict get $r binary] [regexp -all {class="page-pdf"} [fake::out $r fuel/index.html]]
+} -result {{} 2}
+
 test pdf-5 {a key of pdf that is not known is an error with its line} -body {
     fake::site [dict merge $fontfiles $pages]
     fake::build "$site\npdf {color red}"

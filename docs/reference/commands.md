@@ -59,7 +59,7 @@ The third command reads the site file of `sites/ztcl/` and the pages of a checko
 
 ### build -watch
 
-With `-watch`, the build stays on after the first build. Each 300 ms it reads the time and the size of each file that the last build read: the site file, the list of pages, each page, each template and style sheet, each plugin, and each asset. When one changes, or a file of a folder of the site comes or goes, it builds the whole site again and writes it into `OUT`. It prints one line for each build, with the time and the warnings. A build with a fault prints the fault and keeps the files of the last good build. Stop it with Ctrl-C.
+With `-watch`, the build stays on after the first build. Each 300 ms it reads the time and the size of each file that the last build read: the site file, the list of pages, each page, each template and style sheet, each plugin, and each asset. When one changes, or a file of a folder of the site comes or goes, it builds the whole site again and writes it into `OUT`. A site with the key `pdf` gets its PDFs from the first build only, because they take seconds to set: run `build` again for new PDFs. It prints one line for each build, with the time and the warnings. A build with a fault prints the fault and keeps the files of the last good build. Stop it with Ctrl-C.
 
 ```console
 $ flight-manual build -watch _site
@@ -74,7 +74,7 @@ built 29 pages into _site in 130 ms
 flight-manual serve ?-site FILE? ?-root DIR? ?-port N? ?-no-watch?
 ```
 
-Builds the site in memory, with no output folder, and serves it on `http://127.0.0.1:N/`. The port is 8000 by default, and `-port 0` takes a free port. The server answers only on the loopback address, and only with the files of the build: a path outside the site is "404 Not Found". `-site` and `-root` are the same as for `build`.
+Builds the site in memory, with no output folder, and serves it on `http://127.0.0.1:N/`. The port is 8000 by default, and `-port 0` takes a free port. The server answers only on the loopback address, and only with the files of the build: a path outside the site is "404 Not Found". The pages have their PDF links, but serve sets no PDF: `build` makes them. `-site` and `-root` are the same as for `build`.
 
 `serve` watches the files of the site, as `build -watch` does. After each build, the page in the browser loads again: `serve` adds a small script to each page that it sends, and the script asks the server each second for the number of the build. The files of `build` never have this script. A build with a fault keeps the last good build, and each page shows the fault in a box at its bottom. `-no-watch` serves the first build with no script and no watch.
 
