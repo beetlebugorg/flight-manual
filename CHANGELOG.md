@@ -5,6 +5,7 @@
 The first version: a docs site from a folder of Markdown files.
 
 
+- The PDF output (`pdf` in the site file): a book of the pages of the menu, with the front matter, the contents, a part for each group, and a chapter for each page, and a PDF of each page, set with `ztcl::typeset` in IBM Plex. Each page links its PDF and the book, and the build checks the structure of each PDF. The docs site has its book.
 - The entries of the index of the search (format 2): each command, option, subcommand, guide page, and heading, with its kind, its anchor, and one line of text. The site key `reference` reads a command reference in the format of ztcl as data, the site key `kinds` sets the order of the kinds and adds kinds, and the page key `entry` gives the kind of a page.
 - The panel of the search field (`panel 1`): the best results drop down while the reader types, in groups (`groups`), with an exact command name first. Up, Down, Enter, Escape, `/`, and Ctrl+K or Cmd+K. The panel is a Tcl script that runs in the WebAssembly build of ztcl, with only the capabilities `dom` and `event`, and loads on the first use. The page keys `kind` and `usage`, and the site key `ztcl`. The docs site turns it on.
 - The logo of Flight Manual in `brand/`: an open book with a gold light along its spine, the icons, the social picture, and the tool that writes the SVG files. The docs site and the README show it, and the style `modern` has its icon. The site keys `logo`, `icons`, and `image`, and the slot `{{logo}}`.

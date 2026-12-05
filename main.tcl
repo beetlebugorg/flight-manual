@@ -7,7 +7,7 @@
 # -watch it builds again when a file that the last build read changes.
 
 set here [file dirname [info script]]
-foreach f {cli url sitefile template highlight reference search plugin contrast checks build serve} {
+foreach f {cli url sitefile template highlight reference search plugin contrast checks pdf build serve} {
     source [file join $here lib $f.tcl]
 }
 
@@ -47,6 +47,14 @@ proc fm::host::read {p} {
     set text [::read $f]
     close $f
     return $text
+}
+
+proc fm::host::bytes {p} {
+    dep [path $p] file
+    set f [open [path $p] rb]
+    set data [::read $f]
+    close $f
+    return $data
 }
 
 proc fm::host::kind {p} {
@@ -160,6 +168,13 @@ proc fm::host::write {r out} {
         set f [open $dest w]
         fconfigure $f -encoding utf-8 -translation lf
         puts -nonewline $f $html
+        close $f
+    }
+    foreach {name bytes} [dict get $r binary] {
+        set dest [file join $out $name]
+        file mkdir [file dirname $dest]
+        set f [open $dest wb]
+        puts -nonewline $f $bytes
         close $f
     }
     foreach {src name} [dict get $r copy] {

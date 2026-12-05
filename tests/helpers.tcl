@@ -4,7 +4,7 @@
 # file access of a build (see the top of lib/build.tcl). The files of a
 # fake site are a dict of paths and their text.
 
-foreach f {cli url sitefile template highlight reference search plugin contrast checks build serve} {
+foreach f {cli url sitefile template highlight reference search plugin contrast checks pdf build serve} {
     source [file join [file dirname [info script]] .. lib $f.tcl]
 }
 
@@ -33,7 +33,7 @@ proc fake::io {op args} {
     set p [lindex $args 0]
     if {[string match site:* $p]} { set p [string range $p 5 end] }
     switch -- $op {
-        read { return [dict get $fs $p] }
+        read - bytes { return [dict get $fs $p] }
         kind {
             if {[dict exists $fs $p]} { return file }
             foreach k [dict keys $fs] { if {[string match $p/* $k]} { return dir } }

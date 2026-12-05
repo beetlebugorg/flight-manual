@@ -44,6 +44,7 @@ namespace eval fm::sitefile {
         ztcl        {}
         reference   {}
         kinds       {}
+        pdf         {}
     }
 }
 
@@ -179,6 +180,29 @@ proc fm::sitefile::parse {text {where site.fm}} {
     # keep writes it as HTML.
     if {[dict exists $site html] && [dict get $site html] ni {escape keep}} {
         fail $where [dict get $lines html] "html must be escape or keep"
+    }
+    # The PDF output: a dict of the book, or none.
+    if {[dict exists $site pdf]} {
+        set v [dict get $site pdf]
+        set l [dict get $lines pdf]
+        if {[catch {dict size $v}]} { fail $where $l "pdf is a list of keys and values" }
+        dict for {k x} $v {
+            if {$k ni {title subtitle author publisher edition license size file}} {
+                fail $where $l "unknown key \"$k\" of pdf: must be title, subtitle, author, publisher, edition, license, size, or file"
+            }
+        }
+        if {[dict exists $v size] && ![regexp {^\d+(\.\d+)?x\d+(\.\d+)?$} [dict get $v size]]} {
+            fail $where $l "the size of pdf is the width and the height in inches, such as 6x9"
+        }
+        if {[dict exists $v size]} {
+            lassign [split [dict get $v size] x] pw ph
+            if {$pw < 3 || $pw > 12 || $ph < 4 || $ph > 15} {
+                fail $where $l "the size of pdf is from 3x4 to 12x15 inches"
+            }
+        }
+        if {[dict exists $v file] && ![regexp {^[A-Za-z0-9._-]+\.pdf$} [dict get $v file]]} {
+            fail $where $l "the file of pdf is a name that ends with .pdf, with no folder"
+        }
     }
     dict for {key value} $defaults {
         if {![dict exists $site $key]} { dict set site $key $value }

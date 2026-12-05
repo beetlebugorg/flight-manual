@@ -49,7 +49,32 @@ The paths of the keys `docs`, `assets`, and the pages are relative to the source
 | `ztcl` | A folder of the source with a newer `ztcl-host.wasm` and `ztcl.mjs` for the panel. | the files of Flight Manual |
 | `reference` | A folder of a command reference in the format of ztcl, and the folder of its pages, such as `{docs/reference reference}`. Each command, option, and subcommand of the files `.tcl` of the folder is an entry of the index of the search, with the anchor of each option. A file whose name starts with `_` is not read. ([Search](search.md)) | none |
 | `kinds` | The order of the kinds of the entries of the search, such as `{command heading}`. The other kinds follow in their default order. A name that is not a kind adds one, for the page key `entry`. ([Search](search.md)) | `command option subcommand guide heading text` |
+| `pdf` | The PDF output: the book of the pages of the menu and a PDF of each page, with the keys of [The PDF](#the-pdf). `pdf {}` turns it on with the defaults. ([Make a PDF book](../guides/pdf.md)) | none: no PDF |
 | `assets` | Pairs of a source and a folder of the output. A source file goes into the folder: `{docs/guide/bell.png guide}` writes `guide/bell.png`. The files of a source folder go into the folder, with their paths: `{docs/images images}`. Only the pages and the assets go to the output, so a picture next to a page needs a pair too. | none |
+
+## The PDF
+
+The value of `pdf` is a list of keys and values. Each key is optional. A key that is not in this list is an error.
+
+| Key | Value | Default |
+|---|---|---|
+| `title` | The title of the book, on its title page and in the information of the PDF. | the title of the site |
+| `subtitle` | The line under the title on the title page. | none |
+| `author` | The author on the title page. | none |
+| `publisher` | The publisher at the foot of the title page. | none |
+| `edition` | The edition on the copyright page, such as `Version 0.2.0`. | none |
+| `license` | The license line at the foot of the copyright page. A new line in the text starts a new line. | none |
+| `size` | The width and the height of a page in inches, from `3x4` to `12x15`. | `6x9` |
+| `file` | The name of the book at the top of the output, with `.pdf` and no folder. | the title, in lowercase with `-` for each space, and `.pdf` |
+
+```
+pdf {
+    title     {Flight Manual}
+    publisher beetlebug
+    license   {The text of this book is under the license CC BY-NC-SA 4.0.}
+    size      6x9
+}
+```
 
 ## The list of pages
 
@@ -81,6 +106,7 @@ Each key is in a site file of `examples/`, which CI builds with `-strict`:
 | `assets` | [basic/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/basic/site.fm) |
 | `search` | `search 0`: [commands/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/commands/site.fm) |
 | `repo`, `branch`, `summary` | [readme/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/readme/site.fm) |
+| `pdf` | [site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/site.fm) of Flight Manual |
 | `plugins`, `allow` | [api/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/api/site.fm), [plugin/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/plugin/site.fm) |
 
 [Examples](../examples.md) shows each site.

@@ -836,3 +836,15 @@ a.path:hover .path-link { text-decoration: underline; }
   .sites { margin-left: 0; }
   .toplinks a[href^="https://github.com"] { display: none; }
 }
+
+/* The links to the PDF of the page and to the book: small icons at the
+   right of the first heading, in square frames like the button of the
+   theme. */
+.page-head { display: flex; align-items: center; gap: 16px; }
+.page-head > h1 { flex: 1; min-width: 0; }
+.page-head-bare { justify-content: flex-end; }
+.page-pdfs { flex: none; display: flex; gap: 6px; }
+.page-pdf { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text-2); text-decoration: none; }
+.page-pdf:hover { color: var(--text); background: var(--bg-soft); }
+.page-pdf:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media print { .page-pdfs { display: none; } }

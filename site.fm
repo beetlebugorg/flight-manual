@@ -12,6 +12,7 @@ logo    brand/mark.svg
 icons   {brand/favicon.svg brand/favicon-32.png brand/apple-touch-icon.png}
 image   social.png
 panel   1
+pdf     {subtitle {Docs sites from Markdown} publisher beetlebug license {The text of this book is under the license CC BY-NC-SA 4.0.}}
 groups  {Guides Reference}
 pages {
     group Start
@@ -26,6 +27,7 @@ pages {
     docs/guides/search.md
     docs/guides/check.md
     docs/guides/deploy.md
+    docs/guides/pdf.md
     docs/guides/move.md
     docs/guides/extend.md
     group {Write good documentation}

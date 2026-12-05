@@ -7,7 +7,7 @@ name     flight-manual
 version  0.1.0
 tcl      8.6
 main     main.tcl
-files    {lib styles web}
+files    {lib styles web fonts}
 allow    {file channels interp socket event clock}
 tests    tests
 requires {}
