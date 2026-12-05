@@ -453,7 +453,7 @@ proc fm::build::document {site tpl p nav pager script} {
 proc fm::build::pdfs {o menu io} {
     variable st
     set fonts {}
-    dict for {face file} $fm::pdf::faces {
+    dict for {face file} $::fm::pdf::faces {
         if {[{*}$io kind fm:fonts/$file] ne "file"} {
             fault "the font fonts/$file of Flight Manual is missing"
             return [list {} {}]
@@ -467,7 +467,7 @@ proc fm::build::pdfs {o menu io} {
         if {![dict exists $p md] || [dict get $p md] eq ""} { continue }
         set src [dict get $p src]
         set images {}
-        foreach {- path} [regexp -all -inline -line {^!\[[^\]]*\]\(([^)\s]+)\)} [dict get $p md]] {
+        foreach {- path} [regexp -all -inline {!\[[^\]]*\]\(([^)\s]+)\)} [dict get $p md]] {
             if {[fm::url::external $path]} { continue }
             set f [fm::url::norm [fm::url::join [fm::url::dir $src] $path]]
             if {[{*}$io kind $f] eq "file"} { dict set images $path [{*}$io bytes $f] }
@@ -513,7 +513,7 @@ proc fm::build::pdfhead {body page file book} {
     set icon {<svg width="16" height="16" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">}
     set links "<a class=\"page-pdf\" href=\"[esc [fm::url::rel $page $file]]\" title=\"This page as a PDF\" aria-label=\"Download this page as a PDF\">$icon<path d=\"M19 3H8a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V10Z\"/><path d=\"M19 3v7h7\"/><path d=\"M16 14v9M12 19.5l4 4 4-4\"/></svg></a>"
     append links "<a class=\"page-pdf\" href=\"[esc $root$book]\" title=\"All the pages as one book (PDF)\" aria-label=\"Download all the pages as one book, as a PDF\">$icon<path d=\"M5 6.5C8 5 12 5 16 7c4-2 8-2 11-.5V26c-3-1.5-7-1.5-11 .5-4-2-8-2-11-.5Z\"/><path d=\"M16 7v19.5\"/></svg></a>"
-    if {[regexp -indices {^\s*<h1[^>]*>.*?</h1>} $body m]} {
+    if {[regexp -indices {^\s*?<h1[^>]*?>.*?</h1>} $body m]} {
         set h1 [string range $body [lindex $m 0] [lindex $m 1]]
         return "<div class=\"page-head\">[string trim $h1]<span class=\"page-pdfs\">$links</span></div>[string range $body [expr {[lindex $m 1] + 1}] end]"
     }
