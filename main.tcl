@@ -10,6 +10,8 @@ set here [file dirname [info script]]
 foreach f {cli url sitefile template highlight reference search plugin contrast checks pdf build serve} {
     source [file join $here lib $f.tcl]
 }
+# Each worker thread of the PDFs loads this file (lib/build.tcl).
+set fm::build::pdflib [file join $here lib pdf.tcl]
 
 # The file access of lib/build.tcl (see the comment at its top). A path
 # is relative to the source folder (base), a path "site:REST" to the
@@ -128,7 +130,8 @@ proc fm::host::io {op args} {
 
 # Builds the site of the site file SITE in memory, and gives the result
 # of fm::build::site.
-# PDF 0 makes the links to the PDFs but not the PDFs: serve shows no PDF.
+# PDF is 1 to set the PDFs now, or defer to give their jobs in the result
+# (pdfjobs), for fm::host::pdfs::start.
 proc fm::host::make {site root strict {pdf 1}} {
     variable base
     variable sitedir
@@ -237,11 +240,78 @@ proc fm::host::watch::poll {} {
     after 300 fm::host::watch::poll
 }
 
+# The thread that sets the PDFs of serve and build -watch after their
+# pages, with the cache of the run (fm::build::setpdfs). The result of a
+# build that a newer build follows is dropped.
+namespace eval fm::host::pdfs {
+    variable tid ""
+    # 1 when the thread has the fonts.
+    variable sent 0
+    variable seq 0
+    variable done ""
+}
+# Sets the PDFs of JOBS (the pdfjobs of a result) in the background, and
+# then calls DONE with the files (a name and its bytes), the notes of
+# fm::build::pdffiles, and the milliseconds.
+proc fm::host::pdfs::start {jobs done} {
+    variable seq
+    variable wait
+    # A newer build drops this one, also before it starts. The PDFs start
+    # 1.5 s after the last build, so a quick run of edits does not wait
+    # for them: the pages come first.
+    set n [incr seq]
+    if {[info exists wait]} { after cancel $wait }
+    if {$jobs eq ""} { return }
+    set wait [after 1500 [list fm::host::pdfs::run $n $jobs $done]]
+}
+proc fm::host::pdfs::run {n jobs done} {
+    variable tid
+    variable seq
+    variable sent
+    if {$n != $seq} { return }
+    if {$tid eq ""} {
+        set tid [thread::create]
+        thread::send $tid [list apply {{here} {
+            foreach f {cli url sitefile template highlight reference search plugin contrast checks pdf build serve} {
+                source [file join $here lib $f.tcl]
+            }
+            set fm::build::pdflib [file join $here lib pdf.tcl]
+        }} $::here]
+    }
+    set fm::host::pdfs::done $done
+    lassign $jobs o list fonts
+    # The fonts go to the thread one time: they do not change in a run.
+    if {!$sent} {
+        thread::send $tid [list set ::fm::build::hostfonts $fonts]
+        set sent 1
+    }
+    thread::send -async $tid [list apply {{main n o list} {
+        set t [clock milliseconds]
+        set r [fm::build::pdffiles [fm::build::setpdfs $o $list $::fm::build::hostfonts]]
+        thread::send -async $main [list fm::host::pdfs::got $n $r [expr {[clock milliseconds] - $t}]]
+    }} [thread::id] $n $o $list]
+}
+proc fm::host::pdfs::got {n results ms} {
+    variable seq
+    variable done
+    if {$n != $seq} { return }
+    lassign $results files notes
+    {*}$done $files $notes $ms
+}
+# The warnings of NOTES, with each fault as a warning: the pages are out.
+proc fm::host::pdfs::warnings {notes} {
+    set out {}
+    foreach {how text} $notes { lappend out $text }
+    return $out
+}
+
 # The server of serve: the files of the last good build, the number of
 # the build, and the error of the last build.
 namespace eval fm::host::server {
     variable write {}
     variable copy {}
+    # The PDFs of the last build, from fm::host::pdfs: a name and its bytes.
+    variable binary {}
     variable version 0
     variable error ""
     variable watch 1
@@ -261,6 +331,12 @@ proc fm::host::server::done {how r ms} {
     if {$how eq "ok"} {
         keep $r
         set error ""
+        fm::host::pdfs::start [dict get $r pdfjobs] [list apply {{files notes ms} {
+            set fm::host::server::binary $files
+            foreach w [fm::host::pdfs::warnings $notes] { puts stderr "flight-manual: warning: $w" }
+            puts "set [expr {[llength $files] / 2}] PDFs in $ms ms"
+            flush stdout
+        }}]
         foreach w [dict get $r warnings] { puts stderr "flight-manual: warning: $w" }
         puts [fm::host::summary $r "" $ms]
     } else {
@@ -310,12 +386,16 @@ proc fm::host::server::answer {ch line} {
         reply $ch "200 OK" "text/plain; charset=utf-8" $version $method
         return
     }
-    lassign [fm::serve::route $write $copy $path] kind name type
+    variable binary
+    lassign [fm::serve::route $write $copy $path $binary] kind name type
     switch -- $kind {
         text {
             set body [dict get $write $name]
             if {[string match text/html* $type] && $watch} { set body [fm::serve::page $body $version $error] }
             reply $ch "200 OK" $type [encoding convertto utf-8 $body] $method
+        }
+        bytes {
+            reply $ch "200 OK" $type [dict get $binary $name] $method
         }
         file {
             set f [open [dict get $copy $name] rb]
@@ -366,18 +446,23 @@ switch -- [dict get $r do] {
         if {[dict get $r watch]} {
             puts "watching the files of the site: stop with Ctrl-C"
             flush stdout
-            # A change sets the pages again but not the PDFs, which take
-            # seconds: the PDFs stay those of the first build.
+            # A change writes the pages at once, and the PDFs that changed
+            # follow from the thread of fm::host::pdfs.
             fm::host::watch::start $site [dict get $r root] [dict get $r strict] [list apply {{out how r ms} {
                 if {$how eq "ok"} {
                     fm::host::write $r $out
                     puts [fm::host::summary $r " into $out" $ms]
+                    fm::host::pdfs::start [dict get $r pdfjobs] [list apply {{out files notes ms} {
+                        fm::host::write [dict create write {} binary $files warnings [fm::host::pdfs::warnings $notes]] $out
+                        puts "set [expr {[llength $files] / 2}] PDFs into $out in $ms ms"
+                        flush stdout
+                    }} $out]
                 } else {
                     foreach line [split $r \n] { puts stderr "flight-manual: $line" }
                     puts "the build failed in $ms ms: $out keeps the last good build"
                 }
                 flush stdout
-            }} $out] 0
+            }} $out] defer
             vwait forever
         }
     }
@@ -389,7 +474,7 @@ switch -- [dict get $r do] {
         }
         set fm::host::server::watch [dict get $r watch]
         set t [clock milliseconds]
-        if {[catch {fm::host::make $site [dict get $r root] 0 0} res opts]} {
+        if {[catch {fm::host::make $site [dict get $r root] 0 defer} res opts]} {
             if {[lindex [dict get $opts -errorcode] 0] ne "FM"} {
                 return -options $opts $res
             }
@@ -404,7 +489,7 @@ switch -- [dict get $r do] {
         puts "serving http://127.0.0.1:[lindex [fconfigure $s -sockname] 2]/ : stop with Ctrl-C"
         flush stdout
         if {[dict get $r watch]} {
-            fm::host::watch::start $site [dict get $r root] 0 fm::host::server::done 0
+            fm::host::watch::start $site [dict get $r root] 0 fm::host::server::done defer
         }
         vwait forever
     }

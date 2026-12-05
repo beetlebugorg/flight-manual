@@ -69,11 +69,25 @@ test pdf-10 {a picture in a list item goes into the PDF with no warning} -body {
     lsearch -all -inline [dict get $r warnings] *figure*
 } -result {}
 
-test pdf-11 {with pdf 0, as serve builds, the pages have their links and no PDF is set} -body {
+test pdf-11 {with pdf defer, as serve builds, the pages have their links, and the jobs set the PDFs} -body {
     fake::site [dict merge $fontfiles $pages]
-    set r [fm::build::site "$site\npdf {}" fake::io site.fm 0 0]
-    list [dict get $r binary] [regexp -all {class="page-pdf"} [fake::out $r fuel/index.html]]
-} -result {{} 2}
+    set r [fm::build::site "$site\npdf {}" fake::io site.fm 0 defer]
+    lassign [dict get $r pdfjobs] o jobs fonts
+    lassign [fm::build::pdffiles [fm::build::setpdfs $o $jobs $fonts]] files notes
+    list [dict get $r binary] [regexp -all {class="page-pdf"} [fake::out $r fuel/index.html]] [dict keys $files] $notes
+} -result {{} 2 {pad-book.pdf pad-book-start.pdf fuel/fuel.pdf} {}}
+
+test pdf-12 {a second build sets only the PDFs whose pages changed} -body {
+    fake::site [dict merge $fontfiles $pages]
+    fm::build::site "$site\npdf {}" fake::io
+    set before $fm::build::pdfcache
+    fake::site [dict merge $fontfiles $pages {docs/fuel.md "# Fuel\n\nThe fuel goes in the two tanks.\n"}]
+    fm::build::site "$site\npdf {}" fake::io
+    set after $fm::build::pdfcache
+    set same 0
+    dict for {k v} $after { if {[dict exists $before $k]} { incr same } }
+    list [dict size $before] [dict size $after] $same
+} -result {3 3 1}
 
 test pdf-5 {a key of pdf that is not known is an error with its line} -body {
     fake::site [dict merge $fontfiles $pages]

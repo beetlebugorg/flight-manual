@@ -8,6 +8,6 @@ version  0.1.0
 tcl      8.6
 main     main.tcl
 files    {lib styles web fonts}
-allow    {file channels interp socket event clock}
+allow    {file channels interp socket event clock thread}
 tests    tests
 requires {}

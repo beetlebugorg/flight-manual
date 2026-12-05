@@ -33,11 +33,12 @@ proc fm::serve::type {name} {
 }
 
 # The answer for the request path PATH (with no query), from the files
-# of a build: WRITE is a dict of output names and their text, and COPY a
-# dict of output names and their source files. Gives a list: the kind
-# (text, file, redirect, or missing), the output name or the new path,
-# and the content type.
-proc fm::serve::route {write copy path} {
+# of a build: WRITE is a dict of output names and their text, COPY a dict
+# of output names and their source files, and BINARY a dict of output
+# names and their bytes. Gives a list: the kind (text, file, bytes,
+# redirect, or missing), the output name or the new path, and the content
+# type.
+proc fm::serve::route {write copy path {binary {}}} {
     set p [string trimleft $path /]
     # The percent escapes of a path, such as %20.
     set bytes ""
@@ -47,7 +48,7 @@ proc fm::serve::route {write copy path} {
     }
     set p [encoding convertfrom utf-8 [encoding convertto iso8859-1 $bytes$p]]
     set name [expr {$p eq "" || [string index $p end] eq "/" ? "${p}index.html" : $p}]
-    foreach {kind d} [list text $write file $copy] {
+    foreach {kind d} [list text $write file $copy bytes $binary] {
         if {[dict exists $d $name]} { return [list $kind $name [type $name]] }
     }
     if {[dict exists $write $p/index.html] || [dict exists $copy $p/index.html]} {

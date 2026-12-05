@@ -140,6 +140,15 @@ proc fm::pdf::book {o pages fonts} {
     return [list $bytes [messages [dict get $o file] $st]]
 }
 
+# Sets one PDF of KIND (book or page) from IN, and gives 1, the bytes,
+# and the messages, or 0 and the error after LABEL. With no FONTS, it uses
+# the fonts that a worker thread of the build loaded (fonts).
+proc fm::pdf::run {kind o in label {fonts ""}} {
+    if {$fonts eq ""} { set fonts $::fm::pdf::fonts }
+    if {[catch {$kind $o $in $fonts} r]} { return [list 0 "$label: $r"] }
+    return [list 1 {*}$r]
+}
+
 # The PDF of one page P, as `book` gives it.
 proc fm::pdf::page {o p fonts} {
     lassign [start [dict get $p title] $fonts] doc faces
