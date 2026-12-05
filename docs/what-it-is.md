@@ -12,7 +12,8 @@ The site has:
 - the highlight of code in Tcl, the shell, Zig, and JSON, the notes of GitHub (`[!NOTE]`), and tables that scroll on a narrow screen;
 - a light and a dark theme that follow the setting of the reader, with no script;
 - a search that runs in the browser of the reader, with an index that the build makes;
-- `sitemap.xml`, `llms.txt`, and `llms-full.txt`, for search engines and for AI agents.
+- `sitemap.xml`, `llms.txt`, and `llms-full.txt`, for search engines and for AI agents;
+- with the key `pdf`, a PDF book of all the pages and a PDF of each page.
 
 Each build checks each link and each anchor. A dead link stops the build. A picture with no alternative text, a heading that skips a level, and a pair of colors with too little contrast give warnings, and `-strict` makes them errors.
 
@@ -33,7 +34,6 @@ These limits are true for version 0.1.0:
 - Raw HTML in Markdown shows as text, and so does an HTML comment, except with `html keep` in the site file. A plugin can write HTML.
 - Front matter (a block of YAML between `---` lines) is not part of CommonMark. It shows as text.
 - The highlight knows four languages: Tcl, the shell, Zig, and JSON.
-- It makes no PDF book yet.
 - The release has a program for Linux on x86_64 only. On macOS and Windows, build it from source.
 
 Next: [Install](install.md).

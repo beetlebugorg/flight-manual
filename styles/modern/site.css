@@ -110,3 +110,14 @@ img { max-width: 100%; height: auto; }
 .pager .next { margin-left: auto; text-align: right; }
 @media (max-width: 64rem) { .docs { grid-template-columns: 14rem minmax(0, 1fr); } .toc { display: none; } }
 @media (max-width: 48rem) { .docs { display: block; padding: 1rem; } .menu { margin-bottom: 1.5rem; } }
+
+/* The links to the PDF of the page and to the book, at the right of the
+   first heading. */
+.page-head { display: flex; align-items: center; gap: 1rem; }
+.page-head > h1 { flex: 1; min-width: 0; }
+.page-head-bare { justify-content: flex-end; }
+.page-pdfs { flex: none; display: flex; gap: .4rem; }
+.page-pdf { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); text-decoration: none; }
+.page-pdf:hover { color: var(--text); }
+.page-pdf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media print { .page-pdfs { display: none; } }

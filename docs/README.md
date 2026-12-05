@@ -26,6 +26,7 @@ Each guide does one task, in the order of a real project.
 - [Search](guides/search.md): turn the search on or off, and test it.
 - [Check a site](guides/check.md): fix each error and warning, and stop a bad build in CI.
 - [Deploy to GitHub Pages](guides/deploy.md): a workflow that builds the site on each push.
+- [Make a PDF book](guides/pdf.md): the book of all the pages, and a PDF of each page.
 - [Move from another generator](guides/move.md): the steps, and a compare of the old and the new site.
 - [Extend a site with a plugin](guides/extend.md): change the pages with Tcl.
 

@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: MIT
+#
+# The PDF output of a site, with ztcl::typeset and ztcl::pdf, with no
+# access to the host: the build gives the Markdown of the pages, the
+# bytes of their pictures, and the bytes of the fonts.
+#
+# `book` sets the pages of the menu as one book. Each group of the menu
+# is a part, and each page is a chapter, in the order of the menu, so
+# the contents of the book are those of the menu. The book starts with
+# the front matter (a half title, the title page, and a copyright page
+# with the license line) and the contents, with roman folios, and each
+# part and chapter opens on a right-hand page. `page` sets one page as a
+# PDF of its own. Both give the bytes of the PDF and the messages of the
+# layout.
+#
+# The fonts are IBM Plex (Serif for the text, Sans for the headings,
+# Mono for the code), in fonts/ of Flight Manual, with the license OFL.
+
+package require ztcl::pdf
+package require ztcl::typeset
+
+namespace eval fm::pdf {
+    # The face of the typesetter and the file of fonts/ for it.
+    variable faces {
+        serif      IBMPlexSerif-Regular.ttf
+        italic     IBMPlexSerif-Italic.ttf
+        bold       IBMPlexSerif-SemiBold.ttf
+        bolditalic IBMPlexSerif-SemiBoldItalic.ttf
+        sans       IBMPlexSans-Regular.ttf
+        sansbold   IBMPlexSans-SemiBold.ttf
+        mono       IBMPlexMono-Regular.ttf
+        monobold   IBMPlexMono-SemiBold.ttf
+    }
+}
+
+# The settings of the PDF of SITE: the value of its key pdf, with the
+# default of each key.
+proc fm::pdf::options {site} {
+    set title [dict get $site title]
+    set o [dict merge [dict create title $title subtitle "" author "" publisher "" edition "" license "" size 6x9 file ""] [dict get $site pdf]]
+    if {[dict get $o file] eq ""} {
+        set slug [string trim [regsub -all {[^a-z0-9]+} [string tolower [dict get $o title]] -] -]
+        dict set o file [expr {$slug eq "" ? "book.pdf" : "$slug.pdf"}]
+    }
+    return $o
+}
+
+# The page style of the typesetter for the settings O: a trade page of
+# its size in inches, with an inner margin wider than the outer one.
+proc fm::pdf::style {o {book 1}} {
+    lassign [split [dict get $o size] x] w h
+    set pw [expr {round($w * 72)}]
+    set ph [expr {round($h * 72)}]
+    set s [dict create page_w $pw page_h $ph inner [expr {round($pw * 0.14)}] outer [expr {round($pw * 0.11)}]]
+    if {$book} { dict set s toc 2; dict set s recto 1 }
+    return $s
+}
+
+# The path of the PDF of a page: in the folder of the page, with the
+# last name of its path, or the name of the book for the start page.
+proc fm::pdf::pagefile {page book} {
+    set page [string trim $page /]
+    if {$page eq ""} { return [file rootname $book]-start.pdf }
+    set last [lindex [split $page /] end]
+    return $page/$last.pdf
+}
+
+# The Markdown of a page for the typesetter. A heading anchor {#id} of
+# the site stays, and a line of raw HTML goes away: the book has no web
+# parts.
+proc fm::pdf::source {md} {
+    set out {}
+    set fence ""
+    foreach line [split $md \n] {
+        if {$fence ne ""} {
+            if {[string match "$fence*" [string trimleft $line]]} { set fence "" }
+            lappend out $line
+            continue
+        }
+        if {[regexp {^\s*(```+|~~~+)} $line -> f]} {
+            set fence $f
+            lappend out $line
+            continue
+        }
+        if {[regexp {^\s*<(/?)(div|details|summary|iframe|script|style|figure|figcaption|br|hr|img|video|audio|picture|source|span|p|section|aside|nav)\y[^>]*>\s*$} $line]} { continue }
+        lappend out $line
+    }
+    return [join $out \n]
+}
+
+# A new document with the fonts FONTS (face and bytes), and the dict of
+# faces for the typesetter.
+proc fm::pdf::start {title fonts} {
+    set doc [ztcl::pdf create]
+    ztcl::pdf info $doc Title $title
+    set faces {}
+    dict for {face bytes} $fonts {
+        dict set faces $face [ztcl::pdf font $doc $bytes]
+    }
+    return [list $doc $faces]
+}
+
+# The messages of the counts ST of a layout, for the warnings of the build.
+proc fm::pdf::messages {name st} {
+    set out {}
+    foreach key {overfull code_wide short_pages} {
+        if {[dict exists $st $key] && [dict get $st $key] > 0} {
+            lappend out "$name: the PDF has [dict get $st $key] [string map {_ " "} $key]"
+        }
+    }
+    foreach m [dict get $st messages] { lappend out "$name: $m" }
+    return $out
+}
+
+# The book of the pages PAGES: dicts with src, group, md, and images (the
+# path of each picture and its bytes). O: the settings of `options`.
+# Gives the bytes and the messages.
+proc fm::pdf::book {o pages fonts} {
+    lassign [start [dict get $o title] $fonts] doc faces
+    set chapters {}
+    set group ""
+    set n 0
+    foreach p $pages {
+        if {[dict get $p md] eq ""} { continue }
+        set g [lindex [split [dict get $p group] /] 0]
+        if {$g ne $group && $g ne ""} {
+            lappend chapters [list $g 0 $g {} part]
+        }
+        set group $g
+        lappend chapters [list [dict get $p src] [incr n] [source [dict get $p md]] [dict get $p images]]
+    }
+    set front [dict create title [dict get $o title]]
+    foreach k {subtitle author publisher edition} {
+        if {[dict get $o $k] ne ""} { dict set front $k [dict get $o $k] }
+    }
+    if {[dict get $o license] ne ""} { dict set front notice [dict get $o license] }
+    set st [ztcl::typeset book $doc $chapters -fonts $faces -style [style $o] -front $front]
+    set bytes [ztcl::pdf bytes $doc]
+    ztcl::pdf delete $doc
+    return [list $bytes [messages [dict get $o file] $st]]
+}
+
+# The PDF of one page P, as `book` gives it.
+proc fm::pdf::page {o p fonts} {
+    lassign [start [dict get $p title] $fonts] doc faces
+    set name [dict get $p src]
+    set st [ztcl::typeset book $doc [list [list $name 0 [source [dict get $p md]] [dict get $p images]]] -fonts $faces -style [style $o 0]]
+    set bytes [ztcl::pdf bytes $doc]
+    ztcl::pdf delete $doc
+    return [list $bytes [messages $name $st]]
+}

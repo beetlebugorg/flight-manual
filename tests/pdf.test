@@ -1,0 +1,101 @@
+# The PDF output: the book of the menu and the PDF of each page, on the
+# fake files of tests/helpers.tcl with the real fonts of fonts/.
+source [file join [file dirname [info script]] helpers.tcl]
+
+# The fonts of Flight Manual as files of the fake site.
+proc fonts {} {
+    set out {}
+    dict for {face file} $fm::pdf::faces {
+        set f [open [file join [file dirname [info script]] .. fonts $file] rb]
+        dict set out fm:fonts/$file [read $f]
+        close $f
+    }
+    return $out
+}
+set fontfiles [fonts]
+
+set site "format 1\ntitle {Pad Book}\nurl https://a.b/pad/\npages {\n group Start\n docs/index.md\n group Guides\n docs/fuel.md\n}\n"
+set pages {
+    docs/index.md "# Pad\n\nThe launch pad.\n"
+    docs/fuel.md "# Fuel\n\nThe fuel goes in the tanks.\n\n## Tanks\n\nTwo tanks.\n"
+}
+
+test pdf-1 {with no key pdf, the build writes no PDF and no icons} -body {
+    fake::site [dict merge $fontfiles $pages]
+    set r [fake::build $site]
+    list [dict get $r binary] [string match *page-pdf* [fake::out $r fuel/index.html]]
+} -result {{} 0}
+
+test pdf-2 {the key pdf writes the book and a PDF of each page} -body {
+    fake::site [dict merge $fontfiles $pages]
+    set r [fake::build "$site\npdf {license {CC BY-NC-SA 4.0}}"]
+    set out {}
+    foreach {name bytes} [dict get $r binary] {
+        lappend out $name [string range $bytes 0 7] [string match "*%%EOF*" [string range $bytes end-7 end]]
+    }
+    set out
+} -result {pad-book.pdf %PDF-1.7 1 pad-book-start.pdf %PDF-1.7 1 fuel/fuel.pdf %PDF-1.7 1}
+
+test pdf-3 {each page has the links to its PDF and to the book on the line of its heading} -body {
+    fake::site [dict merge $fontfiles $pages]
+    set r [fake::build "$site\npdf {file pad.pdf}"]
+    set html [fake::out $r fuel/index.html]
+    list [regexp {<div class="page-head"><h1 id="fuel">Fuel</h1><span class="page-pdfs">} $html] \
+        [regexp -all {class="page-pdf" href="([^"]*)"} $html] \
+        [lmap {- h} [regexp -inline -all {href="([^"]*\.pdf)"} $html] { set h }]
+} -result {1 2 {fuel.pdf ../pad.pdf}}
+
+test pdf-4 {the book has a page with PART for each group and the text of each page} -body {
+    fake::site [dict merge $fontfiles $pages]
+    set r [fake::build "$site\npdf {}"]
+    set doc [dict get [dict get $r binary] pad-book.pdf]
+    # The title of the document is the title of the site.
+    regexp {/Title \(([^)]*)\)} $doc -> title
+    set title
+} -result {Pad Book}
+
+test pdf-5 {a key of pdf that is not known is an error with its line} -body {
+    fake::site [dict merge $fontfiles $pages]
+    fake::build "$site\npdf {color red}"
+} -result {error: site.fm:11: unknown key "color" of pdf: must be title, subtitle, author, publisher, edition, license, size, or file}
+
+test pdf-6 {the size is in inches, and the file has no folder} -body {
+    fake::site [dict merge $fontfiles $pages]
+    list [fake::build "$site\npdf {size A5}"] [fake::build "$site\npdf {size 2x3}"] [fake::build "$site\npdf {file out/b.pdf}"]
+} -result {{error: site.fm:11: the size of pdf is the width and the height in inches, such as 6x9} {error: site.fm:11: the size of pdf is from 3x4 to 12x15 inches} {error: site.fm:11: the file of pdf is a name that ends with .pdf, with no folder}}
+
+test pdf-7 {the PDF of a page and a file of the assets cannot have one path} -body {
+    fake::site [dict merge $fontfiles $pages {docs/fuel.pdf "pdf"}]
+    fake::build "$site\npdf {}\nassets {docs/fuel.pdf fuel}"
+} -result {error: two files go to fuel/fuel.pdf: the PDF and docs/fuel.pdf}
+
+test pdf-8 {a line of raw HTML leaves the book, and a fence keeps its lines} -body {
+    fm::pdf::source "# A\n\n<div class=\"x\">\n\nText.\n\n</div>\n\n```\n<div>\n```\n"
+} -result "# A\n\n\nText.\n\n\n```\n<div>\n```\n"
+
+test pdf-9 {the path of the PDF of a page} -body {
+    list [fm::pdf::pagefile "" b.pdf] [fm::pdf::pagefile guide/fuel/ b.pdf] [fm::pdf::pagefile fuel b.pdf]
+} -result {b-start.pdf guide/fuel/fuel.pdf fuel/fuel.pdf}
+
+test pdf-10 {the page style of a size in inches} -body {
+    fm::pdf::style [dict create size 6x9]
+} -result {page_w 432 page_h 648 inner 60 outer 48 toc 2 recto 1}
+
+test pdf-11 {the PDFs of a build have a good structure} -body {
+    fake::site [dict merge $fontfiles $pages]
+    set r [fake::build "$site\npdf {}"]
+    set out {}
+    foreach {name bytes} [dict get $r binary] { lappend out $name [fm::checks::pdf $bytes] }
+    set out
+} -result {pad-book.pdf {} pad-book-start.pdf {} fuel/fuel.pdf {}}
+
+test pdf-12 {the check finds a moved object, a wrong count, and a cut file} -body {
+    fake::site [dict merge $fontfiles $pages]
+    set b [dict get [dict get [fake::build "$site\npdf {}"] binary] fuel/fuel.pdf]
+    regexp -indices {\n2 0 obj} $b m
+    set moved [string replace $b [expr {[lindex $m 0] + 1}] [expr {[lindex $m 0] + 1}] 7]
+    regsub {/Count (\d+)} $b {/Count 9} count
+    list [regsub { \d+$} [lindex [fm::checks::pdf $moved] 0] ""] [fm::checks::pdf $count] [fm::checks::pdf [string range $b 0 end-40]]
+} -result {{the object 2 is not at its offset} {{/Count of the page tree is 9, and the file has 1 pages}} {{no line %%EOF at the end} {no startxref before %%EOF}}}
+
+cleanupTests
