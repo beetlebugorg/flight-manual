@@ -41,4 +41,4 @@ The key `url` of the site file is the URL of the site on GitHub Pages, such as `
 
 The docs of Flight Manual are built and published this way by `.github/workflows/docs.yml` of this repository.
 
-Next: [Move from another generator](move.md).
+Next: [Make a PDF book](pdf.md).

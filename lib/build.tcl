@@ -447,6 +447,79 @@ proc fm::build::document {site tpl p nav pager script} {
     return $html
 }
 
+# The PDFs of the pages of MENU with the settings O of fm::pdf::options:
+# the book and one PDF for each page with Markdown. Gives the files to
+# write (a name and its bytes) and the PDF of each page path.
+proc fm::build::pdfs {o menu io} {
+    variable st
+    set fonts {}
+    dict for {face file} $fm::pdf::faces {
+        if {[{*}$io kind fm:fonts/$file] ne "file"} {
+            fault "the font fonts/$file of Flight Manual is missing"
+            return [list {} {}]
+        }
+        dict set fonts $face [{*}$io bytes fm:fonts/$file]
+    }
+    set pages {}
+    set files {}
+    set book [dict get $o file]
+    foreach p $menu {
+        if {![dict exists $p md] || [dict get $p md] eq ""} { continue }
+        set src [dict get $p src]
+        set images {}
+        foreach {- path} [regexp -all -inline -line {^!\[[^\]]*\]\(([^)\s]+)\)} [dict get $p md]] {
+            if {[fm::url::external $path]} { continue }
+            set f [fm::url::norm [fm::url::join [fm::url::dir $src] $path]]
+            if {[{*}$io kind $f] eq "file"} { dict set images $path [{*}$io bytes $f] }
+        }
+        dict set p images $images
+        lappend pages $p
+        dict set files [dict get $p page] [fm::pdf::pagefile [dict get $p page] $book]
+    }
+    set out {}
+    foreach name [concat $book [dict values $files]] {
+        if {[dict exists $st outputs $name]} {
+            fault "two files go to $name: the PDF and [dict get $st outputs $name]"
+        }
+        dict set st outputs $name pdf
+    }
+    if {[catch {fm::pdf::book $o $pages $fonts} r]} {
+        fault "the PDF $book: $r"
+        return [list {} {}]
+    }
+    lassign $r bytes msgs
+    foreach m $msgs { warn $m }
+    foreach m [fm::checks::pdf $bytes] { fault "$book: $m" }
+    lappend out $book $bytes
+    foreach p $pages {
+        if {[catch {fm::pdf::page $o $p $fonts} r]} {
+            fault "the PDF of [dict get $p src]: $r"
+            continue
+        }
+        lassign $r bytes msgs
+        set name [dict get $files [dict get $p page]]
+        foreach m $msgs { warn $m }
+        foreach m [fm::checks::pdf $bytes] { fault "$name: $m" }
+        lappend out $name $bytes
+    }
+    return [list $out $files]
+}
+
+# BODY with the links to the PDF of the page and to the book on the line
+# of its first heading, as small icons in square frames.
+proc fm::build::pdfhead {body page file book} {
+    set root [fm::url::rel $page ""]
+    if {$root eq "./"} { set root "" }
+    set icon {<svg width="16" height="16" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">}
+    set links "<a class=\"page-pdf\" href=\"[esc [fm::url::rel $page $file]]\" title=\"This page as a PDF\" aria-label=\"Download this page as a PDF\">$icon<path d=\"M19 3H8a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V10Z\"/><path d=\"M19 3v7h7\"/><path d=\"M16 14v9M12 19.5l4 4 4-4\"/></svg></a>"
+    append links "<a class=\"page-pdf\" href=\"[esc $root$book]\" title=\"All the pages as one book (PDF)\" aria-label=\"Download all the pages as one book, as a PDF\">$icon<path d=\"M5 6.5C8 5 12 5 16 7c4-2 8-2 11-.5V26c-3-1.5-7-1.5-11 .5-4-2-8-2-11-.5Z\"/><path d=\"M16 7v19.5\"/></svg></a>"
+    if {[regexp -indices {^\s*<h1[^>]*>.*?</h1>} $body m]} {
+        set h1 [string range $body [lindex $m 0] [lindex $m 1]]
+        return "<div class=\"page-head\">[string trim $h1]<span class=\"page-pdfs\">$links</span></div>[string range $body [expr {[lindex $m 1] + 1}] end]"
+    }
+    return "<div class=\"page-head page-head-bare\"><span class=\"page-pdfs\">$links</span></div>$body"
+}
+
 # sitemap.xml: the URL of each page.
 proc fm::build::sitemap {url pages} {
     set out "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
@@ -714,7 +787,17 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
     foreach p $done {
         if {![dict exists $p menu] || [dict get $p menu]} { lappend menu $p }
     }
+    # The PDF output: the book of the menu and a PDF of each page of it.
+    set pdfs [dict exists [dict get $site lines] pdf]
+    set binary {}
+    if {$pdfs} {
+        set o [fm::pdf::options $site]
+        lassign [pdfs $o $menu $io] binary pdfpages
+    }
     foreach p $done {
+        if {$pdfs && [dict exists $pdfpages [dict get $p page]]} {
+            dict set p body [pdfhead [dict get $p body] [dict get $p page] [dict get $pdfpages [dict get $p page]] [dict get $o file]]
+        }
         set i [lsearch -exact [lmap m $menu { dict get $m page }] [dict get $p page]]
         set pager [expr {$i < 0 ? "" : [pager $menu $i]}]
         dict set st cur [dict remove $p body toc md]
@@ -762,5 +845,5 @@ proc fm::build::site {text io {where site.fm} {strict 0}} {
     set pages {}
     foreach p $done { lappend pages [dict remove $p body toc md] }
     if {[dict get $site search]} { lappend pages [dict create page search/ title Search] }
-    return [dict create write $write copy $copy pages $pages warnings $warnings]
+    return [dict create write $write binary $binary copy $copy pages $pages warnings $warnings]
 }

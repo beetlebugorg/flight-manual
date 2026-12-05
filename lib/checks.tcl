@@ -12,6 +12,9 @@
 #   reads the events of ztcl::markdown and the source of each picture.
 # - imgs: a picture of the HTML of a plugin needs an alt attribute.
 # - contrast: each pair of colors of a style sheet (lib/contrast.tcl).
+# - pdf: the structure of a PDF of the build (lib/pdf.tcl): the header,
+#   the cross-reference table, the trailer, and the page tree, as
+#   tools/pdf-check.py of ztcl checks them.
 
 package require ztcl::markdown
 
@@ -103,6 +106,61 @@ proc fm::checks::contrast {css where} {
         if {$state eq "low"} {
             lappend out "$where: $theme theme: --$fg on --$bg is $r to 1: must be $min to 1 or more"
         }
+    }
+    return $out
+}
+
+# The faults of the structure of the PDF BYTES (ISO 32000-2): the header
+# %PDF-1.x and the line %%EOF; startxref at a cross-reference table; each
+# entry of an object in use at the line "N 0 obj" of that object; /Size
+# of the trailer, the count of the entries; a /Root and an /Info; and
+# /Count of the page tree, the count of its pages. Gives a list of
+# messages, empty for a good file.
+proc fm::checks::pdf {bytes} {
+    set out {}
+    if {![string match {%PDF-1.[0-7]*} $bytes]} { return [list "no header %PDF-1.x"] }
+    if {![regexp {%%EOF\s*$} $bytes]} { lappend out "no line %%EOF at the end" }
+    if {![regexp {startxref\s+(\d+)\s+%%EOF\s*$} $bytes -> at]} {
+        return [lappend out "no startxref before %%EOF"]
+    }
+    if {[string range $bytes $at [expr {$at + 3}]] ne "xref"} {
+        return [lappend out "startxref $at is not at the cross-reference table"]
+    }
+    if {![regexp -indices {^xref\s+(\d+)\s+(\d+)\s*?\n} [string range $bytes $at [expr {$at + 64}]] head f c]} {
+        return [lappend out "the cross-reference table has no section"]
+    }
+    set first [string range $bytes [expr {$at + [lindex $f 0]}] [expr {$at + [lindex $f 1]}]]
+    set count [string range $bytes [expr {$at + [lindex $c 0]}] [expr {$at + [lindex $c 1]}]]
+    set pos [expr {$at + [lindex $head 1] + 1}]
+    for {set i 0} {$i < $count} {incr i} {
+        set e [string range $bytes $pos [expr {$pos + 19}]]
+        incr pos 20
+        if {![regexp {^(\d{10}) (\d{5}) ([nf])} $e -> off gen kind]} {
+            lappend out "the entry [expr {$first + $i}] of the cross-reference table is not well formed"
+            break
+        }
+        if {$kind ne "n"} { continue }
+        set off [scan $off %d]
+        set n [expr {$first + $i}]
+        if {![string equal -length [string length "$n 0 obj"] [string range $bytes $off end] "$n 0 obj"]} {
+            lappend out "the object $n is not at its offset $off"
+        }
+    }
+    set tail [string range $bytes $pos end]
+    if {![regexp {trailer\s*<<(.*?)>>\s*startxref} $tail -> trailer]} {
+        return [lappend out "no trailer"]
+    }
+    if {![regexp {/Size (\d+)} $trailer -> size] || $size != $first + $count} {
+        lappend out "/Size of the trailer is not the count of entries ([expr {$first + $count}])"
+    }
+    foreach key {Root Info} {
+        if {![regexp "/$key \\d+ 0 R" $trailer]} { lappend out "the trailer has no /$key" }
+    }
+    set pages [regexp -all {/Type /Page[^s]} $bytes]
+    if {![regexp {/Type /Pages /Count (\d+)} $bytes -> n]} {
+        lappend out "no page tree"
+    } elseif {$n != $pages} {
+        lappend out "/Count of the page tree is $n, and the file has $pages pages"
     }
     return $out
 }
