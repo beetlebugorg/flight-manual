@@ -577,17 +577,32 @@ proc fm::build::meaning {site done index io} {
     return [list $json [format "meaning: trained in %.1f s" [expr {$ms / 1000.0}]]]
 }
 
-# The content of the search page. web/search.js fills the list.
-proc fm::build::searchpage {page} {
+# The content of the search page. web/search.js fills the list; with the
+# panel, web/panel.tcl fills the list #fm-list and the pane #fm-pane. The
+# page has the place of each part before the script runs, so the first
+# paint does not move: the status line, the line "Did you mean", and the
+# columns of the list and the pane.
+proc fm::build::searchpage {page {panel 0}} {
     set root [fm::url::rel $page ""]
-    return "<h1 id=\"search\">Search</h1>
+    set form "<h1 id=\"search\">Search</h1>
 <form class=\"search-page\" role=\"search\" action=\"./\" method=\"get\">
 <label for=\"search-q\">Words to find</label>
-<input id=\"search-q\" type=\"search\" name=\"q\" autocomplete=\"off\" spellcheck=\"false\">
+<input id=\"search-q\" type=\"search\" name=\"q\" placeholder=\"Search the pages\" autocomplete=\"off\" spellcheck=\"false\">
 <button type=\"submit\">Search</button>
 </form>
-<p id=\"search-status\" role=\"status\"></p>
+"
+    if {!$panel} {
+        return "$form<p id=\"search-status\" role=\"status\"></p>
 <ol id=\"search-results\" data-index=\"${root}search.json\" data-root=\"$root\"></ol>
+<noscript><p>The search needs JavaScript. The menu has each page.</p></noscript>
+"
+    }
+    return "$form<div class=\"fm-page-bar\"><p id=\"search-status\" role=\"status\"></p><p class=\"fm-page-keys\" aria-hidden=\"true\"><kbd>↑↓</kbd> move <kbd>→</kbd> preview <kbd>Enter</kbd> open <kbd>Esc</kbd> clear</p></div>
+<div id=\"fm-page\" class=\"fm-page\">
+<p id=\"fm-did\" class=\"fm-did fm-hidden\"></p>
+<p id=\"fm-none\" class=\"fm-none fm-hidden\"></p>
+<div class=\"fm-cols\"><div id=\"fm-list\" role=\"listbox\" aria-label=\"Search results\"></div><div id=\"fm-pane\" class=\"fm-pane fm-hidden\" role=\"region\" aria-label=\"Preview\"></div></div>
+</div>
 <noscript><p>The search needs JavaScript. The menu has each page.</p></noscript>
 "
 }
@@ -1224,7 +1239,8 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     }
     if {[dict get $site search] && [llength $done]} {
         set p [dict create page search/ title Search description "Search the pages of [esc $stitle]." toc ""]
-        dict set p body [searchpage search/]
+        dict set p body [searchpage search/ [dict get $site panel]]
+        if {[dict get $site panel]} { dict set p class fm-searchpage }
         # With the panel, web/panel.tcl fills the search page too.
         set script [expr {[dict get $site panel] eq "1" ? "" : "<script type=\"module\" src=\"../assets/search.js\"></script>\n"}]
         set html [document $site $tpl $p [nav $menu search/ [dict get $site parts]] "" $script]

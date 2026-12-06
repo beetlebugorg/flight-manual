@@ -74,6 +74,9 @@ namespace eval fm::panel {
     # The keys of the field: always, and with the panel open.
     variable keys {ArrowDown ArrowUp Enter Escape Ctrl+n Ctrl+p Ctrl+k Meta+k}
     variable openKeys {Home End PageDown PageUp Tab}
+    # 1 on the search page: the field of the page, and the list and the
+    # pane in the page, always open.
+    variable page 0
 }
 
 # Sets the preview proc of the results of KIND.
@@ -101,6 +104,11 @@ proc fm::panel::start {json url first {query ""} {ms 0}} {
     variable loadms $ms
     fm::find::load $json
     set body [dom query body]
+    if {$first eq "page"} {
+        searchPage $query
+        dom on $body keydown {fm::panel::pageKey %key %mods} -prevent {/ Ctrl+k Meta+k}
+        return
+    }
     set field [dom query #site-q]
     if {$field ne ""} {
         setup
@@ -109,7 +117,6 @@ proc fm::panel::start {json url first {query ""} {ms 0}} {
         dom on $body click {fm::panel::away %target}
         if {$first eq "focus"} { show [dom value $field] }
     }
-    if {$first eq "page"} { searchPage $query }
 }
 
 # The text of the pages, for the snippets: the panel shows them again.
@@ -277,15 +284,26 @@ proc fm::panel::show {q} {
     dom attr [dict get $el list] data-q $q
     set starts {}
     select -1
+    variable page
+    variable narrow
     set list [dict get $el list]
     set gi 0
     set oi 0
-    set results [fm::find::find $q $limit]
-    set counts [fm::find::counts $results]
-    set groups [fm::find::groups $results]
     set empty [expr {[string trim $q] eq ""}]
+    set results [expr {$empty ? {} : [fm::find::find $q $limit]}]
+    set counts [fm::find::counts $results]
+    set groups [fm::find::groups $results [expr {!$page}]]
+    set did ""
+    if {$page && !$empty} {
+        set did [fm::find::correct $q $results]
+        didYouMean $did
+        dom attr [dict get $el panel] data-fm-url ?q=[urlencode [string trim $q]]
+    } elseif {$page} {
+        didYouMean ""
+        dom attr [dict get $el panel] data-fm-url ./
+    }
     # No result: the titles near the words of the query.
-    if {!$empty && ![llength $groups]} {
+    if {!$empty && ![llength $groups] && $did eq ""} {
         set near [fm::find::suggest $q]
         if {[llength $near]} { set groups [list "Did you mean" $near] }
     }
@@ -298,7 +316,7 @@ proc fm::panel::show {q} {
         lappend starts $oi
         # A group with more results than it shows ends with a row that
         # opens the search page.
-        if {$total > [llength $rs]} {
+        if {!$page && $total > [llength $rs]} {
             lappend rs [dict create kind more group $name page search/?q=[urlencode [string trim $q]] anchor "" \
                 title "[expr {$total - [llength $rs]}] more in $name" line "" data "" score 0 entry -1 terms {}]
         }
@@ -319,14 +337,45 @@ proc fm::panel::show {q} {
     unused g $gi
     unused o $oi
     set none [dict get $el none]
-    dom text $none [expr {$oi ? "No page has each word of “[string trim $q]”." : "No results for “[string trim $q]”. Enter opens the search page."}]
+    set t [string trim $q]
+    if {$page} {
+        dom text $none [expr {$oi ? "No page has each word of “$t”." : "No page has the words “$t”."}]
+    } else {
+        dom text $none [expr {$oi ? "No page has each word of “$t”." : "No results for “$t”. Enter opens the search page."}]
+    }
     hide $none [expr {$empty || ([llength $groups] && [lindex $groups 0] ne "Did you mean")}]
     hide [dict get $el pane] [expr {$oi == 0}]
     # With no result, the panel has the height of its text.
     dom class [dict get $el panel] [expr {$oi == 0 ? "add" : "remove"}] fm-empty
+    if {$page} {
+        set n [llength [lsearch -all -not -exact [lmap r $shown { dict get $r group }] "Did you mean"]]
+        dom text [dict get $el status] [expr {$empty ? "" : $n == 0 ? "No results for “$t”" : $n == 1 ? "1 result for “$t”" : "$n results for “$t”"}]
+        # On a narrow screen the first result is not open: the list stays
+        # short, and a tap opens a result.
+        if {$oi && !$narrow} { select 0 }
+        return
+    }
     dom text [dict get $el status] [expr {$empty ? "" : $oi == 0 ? "No results" : $oi == 1 ? "1 result" : "$oi results"}]
     expand [expr {!$empty}]
     if {$oi} { select 0 }
+}
+
+# The line "Did you mean" of the search page, with a link to the search
+# of the query DID, or no line with "".
+proc fm::panel::didYouMean {did} {
+    variable el
+    variable root
+    if {![dict exists $el did]} { return }
+    set p [dict get $el did]
+    hide $p [expr {$did eq ""}]
+    if {$did eq ""} { return }
+    set a [el dida a]
+    set e [el dide span]
+    dom text $e "Did you mean "
+    dom attr $a href ${root}search/?q=[urlencode $did]
+    dom text $a $did
+    dom append $p $e
+    dom append $p $a
 }
 
 # Hides the elements PREFIX$I and after of the pool.
@@ -356,6 +405,8 @@ proc fm::panel::expand {yes} {
 
 proc fm::panel::isOpen {} {
     variable el
+    variable page
+    if {$page} { return 1 }
     expr {[dict exists $el panel] && ![dom class [dict get $el panel] has fm-hidden]}
 }
 
@@ -647,6 +698,11 @@ proc fm::panel::pagePreview {el r query} {
 # The pointer is over the element E of the list: its result is selected.
 proc fm::panel::hover {e} {
     variable mine
+    variable page
+    variable narrow
+    # On the search page of a narrow screen, the pane folds below the
+    # result: the pointer does not move it.
+    if {$page && $narrow} { return }
     if {[dict exists $mine $e] && [string is integer -strict [dict get $mine $e]]} {
         select [dict get $mine $e] 0
     }
@@ -720,17 +776,21 @@ proc fm::panel::fieldKey {key mods} {
             }
         }
         Enter {
+            variable page
             if {$sel >= 0 && $open} {
                 dom go [href [lindex $shown $sel]]
+            } elseif {$page} {
+                if {$n} { select 0 }
             } else {
                 dom go ${root}search/?q=[urlencode [string trim [dom value $field]]]
             }
         }
         Escape {
+            variable page
             if {[dom value $field] ne ""} {
                 dom value $field ""
                 show ""
-            } else {
+            } elseif {!$page} {
                 closePanel
             }
         }
@@ -772,6 +832,11 @@ proc fm::panel::paneKey {key mods} {
 # A key of the page outside a text field.
 proc fm::panel::pageKey {key mods} {
     variable field
+    variable page
+    if {$page && ($key eq "/" || [string tolower $key] eq "k")} {
+        dom focus $field
+        return
+    }
     if {$key eq "/" || [string tolower $key] eq "k"} {
         dom class [dom query form.search] add fm-open
         dom focus $field
@@ -785,6 +850,8 @@ proc fm::panel::away {e} {
     variable mine
     variable inside
     variable back
+    variable page
+    if {$page} { return }
     if {[dict exists $mine $e] || ($inside ne "" && $e eq $inside)} { return }
     # The search button of a narrow screen puts the focus in the field:
     # a click that leaves the focus there does not close it.
@@ -796,47 +863,48 @@ proc fm::panel::away {e} {
 
 # --- The search page ---
 
-# Shows each result of QUERY on the search page, in its groups.
+# The search page: the list of the results and the pane of the selected
+# result are parts of the page (lib/build.tcl writes them, so the first
+# paint has their place), and the field of the page is the combobox. The
+# results are all of `find`, in their groups with no cap, and a query
+# with a typo has the line "Did you mean". The loader puts the query in
+# the URL from the attribute data-fm-url. A page of an older build has
+# the list #search-results only: the parts go after it.
 proc fm::panel::searchPage {query} {
-    set input [dom query #search-q]
-    if {$query ne ""} { dom value $input $query }
-    dom on $input input {fm::panel::fillPage %value}
-    dom class [dom query #search-results] add fm-grouped
-    fillPage [dom value $input]
-}
-
-proc fm::panel::fillPage {query} {
-    set list [dom query #search-results]
-    set groups [fm::find::groups [fm::find::find $query 100]]
-    set gi 0
-    set ri 0
-    foreach {name rs} $groups {
-        set g [el pg$gi li {class fm-results-group}]
-        set h [el pgh$gi h2]
-        set ol [el pgl$gi ol]
-        dom text $h $name
-        dom append $g $h
-        dom append $g $ol
-        foreach r $rs {
-            set li [el pr$ri li]
-            set a [el pra$ri a]
-            set p [el prp$ri p]
-            dom append $li $a
-            dom append $li $p
-            dom attr $a href [href $r]
-            dom text $a [dict get $r title]
-            lassign [lineOf $r] x y z
-            dom text $p $x$y$z
-            hide $p [expr {"$x$y$z" eq ""}]
-            dom append $ol $li
-            hide $li 0
-            incr ri
-        }
-        dom append $list $g
-        hide $g 0
-        incr gi
+    variable field
+    variable el
+    variable mine
+    variable page 1
+    variable limit 40
+    variable keys
+    set field [dom query #search-q]
+    set box [dom query #fm-page]
+    if {$box eq ""} {
+        set old [dom query #search-results]
+        set box [el panel div {id fm-page class fm-page}]
+        dom append $box [el did p {id fm-did class "fm-did fm-hidden"}]
+        dom append $box [el none p {id fm-none class "fm-none fm-hidden"}]
+        set cols [el cols div {class fm-cols}]
+        dom append $cols [el list div {id fm-list role listbox aria-label "Search results"}]
+        dom append $cols [el pane div {id fm-pane class fm-pane role region aria-label "Preview"}]
+        dom append $box $cols
+        dom append [dom query main] $box
+        if {$old ne ""} { hide $old 1 }
     }
-    unused pg $gi
-    unused pr $ri
-    dom text [dom query #search-status] [expr {[string trim $query] eq "" ? "" : $ri == 0 ? "No page has these words." : $ri == 1 ? "1 result" : "$ri results"}]
+    foreach {k sel} {panel #fm-page did #fm-did none #fm-none list #fm-list pane #fm-pane status #search-status} {
+        dict set el $k [dom query $sel]
+    }
+    dict set mine $field 1
+    dict set mine $box 1
+    foreach {k v} {role combobox aria-expanded true aria-controls fm-list
+            aria-autocomplete list autocomplete off spellcheck false} {
+        dom attr $field $k $v
+    }
+    # Tab, Home, and End keep their action in the field of the page.
+    dom on $field input {fm::panel::show %value}
+    dom on $field keydown {fm::panel::fieldKey %key %mods} -prevent [concat $keys PageDown PageUp]
+    dom on [dict get $el list] mouseover {fm::panel::hover %target}
+    dom on [dict get $el pane] keydown {fm::panel::paneKey %key %mods} -prevent {ArrowLeft Escape}
+    if {$query ne ""} { dom value $field $query }
+    show [dom value $field]
 }

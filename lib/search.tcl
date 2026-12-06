@@ -371,8 +371,10 @@ proc fm::search::clean {html path} {
     foreach tag {script style iframe object embed form template button nav h1} {
         if {[string first <$tag $html] >= 0} { regsub -all -nocase "<$tag\\M.*?</$tag>" $html "" html }
     }
-    # The head of a page: its title and the links to its PDF files.
-    regsub -all {<div class="page-head[^"]*">.*?</div>} $html "" html
+    # The head of a page: its title and the links to its PDF files. Each
+    # quantifier is lazy: a greedy one first makes the whole match greedy,
+    # to the last </div> of the page.
+    regsub -all {<div class="page-head.*?">.*?</div>} $html "" html
     regsub -all -nocase {<(input|link|meta)\M[^>]*>} $html "" html
     regsub -all -nocase {\s(on[a-z]+|data-[a-z0-9-]+|role|tabindex|aria-label|style)="[^"]*"} $html "" html
     set dir [fm::url::dir [fm::url::outfile $path]]

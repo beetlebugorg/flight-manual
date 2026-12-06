@@ -10,7 +10,8 @@
 // It starts when the page is idle after its load, or on the first use
 // before that: the first focus of the search field, the key "/", Ctrl+K,
 // Cmd+K, or the search button of a narrow screen, which also shows the
-// field. On the search page, it starts at once. The data files of the
+// field. On the search page with a query, it starts at once, and with no
+// query at idle or at the first focus of its field. The data files of the
 // extensions, such as the model of the ranking by meaning, load after
 // the engine, at idle: the keyword results come first, and the panel
 // shows the query again with the model. The
@@ -24,7 +25,8 @@
 // text), Right with the caret at the end of the field calls
 // fm::panel::intoPane, and a change of the width of the screen calls
 // fm::panel::narrow. It also puts the panel below the field and inside
-// the window.
+// the window, and on the search page puts the query in the URL from the
+// attribute data-fm-url of #fm-page.
 //
 // <meta name="fm-search-ext"> lists the extensions of the site (the hook
 // searchext of a plugin) as JSON: "tcl", the Tcl files to run after
@@ -39,16 +41,26 @@ const metaOf = (n) => document.querySelector(`meta[name="${n}"]`)?.content;
 const wasm = metaOf("fm-wasm") ? new URL(metaOf("fm-wasm"), location.href) : assets;
 const ext = JSON.parse(metaOf("fm-search-ext") || "{}");
 const field = document.getElementById("site-q");
-const page = document.getElementById("search-results");
+// The search page: #fm-page, or #search-results of an older build.
+const page = document.getElementById("fm-page") || document.getElementById("search-results");
+const pageField = page && document.getElementById("search-q");
+const pageQuery = new URLSearchParams(location.search).get("q") ?? "";
+// The query is in the field of the page before the first paint of the
+// results.
+if (pageField && pageQuery && !pageField.value) pageField.value = pageQuery;
 const word = (s) => '"' + s.replace(/[\\$\[\]"{}]/g, "\\$&") + '"';
 const text = (u) => fetch(new URL(u, root)).then((r) => (r.ok ? r.text() : ""));
 const typing = (e) => e.matches?.("input, textarea, select, [contenteditable], [contenteditable] *");
 let started = null;
 let run = null;
-const narrow = matchMedia("(max-width: 720px)");
+// The search page folds the pane below the result on a screen narrower
+// than its two columns.
+const narrow = matchMedia(page ? "(max-width: 1099px)" : "(max-width: 720px)");
 const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 2000 }) : setTimeout(f, 300));
 
 function start(first) {
+  // On the search page, each start is the start of the page.
+  if (page) first = "page";
   started ??= (async () => {
     const t0 = performance.now();
     const tclFiles = ["assets/find.tcl", "assets/panel.tcl", ...(ext.tcl || [])];
@@ -74,7 +86,7 @@ function start(first) {
     narrow.addEventListener("change", () => run(`fm::panel::narrow ${narrow.matches ? 1 : 0}`));
     // Started at idle, the panel opens when the reader already typed.
     const now = first === "idle" && document.activeElement === field && field.value ? "focus" : first;
-    run(`fm::panel::start ${word(index)} ${word(root)} ${word(now)} ${word(new URLSearchParams(location.search).get("q") ?? "")} ${Math.round(performance.now() - t0)}`);
+    run(`fm::panel::start ${word(index)} ${word(root)} ${word(now)} ${word(pageQuery)} ${Math.round(performance.now() - t0)}`);
     removeEventListener("keydown", onKey, true);
     document.documentElement.dataset.fmReady = "1";
     if (!early) texts.then((t) => idle(() => {
@@ -94,6 +106,13 @@ function start(first) {
     };
     if (pane) new MutationObserver(load).observe(pane, { attributes: true, attributeFilter: ["data-fm-load"] });
     load();
+    // The query of the search page in the URL, as the reader types:
+    // panel.tcl puts it in data-fm-url of #fm-page.
+    const box = document.getElementById("fm-page");
+    if (box) new MutationObserver(() => {
+      const u = box.dataset.fmUrl;
+      if (u && new URL(u, location.href).href !== location.href) history.replaceState(null, "", u);
+    }).observe(box, { attributes: true, attributeFilter: ["data-fm-url"] });
     // The text of the pages, for the snippets, after the first results.
     text("search.txt").then((t) => run(`fm::panel::text ${word(t)}`));
   })();
@@ -101,7 +120,7 @@ function start(first) {
 
 // Copies the example of the pane, or the value of the button B.
 function copy(b) {
-  b ??= document.querySelector("#fm-panel [data-fm-copy]:not(.fm-hidden *)");
+  b ??= document.querySelector("#fm-panel [data-fm-copy]:not(.fm-hidden *), #fm-page [data-fm-copy]:not(.fm-hidden *)");
   if (!b) return false;
   navigator.clipboard?.writeText(b.dataset.fmCopy).then(() => {
     b.textContent = "Copied";
@@ -111,15 +130,16 @@ function copy(b) {
 }
 
 function onFieldKey(e) {
-  const open = field.getAttribute("aria-expanded") === "true";
+  const f = e.currentTarget;
+  const open = f.getAttribute("aria-expanded") === "true";
   if (!open || !run) return;
-  const sel = document.getElementById(field.getAttribute("aria-activedescendant") || "-");
+  const sel = document.getElementById(f.getAttribute("aria-activedescendant") || "-");
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && sel) {
     e.preventDefault();
     window.open(sel.href, "_blank", "noopener");
-  } else if (e.key === "ArrowRight" && !e.shiftKey && field.selectionStart === field.value.length && field.selectionEnd === field.value.length) {
+  } else if (e.key === "ArrowRight" && !e.shiftKey && f.selectionStart === f.value.length && f.selectionEnd === f.value.length) {
     if (run("fm::panel::intoPane").result === "1") e.preventDefault();
-  } else if (e.key.toLowerCase() === "c" && (e.ctrlKey || e.metaKey) && field.selectionStart === field.selectionEnd) {
+  } else if (e.key.toLowerCase() === "c" && (e.ctrlKey || e.metaKey) && f.selectionStart === f.selectionEnd) {
     if (copy()) e.preventDefault();
   }
 }
@@ -137,6 +157,8 @@ function place() {
 }
 
 function open() {
+  // The search page has its own field.
+  if (pageField) { pageField.focus(); return; }
   field.form?.classList.add("fm-open");
   field.focus();
 }
@@ -145,13 +167,13 @@ function onKey(e) {
   const k = e.key.toLowerCase();
   const slash = e.key === "/" && !e.ctrlKey && !e.altKey && !e.metaKey && !typing(e.target);
   const ctrlK = k === "k" && (e.ctrlKey || e.metaKey) && !e.altKey;
-  if (!field || !(slash || ctrlK)) return;
+  if (!(field || pageField) || !(slash || ctrlK)) return;
   e.preventDefault();
   open();
 }
 
 document.addEventListener("click", (e) => {
-  const b = e.target.closest?.("#fm-panel [data-fm-copy]");
+  const b = e.target.closest?.("#fm-panel [data-fm-copy], #fm-page [data-fm-copy]");
   if (b) { e.preventDefault(); copy(b); }
 });
 document.addEventListener("keydown", (e) => {
@@ -160,7 +182,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-if (field) {
+if (field && !page) {
   field.addEventListener("keydown", onFieldKey);
   for (const t of ["focus", "input"]) field.addEventListener(t, place);
   addEventListener("resize", place);
@@ -171,6 +193,19 @@ if (field) {
   const later = () => idle(() => start("idle"));
   if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true });
   addEventListener("keydown", onKey, true);
-  document.querySelector(".fm-find")?.addEventListener("click", open);
 }
-if (page) start("page");
+document.querySelector(".fm-find")?.addEventListener("click", open);
+if (page) {
+  pageField?.addEventListener("keydown", onFieldKey);
+  // With a query, the results are the content of the page: the engine
+  // starts at once. With no query, it starts when the page is idle, or at
+  // the first focus of the field.
+  if (pageQuery) start("page");
+  else {
+    pageField?.addEventListener("focus", () => start("page"), { once: true });
+    const later = () => idle(() => start("page"));
+    if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true });
+    if (pageField && !matchMedia("(pointer: coarse)").matches) pageField.focus();
+  }
+  addEventListener("keydown", onKey, true);
+}

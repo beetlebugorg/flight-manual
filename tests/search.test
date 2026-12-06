@@ -84,3 +84,8 @@ test search-6 {the order of the kinds of the site, a kind that the site adds, an
     list $k $e
 } -result {{["heading","tutorial","command","option","subcommand","guide","text"]} {[1,"a/","","A",""],
 [2,"b/","","B","b ?x?"]}}
+
+test search-7 {the part of a page for the pane has the text after the head of the page} -body {
+    set body {<div class="page-head"><h1>lappend</h1><a class="page-pdf" href="x.pdf">PDF</a></div><p class="lead">Adds values.</p><div class="ex"><pre>x</pre></div>}
+    fm::search::clean $body ref/lappend/
+} -result {<p class="lead">Adds values.</p><div class="ex"><pre>x</pre></div>}

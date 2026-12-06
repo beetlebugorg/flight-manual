@@ -370,7 +370,7 @@ if (panel) {
     check(`panel ${v.name}: Enter with no result opens the search page`, none === true, String(none));
     // The search page of a query: the results in groups.
     await open(panel + "search/?q=" + encodeURIComponent(command));
-    const page = await until(`document.querySelector("#search-results .fm-results-group h2") && document.querySelector("#search-results a").textContent`);
+    const page = await until(`document.querySelector("#fm-list .fm-group-label") && document.querySelector("#fm-list .fm-option .fm-title").textContent`);
     check(`panel ${v.name}: the search page shows the results in groups`, page === command, String(page));
     // Ctrl+K, Escape, and the keys "j" and "/" in the field.
     await open(panel);

@@ -702,15 +702,16 @@ proc fm::find::byScore {a b} {
 
 # The results of `find` in their groups, at most the cap of each group:
 # a list of a group name and its results. The group of the best result
-# goes first.
-proc fm::find::groups {results} {
+# goes first. With CAPPED 0, a group has each of its results: the search
+# page shows them all.
+proc fm::find::groups {results {capped 1}} {
     variable order
     variable caps
     set results [tidy $results]
     set by {}
     foreach r $results {
         set g [dict get $r group]
-        if {[dict exists $by $g] && [llength [dict get $by $g]] >= [expr {[dict exists $caps $g] ? [dict get $caps $g] : 4}]} { continue }
+        if {$capped && [dict exists $by $g] && [llength [dict get $by $g]] >= [expr {[dict exists $caps $g] ? [dict get $caps $g] : 4}]} { continue }
         dict lappend by $g $r
     }
     set names [concat $order [lmap g [dict keys $by] { if {$g in $order} continue; set g }]]
@@ -821,6 +822,62 @@ proc fm::find::suggest {query {n 3}} {
         }
     }
     return $out
+}
+
+# The query QUERY with each word that is a typo in its place: the text
+# of "Did you mean", or "" when the query has no typo. A word of three
+# letters or more is a typo when no word of the index is the same, and no
+# word of the RESULTS of `find` starts with it. Its place is the word of
+# the results with the smallest edit distance, 1 or 2, to the word or to
+# the start of it; else the word of the index with the smallest edit
+# distance. Of two with the same distance, the one with more entries.
+proc fm::find::correct {query results} {
+    variable byToken
+    variable buckets
+    if {![dict size $buckets]} {
+        foreach k [dict keys $byToken] { dict lappend buckets [string index $k 0] $k }
+    }
+    set terms {}
+    foreach r $results { foreach t [dict get $r terms] { dict set terms $t 1 } }
+    set out {}
+    set changed 0
+    foreach w [split [string trim [string tolower $query]]] {
+        if {$w eq ""} { continue }
+        set ok [expr {[string length $w] < 3 || ![regexp {^\w+$} $w] || [dict exists $byToken $w]}]
+        if {!$ok} {
+            foreach t [dict keys $terms] {
+                if {[string equal -length [string length $w] $w $t]} { set ok 1; break }
+            }
+        }
+        if {$ok} { lappend out $w; continue }
+        set best ""
+        set bd 3
+        set bn 0
+        # A word of the results first: the engine found it for this word,
+        # as the word or as the start of it.
+        set len [string length $w]
+        foreach t [dict keys $terms] {
+            set d [expr {min([distance $w $t 2], [distance $w [string range $t 0 $len-1] 2])}]
+            if {$d > 2} { continue }
+            set n [expr {[dict exists $byToken $t] ? [llength [dict get $byToken $t]] : 0}]
+            if {$d < $bd || ($d == $bd && $n > $bn)} { lassign [list $t $d $n] best bd bn }
+        }
+        if {$best ne ""} { lappend out $best; set changed 1; continue }
+        foreach c [lsort -unique [list [string index $w 0] [string index $w 1]]] {
+            if {![dict exists $buckets $c]} { continue }
+            foreach k [dict get $buckets $c] {
+                if {abs([string length $k] - [string length $w]) > 2} { continue }
+                set d [distance $w $k 2]
+                if {$d > 2} { continue }
+                set n [llength [dict get $byToken $k]]
+                if {$d < $bd || ($d == $bd && $n > $bn)} { lassign [list $k $d $n] best bd bn }
+            }
+        }
+        if {$best eq ""} { lappend out $w; continue }
+        lappend out $best
+        set changed 1
+    }
+    expr {$changed ? [join $out " "] : ""}
 }
 
 # The results of `groups` in the order of the view: the first result of
