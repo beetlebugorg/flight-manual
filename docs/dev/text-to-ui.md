@@ -149,6 +149,31 @@ All parsers on the same sets. The fuzz set is 300 requests with the seed 777, th
 - **The time.** In the wasm library of ztcl main, in Node.js, with S5: a median of 4.7 ms, a 95th percentile of 31 ms, and 15 ms for the load of the model. The host had a load of 14 to 30 from other work. Natively, the tokens take 0.1 ms, the tagger 0.8 ms, and the search 1.4 ms.
 - **The size.** The model file is 31,527 bytes. The plugin sends it as base64: 42,036 bytes.
 
+### Rules of the search, from the case set
+
+`tools/text2ui/caseset.tcl` has 25 hand-written requests of two families that a review found. They went in before the fixes. The first family is a kind word after a text: "a big red Stop button with small text Exit" is a button "Stop" and a label "Exit". The search had both readings at 50%.
+
+- **A kind word names the widget of the text before it.** The second widget does not start at a kind word that comes right after the text of a first widget with no kind.
+- **A text runs to the end.** A text that stops before plain words at the end of the request, or before a plain word that is not a filler, gets a penalty. A filler is a function word of English, or a word that the train requests have 90% of the times as a filler (`prior.tcl`). So "a checkbox with Enable sound" keeps "Enable sound".
+- **A closing word at the end is not a text.** "now", "ok", "please", "thanks", and "if possible" at the end close the request: "with text Count now" is the text "Count".
+- **"one" and "another" repeat the kind.** "a radio button named Card and one named Cash under it" is two radio buttons.
+- **More typos.** Two edits for two words of 7 letters or more, and a word of 3 letters that is a word of 4 letters with one letter less ("gey", "tal"), except common words such as "can" and "old".
+- **New data.** A text before the kind word ("a red Stop button"), size and color before a bare text ("small text Exit"), a second widget with no word of a place ("with small text Exit" is below), texts of common words ("Keep my place"), filler words at the end, and more typos.
+
+The first fresh set had its failures read for these fixes, so it is now a set for fixes. `tools/text2ui/freshset2.tcl` is the second fresh set: 100 more hand-written requests, committed before any parser ran on them. `eval -set fresh2` prints only the count.
+
+With the model S5 and these rules (no new train run):
+
+| Set | Before | After |
+|---|---|---|
+| Held out (200) | 175 | 183 (91.5%) |
+| Fresh 1, now for fixes (100) | 84 | 89 |
+| Fresh 2 (100) | | 76 |
+| Fuzz (300) | 233 | 246 (82.0%) |
+| Cases (25) | 15 | 8 of the 12 kind cases; the 13 count and scope cases need the check of the scope |
+
+Fresh 2 is the number of requests that no one tuned for. 8 of its 100 have a count or a thing out of scope.
+
 ## The live view
 
 `web/text2ui/plugin.tcl` is a plugin of Flight Manual. A site turns it on in its site file:

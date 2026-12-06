@@ -22,7 +22,7 @@ namespace eval gen {
     # Filler words around the frame: a word before it, and a phrase
     # after it. A text that ends a request must not take them in.
     variable openers {{hi ,} {well ,} {alright ,} {hello ,} {hmm ,} {right ,}}
-    variable enders {{for the form} {in my window} {when you can} {thank you}
+    variable enders {please thanks too {for the form} {in my window} {when you can} {thank you}
         {if you can} {on the page} {right away} {for me} {for my page}
         {, thank you} {for the dialog} {in the corner} {at the top}
         {for my settings} {, cheers} {for a test} {please and thanks}
@@ -170,6 +170,17 @@ proc gen::widgetPhrase {n spec} {
     if {$quote && $textW ne ""} {set textSlot [list [list \" {*}$textW \"] T$n]}
     if {$kindW eq ""} {
         set p [gen::fill [pool $bareText] [dict create T $textSlot]]
+        # "small text Exit", "gray text Need help?": the adjectives before
+        # the word text, in the train data only.
+        variable mode
+        if {$sizeW ne "" || ($colorW ne "" && $mode eq "train" && [chance 0.4])} {
+            set p {}
+            if {$sizeW ne ""} {lappend p [list $sizeW S$n]}
+            if {$colorW ne ""} {lappend p [list $colorW C$n]; set colorW ""}
+            lappend p {*}[gen::fill [pool {{text T} {the text T} {words T} {the words T}}] [dict create T $textSlot]]
+            if {[lindex $p 0 0] in {text words}} {set p [linsert $p 0 [list [pool {a some {} the}] O]]}
+            set p [lmap t $p {if {[lindex $t 0] eq ""} continue; set t}]
+        }
         # A bare text can have a color after it.
         if {$colorW ne ""} {
             lappend p {*}[gen::fill [pool $colorPost] [dict create C [list $colorW C$n]]]
@@ -197,9 +208,13 @@ proc gen::widgetPhrase {n spec} {
     set out {}
     foreach a $art {lappend out [list $a O]}
     foreach p $pre {lappend out {*}$p}
+    # The text before the kind word: "a red Stop button".
+    variable mode
+    set before [expr {$mode eq "train" && $textW ne "" && !$quote && [llength $textW] <= 3 && [chance 0.15]}]
+    if {$before} {foreach w $textW {lappend out [list $w T$n]}}
     foreach w $kindW {lappend out [list $w K$n]}
     set tp {}
-    if {$textW ne ""} {set tp [gen::fill [pool $texts] [dict create T $textSlot]]}
+    if {$textW ne "" && !$before} {set tp [gen::fill [pool $texts] [dict create T $textSlot]]}
     # The text before or after the post adjectives.
     if {[chance 0.5]} {set parts [list $tp {*}$post]} else {set parts [list {*}$post $tp]}
     foreach p $parts {lappend out {*}$p}
@@ -214,6 +229,40 @@ proc gen::mark {n p} {
 
 # A made-up text of 1 to 3 words, for the train data: so the model
 # learns to copy a text from its place, and not from its word.
+# A text of 2 or 3 common words, such as "Keep my place": the model
+# learns to copy a text to its end, also when its words are common. The
+# words of the held-out texts are not in the list.
+namespace eval gen {
+    variable common {
+        my the your to of for and in on up all new get set make take give
+        let go come see look find hide close stop turn run save load send
+        read write add remove clear pick choose log leave stay wait try buy
+        sell pay order book call text mail note list page item folder photo
+        music video game map time date day week year home work help info news
+        shop cart account team user friend family message chat story world
+        life city place price cost total level score point mode view zoom
+        copy paste cut undo redo print share like follow rate review vote ask
+        answer report back next first last less only here this that it me
+        us we good best fast slow early late full empty safe private public
+        today tonight later soon free paid sent saved done ready lost found
+        win lose sleep wake rest move jump drop fix test build plan track
+    }
+}
+proc gen::phraseText {} {
+    variable common; variable testTexts
+    set held [string tolower [join $testTexts]]
+    set words {}
+    foreach i [lrange {0 1 2} 0 [pick {1 1 2}]] {
+        while 1 {
+            set w [pick $common]
+            if {[lsearch -exact $held $w] < 0 && [t2u::lexClass $w] eq "none"} break
+        }
+        lappend words $w
+    }
+    if {[chance 0.75]} {lset words 0 [string totitle [lindex $words 0]]}
+    return $words
+}
+
 proc gen::madeText {} {
     set cons {b c d f g h j k l m n p r s t v w z br st tr pl}
     set vow {a e i o u}
@@ -243,9 +292,12 @@ proc gen::spec {second} {
     if {!$bare && [chance 0.3]} {set kind button}
     set kw [expr {$bare ? "" : [pool [dict get $kindW $kind]]}]
     set textW [expr {($bare || [chance 0.9]) ? [pick $tl] : ""}]
-    if {$textW ne "" && $mode eq "train" && [chance 0.5]} {set textW [madeText]}
+    if {$textW ne "" && $mode eq "train"} {
+        set c [rand]
+        if {$c < 0.35} {set textW [madeText]} elseif {$c < 0.6} {set textW [phraseText]}
+    }
     set cw [expr {[chance [expr {$second ? 0.3 : 0.55}]] ? [pool $colorW] : ""}]
-    set sw [expr {!$bare && [chance 0.2] ? [pool $sizeW] : ""}]
+    set sw [expr {(!$bare || $mode eq "train") && [chance [expr {$bare ? 0.15 : 0.2}]] ? [pool $sizeW] : ""}]
     set bw [expr {!$bare && [chance 0.15] ? [pool $weightW] : ""}]
     set quote [chance 0.25]
     set gold [t2u::widget kind $kind text [join $textW] color [t2u::colorOf $cw] \
@@ -297,6 +349,12 @@ proc gen::example {m} {
                 set body [widgetPhrase 1 $s1]
                 foreach w [pool [dict get $relBetween $rel]] {lappend body [list $w [reltag $rel]]}
                 lappend body {*}[widgetPhrase 2 $s2]
+            } elseif {$rel eq "below" && $m eq "train" && [chance 0.2]} {
+                # "a button with small text Exit": the second widget with no
+                # word of a place goes below.
+                set body [widgetPhrase 1 $s1]
+                lappend body {*}[lmap w [t2u::tokens [pick {with and , plus {and also}}]] {list $w O}]
+                lappend body {*}[widgetPhrase 2 $s2]
             } else {
                 set body [widgetPhrase 1 $s1]
                 set tail [pool $tails]
@@ -323,6 +381,7 @@ proc gen::example {m} {
         }
         if {[chance 0.15]} {set toks [typo $toks]}
         if {[chance 0.1]} {set toks [typo $toks]}
+        if {$m eq "train" && [chance 0.1]} {set toks [typo $toks]}
         if {$m eq "test" && !$usedHeld} continue
         break
     }
