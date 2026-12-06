@@ -42,7 +42,7 @@ The PDF has the look of the style of the site. Each built-in style has its own l
 | Style | The PDF |
 |---|---|
 | `modern` | IBM Plex Serif for the text, IBM Plex Sans for the headings, and IBM Plex Mono for the code. The section numbers, the links, and the bar of a note are blue. The label "Table N.M" goes above each table. |
-| `manual` | Typewritten text (Courier Prime) and headings in capitals of a grotesque (Libre Franklin), each with its section number and a red rule above it. Each table is ruled like a form, with the label "Table N.M". Each code block has a frame. The folios are "Page 3-2": the section, then the page in it. |
+| `manual` | Typewritten text (Courier Prime) and headings in bold capitals of a grotesque (Libre Franklin), the chapter titles too, each with its section number and a red rule above it. Each table is ruled like a form, with the label "Table N.M". Each code block has a frame. The folios are "Page 3-2": the section, then the page in it. |
 | `swiss` | Inter for the text and the headings, the section number before each heading, a red rule above each heading of level 2, and the label "Table N.M". |
 | `book` | Source Serif 4 for the text and the headings, with the section numbers in the margin in dark red. |
 
