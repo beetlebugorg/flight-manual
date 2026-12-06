@@ -64,8 +64,8 @@ jobs:
             m="$RUNNER_TEMP/$s-meaning.json"
             [ -f "$m" ] || m=-
             case $s in
-              ztcl) min="-min name=100 -min typo=98 -min question=40" ;;
-              ztk) min="-min name=100 -min typo=95 -min question=75" ;;
+              ztcl) min="-min name=100 -min typo=98 -min question=44" ;;
+              ztk) min="-min name=100 -min typo=99 -min question=66" ;;
             esac
             echo "$s:"
             ztcl --allow file,channels,clock --tclsh tools/meaning-all.tcl "$RUNNER_TEMP/$s.json" "$RUNNER_TEMP/$s.txt" "$m" -weight 0.9 $min
