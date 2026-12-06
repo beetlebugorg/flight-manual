@@ -51,11 +51,11 @@ $ flight-manual build _site
 built 4 pages into _site
 $ flight-manual build -strict -site examples/basic/site.fm _site
 built 4 pages into _site
-$ flight-manual build -site sites/ztcl/site.fm -root ../ztcl _ztcl
-built 967 pages into _ztcl
+$ flight-manual build -site ../app/docs/site.fm -root ../app _app
+built 40 pages into _app
 ```
 
-The third command reads the site file of `sites/ztcl/` and the pages of a checkout of ztcl in `../ztcl`.
+The third command reads the site file of `../app/docs/` and the pages of a checkout in `../app`.
 
 ### build -watch
 

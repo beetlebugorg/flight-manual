@@ -1,6 +1,6 @@
 # Move from another generator
 
-These steps move a site from another generator, such as a script of your own, to Flight Manual. The ztcl docs site moved from a Python script in this way ([The ztcl docs site](../explanation/ztcl-site.md)).
+These steps move a site from another generator, such as a script of your own, to Flight Manual.
 
 ## 1. Make the list of pages
 
