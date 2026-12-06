@@ -16,6 +16,8 @@ A style folder has:
 - `page.html`: the template of the body of each page.
 - `head.html`: more lines for the `<head>` of each page. It is optional.
 - Each other file, such as a style sheet or a picture. The build copies these files to `assets/` of the output, with their paths in the style folder. Each `.css` file at the top of the style folder gets a `<link rel="stylesheet">` in each page, in the order of the names.
+- `pdf.style`: the look of the PDF of the site. It is optional, and the build does not copy it. [Make a PDF book](../guides/pdf.md#the-look-of-the-pdf) has its keys.
+- `pdf/`: the fonts of `pdf.style`, in the format TrueType. The build does not copy them.
 - `favicon.svg`, `favicon.png`, or `favicon.ico`: the icon of the site. Each page gets a `<link rel="icon">` to the first of them in the order of the names. The key `icons` of the site file replaces it. With no icon, a browser asks the server for `/favicon.ico`.
 
 A template that the style does not have comes from the style `modern`.
@@ -24,7 +26,7 @@ A style folder can be outside the folder of the site, for example a style that s
 
 ## The fonts of the built-in styles
 
-Each font is under the SIL Open Font License 1.1. A style has a subset of each font for the Latin-1 characters, in the format WOFF2, and the license next to it.
+Each font is under the SIL Open Font License 1.1. A style has a subset of each font for the Latin-1 characters, in the format WOFF2 in `fonts/` for the pages and in the format TrueType in `pdf/` for the PDF, and the license next to it. The PDF of `swiss` and `book` has its code in IBM Plex Mono, a font of Flight Manual.
 
 | Style | Font | Source |
 |---|---|---|

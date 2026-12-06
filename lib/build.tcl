@@ -645,18 +645,22 @@ proc fm::build::document {site tpl p nav pager script} {
 proc fm::build::pdfprep {o menu io} {
     variable st
     variable fonts
-    # The fonts are files of Flight Manual: they do not change in a run.
-    if {![info exists fonts]} {
+    # The fonts of the look of the PDF (pdflook), or the fonts of Flight
+    # Manual. Each set is read one time in a run.
+    if {![dict exists $o fontfiles]} { set o [pdflook $o "" $io] }
+    set files [dict get $o fontfiles]
+    if {![info exists fonts] || ![dict exists $fonts $files]} {
         set f {}
-        dict for {face file} $::fm::pdf::faces {
-            if {[{*}$io kind fm:fonts/$file] ne "file"} {
-                fault "the font fonts/$file of Flight Manual is missing"
+        dict for {face file} $files {
+            if {[{*}$io kind $file] ne "file"} {
+                fault "the font [regsub {^(site|fm):} $file {}] of the PDF is missing"
                 return [list {} {} {}]
             }
-            dict set f $face [{*}$io bytes fm:fonts/$file]
+            dict set f $face [{*}$io bytes $file]
         }
-        set fonts $f
+        dict set fonts $files $f
     }
+    set fontbytes [dict get $fonts $files]
     set pages {}
     set files {}
     set book [dict get $o file]
@@ -684,7 +688,40 @@ proc fm::build::pdfprep {o menu io} {
         if {![dict exists $files [dict get $p page]]} { continue }
         lappend jobs [list [dict get $files [dict get $p page]] page $p "the PDF of [dict get $p src]"]
     }
-    return [list $jobs $files $fonts]
+    return [list $jobs $files $fontbytes]
+}
+
+# The look of the PDF of the style folder STYLE: the settings O of
+# fm::pdf::options with the keys look (the keys of the page style of
+# ztcl::typeset) and fontfiles (each face and the path of its font). The
+# file pdf.style of the style folder gives them. With no such file, the
+# PDF has the look of fm::pdf::faces and fm::pdf::style.
+proc fm::build::pdflook {o style io} {
+    set files {}
+    dict for {face file} $::fm::pdf::faces { dict set files $face fm:fonts/$file }
+    dict set o look {}
+    dict set o fontfiles $files
+    if {$style eq ""} { return $o }
+    set path $style/pdf.style
+    if {[{*}$io kind $path] ne "file"} { return $o }
+    set where [regsub {^(site|fm):} $path {}]
+    set d [fm::pdf::lookfile [{*}$io read $path] $where]
+    if {[dict exists $d base]} {
+        set base fm:styles/[dict get $d base]
+        if {[{*}$io kind $base/pdf.style] ne "file"} {
+            return -code error -errorcode {FM SITE} "$where: base [dict get $d base] is not a built-in style with a pdf.style"
+        }
+        set o [pdflook $o $base $io]
+        set files [dict get $o fontfiles]
+    }
+    if {[dict exists $d fonts]} {
+        dict for {face file} [dict get $d fonts] {
+            dict set files $face [expr {[string match fm:* $file] ? $file : "$style/[fm::url::norm $file]"}]
+        }
+    }
+    dict set o fontfiles $files
+    if {[dict exists $d style]} { dict set o look [dict merge [dict get $o look] [dict get $d style]] }
+    return $o
 }
 
 # The files of the RESULTS of setpdfs (a name and its bytes), and the
@@ -780,8 +817,13 @@ proc fm::build::runpdfs {o work fonts} {
 # is "" with no capability thread or no pdflib, as in the tests.
 proc fm::build::pool {fonts} {
     variable pool
+    variable poolkey
     variable pdflib
-    if {[info exists pool]} { return $pool }
+    # A new set of fonts (a change of the style in serve) needs new workers.
+    set k [key $fonts]
+    if {[info exists pool] && $poolkey eq $k} { return $pool }
+    if {[info exists pool] && $pool ne ""} { tpool::release $pool }
+    set poolkey $k
     set pool ""
     if {[info commands ::tpool::create] eq "" || ![info exists pdflib]} { return "" }
     set init [list apply {{lib fonts} {
@@ -926,6 +968,8 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     foreach f $sfiles {
         set name [string range $f [string length $style/] end]
         if {[string match *.html $name]} { continue }
+        # The look of the PDF and its fonts are for the PDF only.
+        if {$name eq "pdf.style" || [string match pdf/* $name]} { continue }
         # The icons of the site replace the icons of the style.
         if {$name in {favicon.svg favicon.png favicon.ico} && [llength [dict get $site icons]]} { continue }
         # A style sheet at the top of the style gets the rules of the
@@ -1112,7 +1156,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     set binary {}
     set pdfjobs {}
     if {$pdfs} {
-        set o [fm::pdf::options $site]
+        set o [pdflook [fm::pdf::options $site] $style $io]
         # With PDF 1, the PDFs are set now. With PDF defer (serve and
         # build -watch), the pages get their links, and the result has the
         # jobs of the PDFs (pdfjobs) for setpdfs in the background.

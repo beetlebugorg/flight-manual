@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+# The PDF of the style modern: the fonts of Flight Manual (IBM Plex), and
+# the blue accent of the style for the section numbers, the links, and
+# the bar of an aside.
+style {
+    text #1b1f24  gray #555d66  link #2d4fc4  accent #3355d1
+    code_bg #f4f5f8  aside_bg #eef2fd  rule #c9ced6
+    table_label 1
+}

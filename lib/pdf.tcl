@@ -13,8 +13,12 @@
 # PDF of its own. Both give the bytes of the PDF and the messages of the
 # layout.
 #
-# The fonts are IBM Plex (Serif for the text, Sans for the headings,
-# Mono for the code), in fonts/ of Flight Manual, with the license OFL.
+# The look comes from the style of the site: the file pdf.style of the
+# style folder (lookfile) gives the fonts and the keys of the page style
+# of ztcl::typeset, such as the sizes, the colors, and the form of the
+# headings, the tables, and the folios. With no pdf.style, the fonts are
+# IBM Plex (Serif for the text, Sans for the headings, Mono for the
+# code), in fonts/ of Flight Manual, with the license OFL.
 
 package require ztcl::pdf
 package require ztcl::typeset
@@ -53,7 +57,45 @@ proc fm::pdf::style {o {book 1}} {
     set ph [expr {round($h * 72)}]
     set s [dict create page_w $pw page_h $ph inner [expr {round($pw * 0.14)}] outer [expr {round($pw * 0.11)}]]
     if {$book} { dict set s toc 2; dict set s recto 1 }
+    if {[dict exists $o look]} {
+        # The margins of the look are parts of the page width.
+        set look [dict get $o look]
+        foreach k {inner outer} {
+            if {[dict exists $look $k] && [dict get $look $k] < 1} {
+                dict set look $k [expr {round($pw * [dict get $look $k])}]
+            }
+        }
+        set s [dict merge $s $look]
+    }
     return $s
+}
+
+# The dict of the text of a file pdf.style at WHERE: the lines that
+# start with # are comments, and the rest is a Tcl dict with the keys
+# base (a built-in style whose look comes first), fonts (each face and
+# the path of its font, relative to the style folder, or fm:fonts/FILE),
+# and style (the keys of the page style of ztcl::typeset).
+proc fm::pdf::lookfile {text where} {
+    set body [join [lmap l [split $text \n] { expr {[string match "#*" [string trimleft $l]] ? "" : $l} }] \n]
+    if {[catch {dict size $body}]} {
+        return -code error -errorcode {FM SITE} "$where: the file is not a dict of keys and values"
+    }
+    dict for {k v} $body {
+        if {$k ni {base fonts style}} {
+            return -code error -errorcode {FM SITE} "$where: unknown key \"$k\": the keys are base, fonts, and style"
+        }
+        if {$k ne "base" && [catch {dict size $v}]} {
+            return -code error -errorcode {FM SITE} "$where: the value of $k is not a dict"
+        }
+    }
+    if {[dict exists $body fonts]} {
+        dict for {face file} [dict get $body fonts] {
+            if {$face ni {serif italic bold bolditalic sans sansbold mono monobold}} {
+                return -code error -errorcode {FM SITE} "$where: unknown face \"$face\""
+            }
+        }
+    }
+    return [dict merge {} $body]
 }
 
 # The path of the PDF of a page: in the folder of the page, with the
