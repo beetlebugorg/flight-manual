@@ -4,6 +4,7 @@
 
 The first version: a docs site from a folder of Markdown files.
 
+- The sizes of the beetlebug sites: the style `beetlebug` and the docs site take the frame, the side margin, the width of the text, the body text, and the headings from the size properties of the site kit (`--wrap`, `--gutter`, `--measure`, `--fs-body`, `--fs-h1` and the others). A click from another beetlebug site moves nothing. `style/site/sizes.css` sets them on the docs site, after the colors.
 - The hook `page` of a plugin: it changes the whole HTML of a page, after the templates. The ztcl site uses it to mark the link Reference in the header of the pages of the command reference.
 - The hook `nav` of a plugin: it changes the HTML of the menu of a page. The ztcl site uses it for the commands of the reference in the menu. The ztcl site now builds the docs of ztcl, with the pages, the header, the footer, the links of the reference, the icon of the PDF, and the unreleased entries of the changelog of the last build of `tools/build-docs.py`.
 - The docs site has the header of the beetlebug site kit in `style/`: the menu of the beetlebug projects, the links of the site, and the theme button (Auto, Light, or Dark). `style/kit/` is a copy of the kit. The colors are the palette of `modern`, and the search field is at the top of the menu.
