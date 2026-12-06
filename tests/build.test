@@ -239,6 +239,19 @@ test build-16 {the hooks of a plugin: pages, source, fence, link, html, head, an
 <p>!</p></main>} {{<meta name="p" content="extra/">} {<meta name="x" content="1">}} {User-agent: *
 } {{<title>Extra · Pad</title>}} 0}
 
+test build-16b {the hook nav of a plugin changes the menu of each page} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        docs/two.md "# Two\n"
+        p.tcl {
+            proc nav {page nav} { return "$nav<p class=\"extra\">[dict get $page page]</p>" }
+        }
+    }
+    set r [fake::build "$site\nplugins p.tcl\nsearch 0"]
+    list [regexp -inline {<p class="extra">[^<]*</p>} [fake::out $r index.html]] \
+        [regexp -inline {<p class="extra">[^<]*</p>} [fake::out $r two/index.html]]
+} -result {{{<p class="extra"></p>}} {{<p class="extra">two/</p>}}}
+
 test build-17 {a plugin with allow file reads the files, and an error of a hook names the plugin} -body {
     fake::site {
         docs/index.md "# Pad\n"
