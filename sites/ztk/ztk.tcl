@@ -838,6 +838,44 @@ proc z::contactSheet {p name text} {
     return "<figure class=\"ref-look sheet\">$rows</figure>[expr {$notes ne "" ? "<ul class=\"sheet-notes\">$notes</ul>" : ""}]\n"
 }
 
+# Each {{why.NAME}} of a page as its value, and each why:NAME.png
+# picture as the picture of assets/why/ with its size (build-docs.py
+# why_fill). The values and the pictures come from
+# zig-out/fm/why.tsv and zig-out/fm/why/ (tools/site-prepare.tcl of ztk).
+proc z::why {p body} {
+    variable sizes
+    variable whyValues
+    if {[string first "\{\{why." $body] < 0 && [string first {"why:} $body] < 0} { return $body }
+    if {![info exists whyValues]} {
+        set whyValues {}
+        foreach line [split [fm::read zig-out/fm/why.tsv] \n] {
+            if {[regexp {^([a-z_]+)\t(.*)$} $line -> name v]} {
+                dict set whyValues $name [string map {\\n \n \\t \t \\\\ \\} $v]
+            }
+        }
+    }
+    set out ""
+    set pos 0
+    foreach {m n} [regexp -all -inline -indices {\{\{why\.([a-z_]+)\}\}} $body] {
+        set name [string range $body {*}$n]
+        if {![dict exists $whyValues $name]} { error "$p: no value why.$name from docs/why/measure.tcl" }
+        append out [string range $body $pos [expr {[lindex $m 0] - 1}]] [esc [dict get $whyValues $name]]
+        set pos [expr {[lindex $m 1] + 1}]
+    }
+    set body $out[string range $body $pos end]
+    set root [root $p]assets/why/
+    set out ""
+    set pos 0
+    foreach {m n} [regexp -all -inline -indices {<img src="why:([a-z0-9-]+\.png)" } $body] {
+        set name [string range $body {*}$n]
+        if {![dict exists $sizes zig-out/fm/why/$name]} { error "$p: no picture $name from docs/why/measure.tcl" }
+        lassign [dict get $sizes zig-out/fm/why/$name] w h
+        append out [string range $body $pos [expr {[lindex $m 0] - 1}]] "<img src=\"[esc $root$name]\" width=\"[expr {$w / 2}]\" height=\"[expr {$h / 2}]\" "
+        set pos [expr {[lindex $m 1] + 1}]
+    }
+    return $out[string range $body $pos end]
+}
+
 # The URL of a picture of docs/site/shots/ from the page P of SRC.
 proc z::image {src p href} {
     set target [resolve $src $href]
@@ -1119,6 +1157,7 @@ proc z::html {page body} {
     set p [dict get $page page]
     set src [dict get $page src]
     set body [refHtml $p $body]
+    set body [why $p $body]
     if {![dict exists $pg $p]} { dict set pg $p [dict create marks {} holes {} scripts {}] }
     # The holes of the markers.
     set holes [dict get $pg $p holes]
