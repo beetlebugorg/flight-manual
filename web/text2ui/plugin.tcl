@@ -14,7 +14,9 @@
 # in a build of ztcl with ztcl::tensor; else the panel uses the rules.
 # The fence make-widget puts the same box on a page. The hook head adds web/text2ui/live.js and make.css. live.js draws the
 # code with the WebAssembly build of ztk of the site: play/ztk.js and
-# play/ztk.wasm, or the folder of <meta name="t2u-ztk">.
+# play/ztk.wasm, or the folder of <meta name="t2u-ztk">. A site with no
+# ztk build puts the URL of such a folder in the file text2ui-ztk.txt
+# next to its site file, and the hook head writes the meta tag.
 
 proc searchext {} {
     set tcl {}
@@ -59,5 +61,10 @@ proc up {page} {
 
 proc head {page} {
     set r [up $page]
-    return "<link rel=\"stylesheet\" href=\"${r}assets/t2u/make.css\">\n<script type=\"module\" src=\"${r}assets/t2u/live.js\"></script>"
+    set meta ""
+    if {[llength [info commands fm::kind]] && [fm::kind site:text2ui-ztk.txt] eq "file"} {
+        set u [string map {& &amp; < &lt; > &gt; \" &quot;} [string trim [fm::read site:text2ui-ztk.txt]]]
+        set meta "<meta name=\"t2u-ztk\" content=\"$u\">\n"
+    }
+    return "$meta<link rel=\"stylesheet\" href=\"${r}assets/t2u/make.css\">\n<script type=\"module\" src=\"${r}assets/t2u/live.js\"></script>"
 }

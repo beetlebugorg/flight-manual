@@ -22,6 +22,10 @@ logo    brand/mark.svg
 icons   {brand/favicon.svg brand/favicon-32.png brand/apple-touch-icon.png}
 image   social.png
 panel   1
+# The plugin "Make a widget": its model is text2ui-model.b64, and its
+# ztk build is the one of the ztk site (text2ui-ztk.txt).
+plugins {fm:web/text2ui/plugin.tcl}
+allow   {file}
 pdf     {subtitle {Docs sites from Markdown} publisher beetlebug license {The text of this book is under the license CC BY-NC-SA 4.0.}}
 groups  {Guides Reference}
 pages {
@@ -36,6 +40,7 @@ pages {
     docs/guides/style.md
     docs/guides/gallery.md
     docs/guides/search.md
+    docs/guides/make-widget.md
     docs/guides/extend-search.md
     docs/guides/check.md
     docs/guides/deploy.md
