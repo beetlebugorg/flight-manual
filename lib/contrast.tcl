@@ -78,3 +78,21 @@ proc fm::contrast::check {css} {
     }
     return $out
 }
+
+# The size in px of the font of the rule `.code-label` (the title of a
+# code block) of a style sheet, with 16 px for 1rem, or "" when the sheet
+# has no such rule or size.
+proc fm::contrast::labelsize {css} {
+    if {![regexp {(?:^|\n)\.code-label\s*\{([^\}]*)\}} $css -> body]} { return "" }
+    if {![regexp {font-size:\s*([0-9.]+)(rem|px)} $body -> n unit]} { return "" }
+    return [expr {$unit eq "rem" ? $n * 16 : $n}]
+}
+
+# The messages of a title of a code block with a font under 12 px.
+proc fm::contrast::labelfaults {css where} {
+    set px [labelsize $css]
+    if {$px ne "" && $px < 12} {
+        return [list "$where: .code-label has a font of $px px: must be 12 px or more"]
+    }
+    return {}
+}

@@ -134,7 +134,7 @@ pre { overflow-x: auto; margin: 1.25rem 0 1.5rem; padding: .9rem 1.1rem; color: 
 code { font-family: var(--mono); font-size: .82em; hyphens: none; }
 
 /* The caption of a code block with a title: a small tab on the block. */
-.code-label { display: table; margin: 1rem 0 0; padding: .15rem .7rem; color: var(--muted); background: var(--code-bg); border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; font: .74rem/1.4 var(--mono); }
+.code-label { display: table; margin: 1rem 0 0; padding: .15rem .7rem; color: var(--muted); background: var(--code-bg); border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; font-family: var(--mono); font-size: .8rem; line-height: 1.4; }
 .code-label + pre { margin-top: 0; border-top-left-radius: 0; }
 :not(pre) > code { padding: .08em .3em; background: var(--code-bg); border-radius: 3px; }
 .tok-c { color: var(--tok-c); font-style: italic; }
