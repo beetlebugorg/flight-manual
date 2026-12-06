@@ -1,0 +1,130 @@
+# The tree of text to UI for complex windows (lib/text2ui/tree/): the
+# lexicon, the build of mentions, the emitter, and the parser.
+source [file join [file dirname [info script]] helpers.tcl]
+foreach f {lex} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
+foreach f {lex tree emit} {source [file join [file dirname [info script]] .. lib text2ui tree $f.tcl]}
+
+# A mention with the default keys.
+proc M {id kind args} {
+    dict merge [dict create id $id kind $kind texts {} count {} place {} parent root] $args
+}
+
+# The four requests of the design page, as mentions.
+set t2tCases {
+    login {
+        {M 1 form texts login}
+        {M 2 entry texts {username password} count 2 parent 1}
+        {M 3 checkbutton texts {{remember me}} parent 1}
+        {M 4 button texts {{Sign in} Cancel} place {bottom right} parent 1}
+    }
+    settings {
+        {M 1 window texts settings}
+        {M 2 tabs parent 1}
+        {M 3 "" texts General parent 2}
+        {M 4 "" texts Advanced parent 2}
+        {M 5 combobox texts theme parent {ref General}}
+        {M 6 spinbox texts {{font size}} parent {ref General}}
+    }
+    toolbar {
+        {M 1 toolbar}
+        {M 2 "" texts Open parent 1}
+        {M 3 "" texts Save parent 1}
+        {M 4 entry texts search place right parent 1}
+        {M 5 listbox place left}
+        {M 6 text place fill}
+    }
+    player {
+        {M 1 canvas place left}
+        {M 2 label texts {title artist}}
+        {M 3 scale}
+        {M 4 button texts {play pause next}}
+    }
+    editor {
+        {M 1 menubar}
+        {M 2 "" texts File parent 1}
+        {M 3 "" texts Edit parent 1}
+        {M 4 "" texts Open parent {ref File}}
+        {M 5 "" texts Quit parent {ref File}}
+        {M 6 text place fill}
+        {M 7 label texts Ready place bottom}
+    }
+}
+proc t2tCase {name} {
+    t2t::build [lmap m [dict get $::t2tCases $name] {eval $m}]
+}
+
+test text2tree-1 {the kinds of phrases, with plurals, typos, and the words of the other path} -body {
+    lmap p {buttons {text area} dropdwon {check boxes} toolbar {menu bar} {tick box} sliders btn} {t2t::kindOf $p 1}
+} -result {{button 1} {text 0} {combobox 0} {checkbutton 1} {toolbar 0} {menubar 0} {checkbutton 0} {scale 1} {button 0}}
+
+test text2tree-2 {the places and the counts} -body {
+    list [t2t::placeOf {at the bottom right}] [t2t::placeOf {on the left}] [t2t::placeOf {filling the rest}] \
+        [t2t::placeOf {on teh rigth}] [t2t::countOf three] [t2t::countOf 2]
+} -result {{bottom right} left fill right 3 2}
+
+test text2tree-3 {a login form} -body {
+    t2tCase login
+} -result {window -t Login {form {entry -t Username} {password -t Password}} {checkbutton -t {Remember me}} {buttons -place end -align right {button -t {Sign in}} {button -t Cancel}}}
+
+test text2tree-4 {a settings window with tabs and a reference to a tab} -body {
+    t2tCase settings
+} -result {window -t Settings {tabs {tab -t General {form {combobox -t Theme} {spinbox -t {Font size}}}} {tab -t Advanced}}}
+
+test text2tree-5 {a toolbar, a list on the left, and a text that fills the rest} -body {
+    t2tCase toolbar
+} -result {window {toolbar {button -t Open} {button -t Save} {entry -t Search -place end}} {row -place fill listbox {text -place fill}}}
+
+test text2tree-6 {a player: a picture on the left and a column of the rest} -body {
+    t2tCase player
+} -result {window {row -place fill canvas {col -place fill {label -t Title} {label -t Artist} scale {buttons {button -t Play} {button -t Pause} {button -t Next}}}}}
+
+test text2tree-7 {menus with items, and a label at the bottom} -body {
+    t2tCase editor
+} -result {window {menubar {menu -t File {item -t Open} {item -t Quit}} {menu -t Edit}} {text -place fill} {label -t Ready -place end}}
+
+test text2tree-8 {the code of a tree parses back to the tree} -body {
+    lmap name [dict keys $t2tCases] {
+        set tree [t2tCase $name]
+        expr {[t2t::parse [t2t::emit $tree]] eq $tree}
+    }
+} -result {1 1 1 1 1}
+
+test text2tree-9 {the code of a login form} -body {
+    t2t::emit [t2tCase login]
+} -result {wm title . Login
+ttk::frame .f1
+ttk::entry .f1.e1
+ttk::entry .f1.pw2 -show *
+ttk::label .f1.l1 -text Username
+grid .f1.l1 .f1.e1 -sticky we -padx 4 -pady 2
+ttk::label .f1.l2 -text Password
+grid .f1.l2 .f1.pw2 -sticky we -padx 4 -pady 2
+grid columnconfigure .f1 1 -weight 1
+set ::v1 0
+ttk::checkbutton .cb2 -text {Remember me} -variable ::v1
+ttk::frame .bb3
+ttk::button .bb3.b1 -text {Sign in}
+ttk::button .bb3.b2 -text Cancel
+pack .bb3.b2 -side right -padx 4 -pady 4
+pack .bb3.b1 -side right -padx 4 -pady 4
+pack .f1 -side top -fill x -padx 8 -pady 4
+pack .cb2 -side top -anchor w -padx 8 -pady 4
+pack .bb3 -side bottom -fill x -padx 8 -pady 4}
+
+test text2tree-10 {an edit of a text in the code gives the edited tree} -body {
+    set code [string map {{-text Save} {-text {Save all}}} [t2t::emit [t2tCase toolbar]]]
+    t2t::parse $code
+} -result {window {toolbar {button -t Open} {button -t {Save all}} {entry -t Search -place end}} {row -place fill listbox {text -place fill}}}
+
+test text2tree-11 {code out of the grammar gives an error} -body {
+    list [catch {t2t::parse "button .x -text Hi\npack .x"} e] $e [catch {t2t::parse "proc p {} {}"}]
+} -result {1 {not a command of the grammar: button} 1}
+
+test text2tree-12 {a mention that does not fit gives an error} -body {
+    list [catch {t2t::build [list [M 1 button texts Go] [M 2 label texts Hi parent 1]]} e] $e \
+        [catch {t2t::build [list [M 1 label parent {ref Nowhere}]]} e] $e
+} -result {1 {label inside the leaf button} 1 {a reference names no node}}
+
+test text2tree-13 {the shape of a tree has no text} -body {
+    t2t::shape [t2tCase settings]
+} -result {window {tabs {tab {form combobox spinbox}} tab}}
