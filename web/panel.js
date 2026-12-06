@@ -21,12 +21,12 @@
 //
 // The loader also gives the services that the sandbox of ztcl does not
 // have: Ctrl+Enter or Cmd+Enter opens the selected result in a new tab,
-// a button with data-fm-copy copies its value to the clipboard (also the
-// key "c" in the pane, and Ctrl+C or Cmd+C in the field with no selected
-// text), Right with the caret at the end of the field calls
-// fm::panel::intoPane, Tab calls fm::panel::accept (the ghost of the
-// field or a filter row), Backspace with the caret at the start of the
-// field calls fm::panel::unpill, and a change of the width of the screen calls
+// a button with data-fm-copy copies its value to the clipboard (also
+// Ctrl+C or Cmd+C in the field with no selected text), Right with the
+// caret at the end of the field calls fm::panel::intoPane, Tab calls
+// fm::panel::accept (the ghost of the field or a filter row), Backspace
+// with the caret at the start of the field calls fm::panel::unpill, and
+// a change of the width of the screen calls
 // fm::panel::narrow. It also puts the panel below the field and inside
 // the window, and on the search page puts the query in the URL from the
 // attribute data-fm-url of #fm-page.
@@ -187,11 +187,6 @@ function onKey(e) {
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.("#fm-panel [data-fm-copy], #fm-page [data-fm-copy]");
   if (b) { e.preventDefault(); copy(b); }
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "c" && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.closest?.("#fm-pane, .fm-fold") && !typing(e.target)) {
-    if (copy(e.target.closest("#fm-pane, .fm-fold").querySelector("[data-fm-copy]"))) e.preventDefault();
-  }
 });
 
 if (field && !page) {

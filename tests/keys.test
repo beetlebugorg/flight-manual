@@ -1,0 +1,58 @@
+# No key of a single letter has a binding on a page: a letter that the
+# reader types always goes to the field that has the focus. This test
+# reads each script of the browser (web/, style/, styles/, templates/,
+# but not the copy of ztcl in web/ztcl/) and fails on a line that
+# compares a key with one letter, or a -prevent list with one letter,
+# with no Ctrl or Meta on the line.
+source [file join [file dirname [info script]] helpers.tcl]
+
+proc keysFiles {root} {
+    set out {}
+    set dirs [list [file join $root web] [file join $root style] [file join $root styles] [file join $root templates]]
+    while {[llength $dirs]} {
+        set dirs [lassign $dirs d]
+        if {[file tail $d] eq "ztcl" && [file tail [file dirname $d]] eq "web"} continue
+        foreach f [glob -nocomplain -directory $d *] {
+            if {[file isdirectory $f]} { lappend dirs $f } elseif {[file extension $f] in {.js .mjs .tcl .html}} { lappend out $f }
+        }
+    }
+    lsort $out
+}
+
+proc keysBare {line} {
+    # A test that a modifier is up does not count: "!e.ctrlKey", "$mods eq {}".
+    regsub -all {!\s*e\.(ctrl|meta|alt)Key|\$mods\s+eq\s+(""|\{\})} $line "" line
+    if {[regexp -nocase {ctrl|meta|\mmods\M} $line]} { return 0 }
+    expr {[regexp {\m(e\.key|key|k)(\.toLowerCase\(\))?\s*===?\s*["'][A-Za-z]["']} $line] ||
+        [regexp {\$key\]?\s+(eq|==)\s+"?[A-Za-z]"?(\s|\}|\))} $line] ||
+        [regexp {tolower \$key\]\s+eq\s+"?[A-Za-z]"?(\s|\}|\))} $line] ||
+        [regexp {\-prevent\s+\{[^\}]*(^|\s|\{)[A-Za-z](\s|\})} $line]}
+}
+
+test keys-1 {the check finds a binding of a bare letter} -body {
+    lmap l {
+        {if (e.key === "k") open();}
+        {if {[string tolower $key] eq "k"} { focus }}
+        {dom on $b keydown {x %key} -prevent {/ k}}
+        {const ctrlK = k === "k" && (e.ctrlKey || e.metaKey);}
+        {dom on $b keydown {x %key} -prevent {/ Ctrl+k Meta+k}}
+        {if {$key eq "Enter"} {light}}
+        {if (e.key === "c" && !e.ctrlKey && !e.metaKey) copy();}
+        {if {$key eq "j" && $mods eq ""} {down}}
+    } { keysBare $l }
+} -result {1 1 1 0 0 0 1 1}
+
+test keys-2 {no script of a page binds a key of a single letter} -body {
+    set root [file dirname [file dirname [file normalize [info script]]]]
+    set bad {}
+    foreach f [keysFiles $root] {
+        set fh [open $f r]
+        set n 0
+        foreach line [split [read $fh] \n] {
+            incr n
+            if {[keysBare $line]} { lappend bad "[string range $f [string length $root]+1 end]:$n" }
+        }
+        close $fh
+    }
+    set bad
+} -result {}

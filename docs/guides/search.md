@@ -21,14 +21,14 @@ The keyboard does each step. No mouse is necessary:
 
 | Key | What it does |
 |---|---|
-| `/`, Ctrl+K, Cmd+K | Puts the focus in the field from each page. |
+| `/` outside a text field, Ctrl+K, Cmd+K | Puts the focus in the field from each page. No other key of the page has a binding, and a letter always goes to the field that has the focus. |
 | Down, Up, Ctrl+N, Ctrl+P | Selects the next or the previous result. The list scrolls to keep it in view. |
 | Home, End, Page Down, Page Up | Selects the first or the last result, or the result 5 down or up. |
 | Tab, Shift+Tab | Selects the first result of the next or the previous group. |
 | Enter | Opens the selected result, or the search page `search/?q=...` with no result. |
 | Ctrl+Enter, Cmd+Enter | Opens the selected result in a new tab. |
 | Right, at the end of the text | Puts the focus in the pane. There, Tab moves through its parts, and Left or Escape goes back to the field. |
-| `c` in the pane, Ctrl+C in the field with no selected text | Copies the example of the pane. The button Copy does the same. |
+| Ctrl+C in the field with no selected text | Copies the example of the pane. The button Copy does the same. |
 | Escape | Clears the field. A second Escape closes the panel and puts the focus back where it was. |
 
 The search page `search/` is the panel as a full page. It has the same engine and the same rows, with these differences:

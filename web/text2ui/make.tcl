@@ -112,8 +112,11 @@ proc t2u::web::preview {el r query} {
     dom attr $live role img
     dom attr $live aria-label "The widget, drawn by ztk"
     dom attr $live data-t2u-code $code
-    # The widget waits in the dark for Enter (lamp.tcl).
-    dom attr $live data-t2u-lamp dark
+    # The widget waits in the dark for Enter or a click (lamp.tcl), until
+    # the first light of the page; after that, each widget is lit.
+    variable litOnce
+    dom attr $live data-t2u-lamp [expr {$litOnce ? "lit" : "dark"}]
+    dom on $live click [list t2u::web::lightDark $live]
     dom on $ta input [list t2u::web::edit $live %value]
     # The chips: the program and a second program that is close.
     set alts [regexp -all -inline {\{"describe":"((?:[^"\\]|\\.)*)","probability":([0-9.]+),"code":"((?:[^"\\]|\\.)*)"\}} $json]
@@ -143,6 +146,12 @@ proc t2u::web::preview {el r query} {
     dom append $grid $ta
     dom append $grid $live
     dom append $el $grid
+    if {!$litOnce} {
+        set h [dom create p]
+        dom class $h add t2u-hint
+        dom text $h "Press Enter to light it, or click the widget."
+        dom append $el $h
+    }
     set d [dom create details]
     set s [dom create summary]
     dom text $s "The JSON of the request"
@@ -168,9 +177,20 @@ proc t2u::web::pick {bs b ta live code} {
 # each Enter. The counter makes each Enter a new value of the attribute.
 proc t2u::web::light {live} {
     variable lights
+    variable litOnce
     if {$live eq ""} return
     dom attr $live data-t2u-lamp go:[incr lights]
+    set litOnce 1
+    foreach h [dom queryAll [dom query body] .t2u-hint] {dom remove $h}
 }
+
+# A click on the widget in the dark lights it. A click on a lit widget
+# goes to the widget.
+proc t2u::web::lightDark {live} {
+    if {[dom attr $live data-t2u-lamp] eq "dark"} {light $live}
+}
+
+namespace eval t2u::web {variable litOnce 0}
 
 # Enter on the result "Make" of the panel (fm::panel::enter).
 proc t2u::web::enterMake {r query} {

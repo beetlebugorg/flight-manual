@@ -79,7 +79,7 @@ With no part of the page, as on a site that writes its own index, the defaults o
 - `command`, `subcommand`, and `option`: the usage line, and the `data` of the entry as a terminal. A `data` of the form `CODE => RESULT` shows the code after a prompt, and the result below it.
 - Each other kind: a snippet of the text of the page with the match marked, and the `data` of the entry as a code block. The build puts the first code block of each page and section in its `data`.
 
-`fm::panel::codeBlock EL TEXT ?TERM? ?OUT?` adds a code block with a button Copy to EL, as a terminal with TERM 1. A button with the attribute `data-fm-copy` copies the value of the attribute, and the key `c` in the pane copies the first one. Give each part that the reader can use a place in the order of Tab, such as `tabindex 0`, so that the keyboard reaches it.
+`fm::panel::codeBlock EL TEXT ?TERM? ?OUT?` adds a code block with a button Copy to EL, as a terminal with TERM 1. A button with the attribute `data-fm-copy` copies the value of the attribute. Give each part that the reader can use a place in the order of Tab, such as `tabindex 0`, so that the keyboard reaches it.
 
 This preview shows the data of an entry of the kind `recipe` as a code block, and a line below it:
 

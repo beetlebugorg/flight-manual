@@ -9,7 +9,8 @@
 #
 #   t2u_lamp::show MODE CALM
 #
-# MODE is dark (the widget unlit, before Enter), go (the scene, about
+# MODE is dark (the widget unlit, before Enter, with the lamplighter at
+# the left edge), go (the scene, about
 # 1.4 s), or lit (no scene). With CALM 1 (prefers-reduced-motion) there
 # is no walk: he stands beside the widget, and the night fades in 0.25 s.
 # A click or a key ends the scene at once. The scene draws on a canvas
@@ -62,14 +63,17 @@ proc t2u_lamp::show {mode calm} {
     set W [winfo width .]; set H [winfo height .]
     set c .t2u_lamp
     $c create rectangle -2 -2 [expr {$W + 2}] [expr {$H + 2}] -width 0 -fill ${night}d0 -tags night
-    # In the dark, the canvas stays: a click on the widget does nothing
-    # until Enter lights it.
-    if {$mode eq "dark"} return
     lassign [box] x0 y0 x1 y1
     set ground [expr {min($H - 6, $y1 + 30 * $k)}]
     set stand [expr {max(12 * $k, $x0 - 12 * $k)}]
     set st [dict create W $W x0 $x0 y0 $y0 x1 $x1 y1 $y1 ground $ground]
     makeHero
+    # In the dark, the canvas stays, and the lamplighter waits at the left
+    # edge with his pole down: Enter or a click on the box lights it.
+    if {$mode eq "dark"} {
+        pose [expr {9 * $k}] down
+        return
+    }
     bind $c <Button-1> t2u_lamp::finish
     bind all <Key> t2u_lamp::finish
     focus $c
