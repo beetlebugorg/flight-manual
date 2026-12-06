@@ -30,7 +30,7 @@ if [ -f tools/site-prepare.tcl ]; then
     exec zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package tools/site-prepare.tcl "$out"
 fi
 rm -rf "$out"
-mkdir -p "$out/looks" "$out/shots" "$out/sheets"
+mkdir -p "$out/looks" "$out/shots" "$out/sheets" "$out/why"
 exe=zig-out/bin/ztk
 "$exe" --headless --allow interp,exec tools/refdoc.tcl pages "$out/pages.json"
 "$exe" --headless --allow interp,exec tools/refdoc.tcl looks "$out/looks.txt"

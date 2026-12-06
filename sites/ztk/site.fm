@@ -66,5 +66,6 @@ assets {
     zig-out/fm/samples       assets/samples
     zig-out/fm/shots         assets/shots
     zig-out/fm/sheets        assets/sheets
+    zig-out/fm/why           assets/why
     docs/site/api.json       ""
 }
