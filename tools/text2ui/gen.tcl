@@ -1,0 +1,322 @@
+# SPDX-License-Identifier: MIT
+#
+# The synthetic data of text to UI. Each example is a request made from
+# pieces of phrases, with the tag of each token and the gold program.
+# Each pool of pieces is split in two: the train pieces and the held-out
+# pieces. A train example uses only train pieces and train texts. A
+# held-out example uses at least one held-out piece, and its texts come
+# from a separate list, so the test measures phrasings and words that
+# the model and the rules never saw.
+
+namespace eval gen {
+    variable seed 1
+    # Pools: each entry is a phrase with the slots {K} {T} {C} {S} {B}.
+    variable frames {
+        {make me X} {make X} {create X} {i want X} {i need X} {give me X}
+        {show me X} {show X} {add X} {build X} {draw X} {can you make X}
+        {please make X} {X please} {X} {put X} {i'd like X} {generate X}
+        {render X} {place X} {could you create X} {make a window with X}
+        {i want to see X} {display X} {let me have X} {new X} {make me X please}
+        {we need X} {how about X} {mock up X}
+    }
+    variable texts {
+        {that says T} {saying T} {with the word T} {with the words T}
+        {with the text T} {labeled T} {labelled T} {called T} {named T}
+        {reading T} {that reads T} {with T on it} {with T written on it}
+        {T} {with the label T} {with caption T} {showing T} {displaying T}
+        {that shows T} {with text T} {titled T} {that has T on it}
+        {with the title T} {which says T} {marked T} {with T in it}
+    }
+    # Color, size, and weight before the kind, or after the widget.
+    variable colorPre {{C} {C colored} {C coloured} {bright C} {C color}}
+    variable colorPost {{in C} {colored C} {that is C} {with a C background}
+        {in the color C} {and make it C} {, C} {painted C} {with C color}
+        {in a C color} {make it C}}
+    variable sizePre {{S}}
+    variable sizePost {{that is S} {in a S size} {and make it S} {S size}}
+    variable weightPre {{B}}
+    variable weightPost {{in B} {with B text} {B text} {with a B font} {in B font}}
+    # The words of the slots.
+    variable kindW {
+        button {button button button btn {push button} pushbutton}
+        label {label label caption {text label}}
+        entry {entry {text field} {text box} textbox {input field} {input box} input field}
+        checkbutton {checkbox {check box} checkbutton {tick box}}
+        radiobutton {{radio button} radio radiobutton {option button}}
+        scale {slider scale {range slider}}
+    }
+    variable colorW {red orange yellow green teal blue purple pink gray grey
+        black white brown violet cyan crimson}
+    variable sizeW {big large huge giant small tiny little mini}
+    variable weightW {bold bold bolded heavy}
+    # A second widget after the first: R is the relation phrase that
+    # points back at the first widget. W is the second widget.
+    variable tails {
+        {and W R} {with W R} {, W R} {. put W R} {. add W R} {and put W R}
+        {plus W R} {and R W} {, R W} {. R , W} {then W R} {. also W R}
+        {and add W R} {and also W R} {, and W R}
+    }
+    variable relTail {
+        below {underneath {under it} {below it} {beneath it} {under that}
+            {below that} {at the bottom} {underneath it} below under
+            {right under it} {beneath} {under the first one} {down below}}
+        above {{above it} {on top of it} {over it} above {on top}
+            {above that} {over that} {on top of that} {up above}}
+        left {{to the left of it} {on the left} {left of it} {to its left}
+            {on its left} {to the left}}
+        right {{to the right of it} {next to it} {beside it} {on the right}
+            {to its right} {on its right} {to the right} {after it} {beside that}}
+    }
+    # A relation between the two widgets: W1 R W2. The value is the place
+    # of W2 next to W1.
+    variable relBetween {
+        below {above {on top of} over}
+        above {below under beneath underneath}
+        right {{to the left of} {left of}}
+        left {{to the right of} {right of}}
+    }
+    # The text of a second widget with no kind: the kind is label.
+    variable bareText {{the words T} {the word T} {the text T} {T} {some text T}
+        {the caption T} {text saying T} {the phrase T}}
+    variable trainTexts {
+        Action Save Cancel OK Submit Hello Start Stop Next Back Login
+        Logout Send Open Close Delete Edit Search Help Quit Accept Decline
+        Yes No Continue Retry Refresh Upload Download Print Share Settings
+        Menu Home Profile Play Pause Volume Name Email Password Username
+        {Sign in} {Sign up} {Log out} {Hello world} {Click me} {Press here}
+        {Go back} {Learn more} {Read more} {Try again} {Buy now} {Add item}
+        {Remember me} Agree Subscribe Notifications Brightness Speed Size
+        Welcome Status Ready Done Total Price Address City Phone Comment
+        apply cancel ok hi ok! {Save changes} {Dark mode} {Turn on}
+        Red Big {Blue team} Bold
+    }
+    variable testTexts {
+        foobar Launch Reset Confirm Proceed Finish Exit Toggle Enable
+        Disable Archive Export Import Rename Duplicate Sync Connect Count
+        {Play again} {Check out} {Open file} {Show more} {Get started}
+        {Sign out} {Join now} {Keep me posted} Temperature Brightness2
+        Score Level Username2 {Your name} Notes Feedback Greeting Hello!
+        Orders Inbox Draft baz qux zork {Green light} Small Tiny {Black box}
+        Accept? Ahoy Zoom Mute Volume2 {Next page} Recent Favorites
+    }
+}
+
+# A deterministic random stream (xorshift).
+proc gen::rand {} {
+    variable seed
+    set x $seed
+    set x [expr {($x ^ ($x << 13)) & 0xffffffff}]
+    set x [expr {$x ^ ($x >> 17)}]
+    set x [expr {($x ^ ($x << 5)) & 0xffffffff}]
+    set seed $x
+    expr {$x / 4294967296.0}
+}
+proc gen::pick {l} {lindex $l [expr {int([rand] * [llength $l])}]}
+proc gen::chance {p} {expr {[rand] < $p}}
+
+# The split of a pool: the entries at index i with i % 3 == 2 are the
+# held-out entries. hold is 0 for the train entries, 1 for any entry.
+proc gen::pool {l} {
+    variable mode
+    variable usedHeld
+    if {$mode eq "train"} {
+        set out {}
+        set i 0
+        foreach e $l {if {$i % 3 != 2} {lappend out $e}; incr i}
+        return [pick $out]
+    }
+    set i [expr {int([rand] * [llength $l])}]
+    if {$i % 3 == 2} {set usedHeld 1}
+    lindex $l $i
+}
+
+# The tokens and tags of a phrase with slots. Slot values are lists of
+# words. tagged is a dict of slot -> {words tag}.
+proc gen::fill {phrase slots} {
+    set out {}
+    foreach tok [t2u::tokens $phrase] {
+        if {[dict exists $slots $tok]} {
+            lassign [dict get $slots $tok] words tag
+            foreach w $words {lappend out [list $w $tag]}
+        } else {
+            lappend out [list $tok O]
+        }
+    }
+    return $out
+}
+
+# The phrase of one widget. spec has kind (or "" for a bare text), text,
+# color, size, weight, and the surface words of each slot.
+proc gen::widgetPhrase {n spec} {
+    variable texts; variable colorPre; variable colorPost; variable sizePre
+    variable sizePost; variable weightPre; variable weightPost; variable bareText
+    dict with spec {}
+    set textSlot [list $textW T$n]
+    if {$quote && $textW ne ""} {set textSlot [list [list \" {*}$textW \"] T$n]}
+    if {$kindW eq ""} {
+        set p [gen::fill [pool $bareText] [dict create T $textSlot]]
+        # A bare text can have a color after it.
+        if {$colorW ne ""} {
+            lappend p {*}[gen::fill [pool $colorPost] [dict create C [list $colorW C$n]]]
+        }
+        set p [lmap t $p {if {[lindex $t 0] eq "\""} {list \" O} else {set t}}]
+        return [mark $n $p]
+    }
+    set pre {}
+    set post {}
+    # The order of the adjectives: size, weight, color.
+    if {$sizeW ne ""} {
+        if {[chance 0.6]} {lappend pre [gen::fill [pool $sizePre] [dict create S [list $sizeW S$n]]]} else {
+            lappend post [gen::fill [pool $sizePost] [dict create S [list $sizeW S$n]]]}
+    }
+    if {$weightW ne ""} {
+        if {[chance 0.5]} {lappend pre [gen::fill [pool $weightPre] [dict create B [list $weightW B$n]]]} else {
+            lappend post [gen::fill [pool $weightPost] [dict create B [list $weightW B$n]]]}
+    }
+    if {$colorW ne ""} {
+        if {[chance 0.6]} {lappend pre [gen::fill [pool $colorPre] [dict create C [list $colorW C$n]]]} else {
+            lappend post [gen::fill [pool $colorPost] [dict create C [list $colorW C$n]]]}
+    }
+    set art [pool {a a a an one {} the}]
+    if {$art eq "an" && ![regexp {^[aeiou]} [lindex $pre 0 0 0][lindex $kindW 0]]} {set art a}
+    set out {}
+    foreach a $art {lappend out [list $a O]}
+    foreach p $pre {lappend out {*}$p}
+    foreach w $kindW {lappend out [list $w K$n]}
+    set tp {}
+    if {$textW ne ""} {set tp [gen::fill [pool $texts] [dict create T $textSlot]]}
+    # The text before or after the post adjectives.
+    if {[chance 0.5]} {set parts [list $tp {*}$post]} else {set parts [list {*}$post $tp]}
+    foreach p $parts {lappend out {*}$p}
+    mark $n [lmap t $out {if {[lindex $t 0] eq "\""} {list \" O} else {set t}}]
+}
+
+# The first token of the phrase of the second widget gets a third item 1.
+proc gen::mark {n p} {
+    if {$n == 2 && [llength $p]} {lset p 0 [list {*}[lrange [lindex $p 0] 0 1] 1]}
+    return $p
+}
+
+# A made-up text of 1 to 3 words, for the train data: so the model
+# learns to copy a text from its place, and not from its word.
+proc gen::madeText {} {
+    set cons {b c d f g h j k l m n p r s t v w z br st tr pl}
+    set vow {a e i o u}
+    set words {}
+    set n [pick {1 1 1 1 2 2 2 3}]
+    for {set i 0} {$i < $n} {incr i} {
+        set w ""
+        set syl [pick {1 2 2 3}]
+        for {set j 0} {$j < $syl} {incr j} {append w [pick $cons][pick $vow]}
+        if {[chance 0.4]} {append w [pick {n r s t l}]}
+        if {[t2u::kindOf $w] ne "" || [t2u::colorOf $w] ne "" || [t2u::sizeOf $w] ne ""} {set w ${w}x}
+        set c [rand]
+        if {$c < 0.55} {set w [string totitle $w]} elseif {$c < 0.65} {set w [string toupper $w]}
+        if {[chance 0.05]} {append w [pick {! ? 2 1}]}
+        lappend words $w
+    }
+    return $words
+}
+
+# A random widget spec and its gold widget.
+proc gen::spec {second} {
+    variable kindW; variable colorW; variable sizeW; variable weightW
+    variable mode; variable trainTexts; variable testTexts
+    set tl [expr {$mode eq "train" ? $trainTexts : $testTexts}]
+    set bare [expr {$second && [chance 0.4]}]
+    set kind [expr {$bare ? "label" : [pick [dict keys $kindW]]}]
+    if {!$bare && [chance 0.3]} {set kind button}
+    set kw [expr {$bare ? "" : [pool [dict get $kindW $kind]]}]
+    set textW [expr {($bare || [chance 0.9]) ? [pick $tl] : ""}]
+    if {$textW ne "" && $mode eq "train" && [chance 0.5]} {set textW [madeText]}
+    set cw [expr {[chance [expr {$second ? 0.3 : 0.55}]] ? [pool $colorW] : ""}]
+    set sw [expr {!$bare && [chance 0.2] ? [pool $sizeW] : ""}]
+    set bw [expr {!$bare && [chance 0.15] ? [pool $weightW] : ""}]
+    set quote [chance 0.25]
+    set gold [t2u::widget kind $kind text [join $textW] color [t2u::colorOf $cw] \
+        size [expr {$sw eq "" ? "normal" : [t2u::sizeOf $sw]}] \
+        weight [expr {$bw eq "" ? "normal" : "bold"}]]
+    list [dict create kindW $kw textW $textW colorW $cw sizeW $sw weightW $bw quote $quote] $gold
+}
+
+# One typo in a word of 4 letters or more that is not a text.
+proc gen::typo {toks} {
+    set idx {}
+    set i 0
+    foreach t $toks {
+        if {[string length [lindex $t 0]] >= 4 && ![string match T* [lindex $t 1]]} {lappend idx $i}
+        incr i
+    }
+    if {![llength $idx]} {return $toks}
+    set i [pick $idx]
+    set w [lindex $toks $i 0]
+    set n [string length $w]
+    set p [expr {1 + int([rand] * ($n - 1))}]
+    switch [pick {del ins swap sub}] {
+        del {set w [string replace $w $p $p]}
+        ins {set w [string range $w 0 $p-1][pick {a e i o r s t n}][string range $w $p end]}
+        swap {if {$p < $n - 1} {set w [string range $w 0 $p-1][string index $w $p+1][string index $w $p][string range $w $p+2 end]}}
+        sub {set w [string replace $w $p $p [pick {a e i o r s t n l}]]}
+    }
+    lset toks $i 0 $w
+    return $toks
+}
+
+proc gen::reltag {rel} {dict get {below RB above RA left RL right RR} $rel}
+
+# One example: {tokens tags rel program starts}. The tags are the
+# slots with the number of the widget (K1, T2, ...), or a relation tag. mode is train or test.
+proc gen::example {m} {
+    variable mode $m; variable usedHeld 0
+    variable frames; variable tails; variable relTail; variable relBetween
+    while 1 {
+        set usedHeld 0
+        lassign [spec 0] s1 g1
+        set g2 ""
+        set rel none
+        if {[chance 0.6]} {
+            lassign [spec 1] s2 g2
+            set rel [pick {below below below above left right}]
+            if {[dict get $s2 kindW] ne "" && [chance 0.25] && [dict exists $relBetween $rel]} {
+                # W1 R W2
+                set body [widgetPhrase 1 $s1]
+                foreach w [pool [dict get $relBetween $rel]] {lappend body [list $w [reltag $rel]]}
+                lappend body {*}[widgetPhrase 2 $s2]
+            } else {
+                set body [widgetPhrase 1 $s1]
+                set tail [pool $tails]
+                set rp [pool [dict get $relTail $rel]]
+                foreach t [t2u::tokens $tail] {
+                    switch -- $t {
+                        W {lappend body {*}[widgetPhrase 2 $s2]}
+                        R {foreach w [t2u::tokens $rp] {lappend body [list $w [reltag $rel]]}}
+                        default {lappend body [list $t O]}
+                    }
+                }
+            }
+        } else {
+            set body [widgetPhrase 1 $s1]
+        }
+        set frame [pool $frames]
+        set toks {}
+        foreach t [t2u::tokens $frame] {
+            if {$t eq "X"} {lappend toks {*}$body} else {lappend toks [list $t O]}
+        }
+        if {[chance 0.15]} {set toks [typo $toks]}
+        if {[chance 0.1]} {set toks [typo $toks]}
+        if {$m eq "test" && !$usedHeld} continue
+        break
+    }
+    set words [lmap t $toks {lindex $t 0}]
+    set tags [lmap t $toks {lindex $t 1}]
+    set starts [lmap t $toks {expr {[lindex $t 2] eq "1"}}]
+    list $words $tags $rel [t2u::canon $g1 $g2 $rel] $starts
+}
+
+# The text of a request from its tokens.
+proc gen::text {words} {
+    set s [join $words " "]
+    regsub -all { ([.,;:])} $s {\1} s
+    regsub -all {" ([^"]*) "} $s {"\1"} s
+    return $s
+}

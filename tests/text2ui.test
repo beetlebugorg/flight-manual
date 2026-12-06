@@ -1,0 +1,31 @@
+# The program, the code, and the rules of text to UI (lib/text2ui/).
+source [file join [file dirname [info script]] helpers.tcl]
+foreach f {lex rules} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
+
+test text2ui-1 {the tokens keep quoted words and split marks} -body {
+    t2u::tokens {a button 'Go' and "Sign up".}
+} -result {a button {"} Go {"} and {"} Sign up {"} .}
+
+test text2ui-2 {a widget above the first one comes first in the window} -body {
+    t2u::progString [t2u::canon [t2u::widget kind button text Go] [t2u::widget text Hi] above]
+} -result {col: label text=Hi | button text=Go}
+
+test text2ui-3 {the code of a program} -body {
+    t2u::code [t2u::canon [t2u::widget kind entry text Name size large weight bold] \
+        [t2u::widget kind scale text Level color teal] right]
+} -result {entry .w1 -font {TkDefaultFont 20 bold}
+.w1 insert 0 Name
+scale .w2 -label Level -orient horizontal -background #0d9488
+pack .w1 .w2 -side left -padx 8 -pady 4}
+
+test text2ui-4 {the rules parse the request of the design page} -body {
+    t2u::progString [t2u::rules::parse {make me a blue button with the word Action and the words foobar underneath}]
+} -result {col: button text=Action color=blue | label text=foobar}
+
+test text2ui-5 {a typo of a closed word is one edit} -body {
+    list [t2u::kindOf buton] [t2u::colorOf bleu] [t2u::kindOf {text feild}] [t2u::colorOf navy]
+} -result {button blue entry {}}
+
+test text2ui-6 {the JSON of a result} -body {
+    t2u::json [t2u::canon [t2u::widget kind label text {say "hi"}] "" none] 0.5 {zork}
+} -result {{"program":{"layout":"single","widgets":[{"kind":"label","text":"say \"hi\"","color":"","size":"normal","weight":"normal"}]},"code":"label .w1 -text {say \"hi\"}\npack .w1 -side top -padx 8 -pady 4","confidence":0.500,"unknown_words":["zork"]}}
