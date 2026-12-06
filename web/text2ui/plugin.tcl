@@ -8,8 +8,9 @@
 # It needs "panel 1". The hook searchext copies the parser of
 # lib/text2ui/ and web/text2ui/make.tcl into assets/t2u/, and the panel
 # runs them after its own files. A site with the file text2ui-model.b64
-# (the base64 of a model of "text2ui.tcl train", made with
-# "text2ui.tcl export") and the capability file gets the search decoder
+# next to its site file or at the top of its source folder (the base64
+# of a model of "text2ui.tcl train", made with "text2ui.tcl export")
+# and the capability file gets the search decoder
 # in a build of ztcl with ztcl::tensor; else the panel uses the rules.
 # The fence make-widget puts the same box on a page. The hook head adds web/text2ui/live.js and make.css. live.js draws the
 # code with the WebAssembly build of ztk of the site: play/ztk.js and
@@ -26,9 +27,16 @@ proc searchext {} {
     lappend copy fm:web/text2ui/make.tcl assets/t2u/make.tcl \
         fm:web/text2ui/live.js assets/t2u/live.js fm:web/text2ui/lamp.tcl assets/t2u/lamp.tcl fm:web/text2ui/make.css assets/t2u/make.css
     set data {}
-    if {[llength [info commands fm::kind]] && [fm::kind text2ui-model.b64] eq "file"} {
-        lappend copy site:text2ui-model.b64 assets/t2u/model.b64
-        lappend data {assets/t2u/model.b64 t2u::web::model}
+    # The model: text2ui-model.b64 next to the site file, or at the top
+    # of the source folder.
+    if {[llength [info commands fm::kind]]} {
+        foreach f {site:text2ui-model.b64 text2ui-model.b64} {
+            if {[fm::kind $f] eq "file"} {
+                lappend copy $f assets/t2u/model.b64
+                lappend data {assets/t2u/model.b64 t2u::web::model}
+                break
+            }
+        }
     }
     dict create tcl $tcl data $data copy $copy
 }

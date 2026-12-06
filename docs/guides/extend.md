@@ -45,7 +45,7 @@ A plugin runs in a safe child interpreter of Tcl. It has no `file`, no `exec`, n
 allow  file
 ```
 
-Then the plugin has `fm::read PATH`, `fm::files DIR`, and `fm::kind PATH`, for the paths below the source folder.
+Then the plugin has `fm::read PATH`, `fm::files DIR`, and `fm::kind PATH`, for the paths below the source folder. A path `site:PATH` is below the folder of the site file.
 
 An error of a plugin stops the build, with the name of the plugin and of the hook.
 
