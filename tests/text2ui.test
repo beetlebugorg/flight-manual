@@ -75,6 +75,19 @@ test text2ui-11 {a count of two makes two widgets, and more is out of scope} -se
         [lindex [t2u::scope::check {a button that says Open menu}] 0]
 } -result {{row: button color=red | button color=red} {I can make two buttons at most. Three buttons are not supported yet.} 1 ok}
 
+test text2ui-13 {with a model, make sends a count of two to the search} -setup {
+    foreach f {model search scope calib hybrid} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
+    rename t2u::search::parse t2u::search::parse0
+    proc t2u::search::parse {m t} {list [t2u::rules::parse $t] 1.0 {} {}}
+    set t2u::model fake
+} -body {
+    string match {*"layout":"row"*"supported":true*} [t2u::make {two green buttons side by side}]
+} -cleanup {
+    set t2u::model ""
+    rename t2u::search::parse {}
+    rename t2u::search::parse0 t2u::search::parse
+} -result 1
+
 test text2ui-12 {the shown confidence is the accuracy of its bin} -setup {
     source [file join [file dirname [info script]] .. lib text2ui calib.tcl]
 } -body {
