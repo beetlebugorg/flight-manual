@@ -76,6 +76,7 @@ proc t2u::make {text} {
     } else {
         set parse [list t2u::search::parse $model]
     }
+    set search::last {}
     lassign [scope::parse $parse $text] p conf unknown alts message
     if {$p eq ""} {
         return "\{\"program\":null,\"code\":\"\",\"confidence\":0.000,\"unknown_words\":\[\],\"describe\":\"\",\"alternatives\":\[\],\"supported\":false,\"message\":[jstr $message]\}"
@@ -87,5 +88,46 @@ proc t2u::make {text} {
         lappend aj "{\"describe\":[jstr $adesc],\"probability\":[format %.3f $apr],\"code\":[jstr [code $ap]]}"
     }
     set j [json $p $conf $unknown]
-    return "[string range $j 0 end-1],\"describe\":[jstr [search::describe $p]],\"alternatives\":\[[join $aj ,]\],\"supported\":true,\"message\":\"\"\}"
+    set wj [lmap x [words] {
+        lassign $x w r
+        string cat "{\"words\":" [jstr $w] ",\"role\":" [jstr $r] "}"
+    }]
+    return "[string range $j 0 end-1],\"words\":\[[join $wj ,]\],\"describe\":[jstr [search::describe $p]],\"alternatives\":\[[join $aj ,]\],\"supported\":true,\"message\":\"\"\}"
+}
+
+# What each word of the last request does, for the chips of a page: a
+# list of {words role}. The runs of one label of the search come first,
+# in the order of the request, and then the words of the options.
+proc t2u::words {} {
+    set out {}
+    lassign $search::last toks labels
+    set names {K kind T text C color S size B bold R place}
+    set run {}
+    set cur ""
+    foreach t [concat $toks {{}}] l [concat $labels F] {
+        set l [string index $l 0]
+        if {$l ne $cur || $l eq "F"} {
+            if {$cur ne "" && $cur ne "F" && [llength $run]} {
+                lappend out [list [joinText $run] [dict get $names $cur]]
+            }
+            set run {}
+            set cur $l
+        }
+        if {$l ne "F" && $t ne "\""} {lappend run $t}
+    }
+    set onames {look {classic look} show password width width lines lines range range
+        from minimum to maximum step step value value orient direction checked checked
+        values options disabled disabled padding padding mode busy}
+    set run {}
+    set cur ""
+    foreach x [concat $opts::found {{{} {}}}] {
+        lassign $x w k
+        if {$k ne $cur} {
+            if {$cur ne ""} {lappend out [list [joinText $run] [dict get $onames $cur]]}
+            set run {}
+            set cur $k
+        }
+        lappend run $w
+    }
+    return $out
 }

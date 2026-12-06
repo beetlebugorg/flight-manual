@@ -139,6 +139,24 @@ proc t2u::web::preview {el r query} {
         }
         dom append $el $row
     }
+    # The words: what each word of the request does ("blue: color").
+    set ws [regexp -all -inline {\{"words":"((?:[^"\\]|\\.)*)","role":"((?:[^"\\]|\\.)*)"\}} $json]
+    if {[llength $ws]} {
+        set ul [dom create ul]
+        dom class $ul add t2u-words
+        dom attr $ul aria-label "What each word does"
+        foreach {- w role} $ws {
+            set li [dom create li]
+            set b [dom create b]
+            dom text $b [unescape $w]
+            dom append $li $b
+            set sp [dom create span]
+            dom text $sp $role
+            dom append $li $sp
+            dom append $ul $li
+        }
+        dom append $el $ul
+    }
     dom append $grid $ta
     dom append $grid $live
     dom append $el $grid

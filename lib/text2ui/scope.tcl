@@ -97,7 +97,9 @@ proc t2u::scope::check {text} {
 # alternatives}. A request out of scope gives the program "" and the
 # message.
 proc t2u::scope::parse {parse text} {
-    lassign [check $text] kind a b
+    set parse [list t2u::opts::parse $parse]
+    # The words of the options are not things: "the image star".
+    lassign [check [t2u::joinText [lindex [t2u::opts::strip [t2u::tokens $text]] 0]]] kind a b
     switch -- $kind {
         out {return [list "" 0.0 {} {} $a]}
         twin {

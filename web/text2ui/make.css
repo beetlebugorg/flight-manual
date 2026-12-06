@@ -17,3 +17,6 @@
 .t2u-page, .t2u-page * { box-sizing: border-box; }
 .t2u-page { max-width: 100%; }
 .t2u-q, .t2u-make > * { min-width: 0; }
+.t2u-words { display: flex; flex-wrap: wrap; gap: .3rem; list-style: none; margin: 0 0 .6rem; padding: 0; font-size: .85em; }
+.t2u-words li { display: inline-flex; gap: .35rem; padding: .1rem .55rem; border-radius: 999px; background: #8882; }
+.t2u-words span { opacity: .75; }

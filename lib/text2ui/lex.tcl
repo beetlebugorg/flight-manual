@@ -5,7 +5,8 @@
 # and the ztk Tcl code of a program.
 #
 # A program has one widget, or two widgets and one relation. A widget
-# has the slots kind, text, color, size, and weight. The model and the
+# has the slots kind, text, color, size, and weight, and a dict of
+# options (the end of this file). The model and the
 # rules give a raw program {w1 w2 rel}: w1 and w2 are dicts in the
 # order of the request, and rel is the place of w2 next to w1 (below,
 # above, left, right, or none). canon turns it into the canonical
@@ -214,7 +215,9 @@ proc t2u::lookup {table phrase {flat 0}} {
     }
     foreach {w v} $pairs {if {$w eq $phrase} {return $v}}
     set n [string length $phrase]
-    if {$n >= 4} {
+    if {$phrase in $::t2u::realWords} {
+        # A real word that is one edit from a word of the lists.
+    } elseif {$n >= 4} {
         # One edit, or two for two long words.
         foreach {w v} $pairs {
             set lim [expr {$n >= 7 && [string length $w] >= 7 ? 2 : 1}]
@@ -241,6 +244,17 @@ proc t2u::lookup {table phrase {flat 0}} {
 # The lookups keep their answers, because a fuzzy match costs an edit
 # distance for each word of a list.
 namespace eval t2u {variable memo {}}
+
+# Real words of English that are one edit from a word of the lists
+# ("light" and "right", "bed" and "red"), so a fuzzy match skips them.
+namespace eval t2u {
+    variable realWords {light night might sight tight fight lights sold told
+        cold fold hold gold mold bride pride ride rid wide tide hide
+        lift lest best rest test west nest pest vest belt bell
+        fright freight weight height eight sign slim slip
+        sliver silver clear cleat smell smart start stark skill tin
+        bin pin win yell well sell tell cell fell dell hell jell}
+}
 proc t2u::memo {kind phrase script} {
     variable memo
     if {[dict exists $memo $kind $phrase]} {return [dict get $memo $kind $phrase]}
@@ -259,13 +273,20 @@ proc t2u::colorOf {phrase} {
 proc t2u::sizeOf {phrase} {memo size $phrase {lookup $::t2u::sizeWords $phrase 1}}
 proc t2u::weightOf {phrase} {memo weight $phrase {lookup $::t2u::weightWords $phrase 1}}
 
+# The value of a key of a dict, or a default.
+proc t2u::dget {d k default} {
+    if {[dict exists $d $k]} {return [dict get $d $k]}
+    return $default
+}
+
 # A widget dict with the default slots.
 proc t2u::widget {args} {
-    dict merge {kind label text "" color "" size normal weight normal} $args
+    dict merge {kind label text "" color "" size normal weight normal opts {}} $args
 }
 
 # The canonical program of a raw program {w1 w2 rel}.
 proc t2u::canon {w1 w2 rel} {
+    lassign [opts::attach $w1 $w2] w1 w2
     if {$w2 eq ""} {return [list single [list $w1]]}
     switch -- $rel {
         above {return [list col [list $w2 $w1]]}
@@ -285,50 +306,189 @@ proc t2u::progString {prog} {
             set v [dict get $w $k]
             if {$v ne "" && $v ne "normal"} {append s " $k=[list $v]"}
         }
+        foreach {k v} [dict get [opts::clean $w] opts] {append s " $k=[list $v]"}
         lappend parts $s
     }
     return "$layout: [join $parts { | }]"
 }
 
-# The ztk Tcl code of a program: one command for each widget, and one
-# pack. ztk picks a text color that can be read on the background.
+# The ztk Tcl code of a program: the commands of each widget, and its
+# pack. The look is ttk by default (ttk::button), and the classic widget
+# when a widget has the option look=classic. A ttk widget takes its
+# color and its font through a style of its own (W1.TButton), as a ttk
+# widget of Tk does; ztk then picks a text color that can be read on the
+# background. The kinds with no ttk widget (text, listbox) are classic.
+namespace eval t2u {
+    # kind -> {ttk command, classic command, style class, how the text
+    # goes in: -text, insert, placeholder, set, or label (a label before
+    # the widget)}.
+    variable kindCode {
+        button {ttk::button button TButton -text}
+        label {ttk::label label TLabel -text}
+        entry {ttk::entry entry TEntry placeholder}
+        checkbutton {ttk::checkbutton checkbutton TCheckbutton -text}
+        radiobutton {ttk::radiobutton radiobutton TRadiobutton -text}
+        scale {ttk::scale scale TScale label}
+        text {text text "" insert}
+        spinbox {ttk::spinbox spinbox TSpinbox label}
+    }
+    # The text of a widget with no text, so it does not draw as an
+    # empty box.
+    variable kindText {button Button label Label checkbutton Check radiobutton Option}
+}
 proc t2u::code {prog} {
-    variable colors
+    variable colors; variable kindCode; variable kindText
     lassign $prog layout ws
     set lines {}
-    set names {}
+    set packs {}
     set i 0
     foreach w $ws {
         set name .w[incr i]
-        lappend names $name
-        dict with w {}
-        set opts {}
-        set after {}
-        # A widget with no text gets the name of its kind, so it does not
-        # draw as an empty box.
-        if {$text eq ""} {
-            set text [dict get {button Button label Label checkbutton Check radiobutton Option entry "" scale ""} $kind]
+        set kind [dict get $w kind]
+        set text [dict get $w text]
+        set color [dict get $w color]
+        set size [dict get $w size]
+        set weight [dict get $w weight]
+        set o [dict get [opts::clean $w] opts]
+        lassign [dict get $kindCode $kind] tcmd ccmd cls how
+        set classic [expr {[t2u::dget $o look ""] eq "classic" || $tcmd eq $ccmd}]
+        # An option that the ttk widget has not, and its style has not,
+        # makes the widget classic: "a button with a hover color".
+        foreach k [dict keys $o] {
+            if {!$classic && [dict exists $::t2u::options $ccmd $k] && ![dict exists $::t2u::options $tcmd $k] &&
+                $k ni {foreground relief borderwidth anchor justify wraplength font}} {set classic 1}
         }
+        set cmd [expr {$classic ? $ccmd : $tcmd}]
+        set opts {}
+        set pre {}
+        set after {}
+        set pk {}
+        if {$text eq "" && [dict exists $kindText $kind]} {set text [dict get $kindText $kind]}
+        if {$how eq "label" && $classic && $kind eq "scale"} {set how -label}
         if {$text ne ""} {
-            switch -- $kind {
-                entry {set after "$name insert 0 [list $text]"}
-                scale {lappend opts -label [list $text]}
-                default {lappend opts -text [list $text]}
+            switch -- $how {
+                -text - -label {lappend opts $how [list $text]}
+                placeholder {lappend opts -placeholder [list $text]}
+                insert {lappend after "$name insert [expr {$kind eq "text" ? "end" : 0}] [list $text]"}
+                set {lappend after "$name set [list $text]"}
+                label {
+                    lappend pre "[expr {$classic ? "label" : "ttk::label"}] ${name}l -text [list $text]"
+                    lappend packs ${name}l {}
+                }
             }
         }
-        if {$kind eq "scale"} {lappend opts -orient horizontal}
-        if {$color ne ""} {lappend opts -background [dict get $colors $color]}
-        if {$size ne "normal" || $weight ne "normal"} {
-            set px [dict get {normal 13 large 20 small 10} $size]
-            set f [list TkDefaultFont $px]
-            if {$weight eq "bold"} {lappend f bold}
-            lappend opts -font [list $f]
+        # The font: 10, 13, or 20 pixels, and bold.
+        set font ""
+        if {$size ne "normal" || $weight eq "bold"} {
+            set font [list TkDefaultFont [dict get {normal 13 large 20 small 10} $size]]
+            if {$weight eq "bold"} {lappend font bold}
         }
-        lappend lines [string trimright "$kind $name [join $opts]"]
-        if {$after ne ""} {lappend lines $after}
+        set hex [expr {$color eq "" ? "" : [dict get $colors $color]}]
+        set long [expr {$kind in {scale progressbar}}]
+        if {$long} {
+            set orient [t2u::dget $o orient horizontal]
+            lappend opts -orient $orient
+            set len [dict get {normal 200 large 300 small 120} $size]
+            if {[dict exists $o width]} {
+                set len [dict get $o width]
+                if {$len < 50} {set len [expr {$len * 10}]}
+            }
+            lappend opts -length $len
+            set font ""
+        } elseif {[dict exists $o width]} {
+            lappend opts -width [dict get $o width]
+        }
+        # The look: the options of a classic widget, or a style.
+        set style {}
+        if {$hex ne ""} {
+            if {$classic || $kind eq "label"} {
+                lappend opts -background $hex
+            } elseif {$kind in {entry spinbox combobox}} {
+                lappend style -fieldbackground $hex
+            } else {
+                lappend style -background $hex
+            }
+        }
+        if {$font ne ""} {
+            if {$classic || $kind in {label entry spinbox combobox}} {
+                lappend opts -font [list $font]
+            } else {
+                lappend style -font [list $font]
+            }
+        }
+        foreach {k v} $o {
+            switch -- $k {
+                show {lappend opts -show $v}
+                from - to {lappend opts -$k $v}
+                step {lappend opts [expr {$kind eq "spinbox" ? "-increment" : "-resolution"}] $v}
+                value {
+                    if {$kind eq "progressbar" || ($kind eq "scale" && !$classic)} {
+                        lappend opts -value $v
+                    } else {
+                        lappend after "$name set $v"
+                    }
+                }
+                checked {
+                    if {$kind eq "checkbutton"} {
+                        lappend pre "set check$i 1"
+                        lappend opts -variable check$i
+                    }
+                }
+                state {
+                    if {$classic} {lappend opts -state $v} else {lappend after "$name state $v"}
+                }
+                padding {
+                    if {!$classic && $kind in {button label checkbutton radiobutton labelframe frame}} {
+                        lappend opts -padding $v
+                    } else {
+                        lappend pk -ipadx $v -ipady $v
+                    }
+                }
+                show - width - from - to - orient - checked - look - mode - values - step {}
+                default {
+                    # An option of the table: on the command, in the style
+                    # of a ttk widget, or not at all.
+                    if {[dict exists $colors $v] && $k ni {text}} {set v [dict get $colors $v]}
+                    if {$k eq "image"} {lappend pre "image create photo $v -width 16 -height 16"}
+                    if {$k eq "command" && [info commands ::$v] eq ""} {lappend pre "proc $v args {}"}
+                    if {$k eq "font"} {
+                        if {[llength $v] == 1} {lappend v [dict get {normal 13 large 20 small 10} $size]}
+                        if {$weight eq "bold"} {lappend v bold}
+                        set v [list $v]
+                        set i0 [lsearch -exact $opts -font]
+                        if {$i0 >= 0} {set opts [lreplace $opts $i0 $i0+1]}
+                        set i0 [lsearch -exact $style -font]
+                        if {$i0 >= 0} {set style [lreplace $style $i0 $i0+1]}
+                    }
+                    if {[dict exists $::t2u::options $cmd $k]} {
+                        lappend opts -$k $v
+                    } elseif {!$classic && $k in {foreground relief borderwidth anchor justify wraplength font}} {
+                        lappend style -$k $v
+                    }
+                }
+            }
+        }
+        if {[llength $style] && ![dict exists $o style]} {
+            set sname W$i.[expr {$long ? "[string totitle [t2u::dget $o orient horizontal]]." : ""}]$cls
+            lappend pre "ttk::style configure $sname [join $style]"
+            lappend opts -style $sname
+        }
+        if {$kind eq "radiobutton"} {
+            set val [expr {$text eq "" ? $i : $text}]
+            if {[t2u::dget $o checked 0]} {lappend pre "set choice [list $val]"}
+            lappend opts -variable choice -value [list $val]
+        }
+        lappend lines {*}$pre [string trimright "$cmd $name [join $opts]"] {*}$after
+        lappend packs $name $pk
     }
     set side [expr {$layout eq "row" ? "left" : "top"}]
-    lappend lines "pack [join $names] -side $side -padx 8 -pady 4"
+    set extra 0
+    foreach {n pk} $packs {if {$pk ne ""} {set extra 1}}
+    if {!$extra} {
+        lappend lines "pack [join [dict keys $packs]] -side $side -padx 8 -pady 4"
+    } else {
+        foreach {n pk} $packs {lappend lines [string trimright "pack $n -side $side -padx 8 -pady 4 [join $pk]"]}
+    }
     join $lines \n
 }
 
@@ -346,8 +506,598 @@ proc t2u::json {prog conf unknown} {
     foreach w $ws {
         set f {}
         foreach k {kind text color size weight} {lappend f "[jstr $k]:[jstr [dict get $w $k]]"}
+        set o {}
+        foreach {k v} [dict get [opts::clean $w] opts] {lappend o "[jstr $k]:[jstr $v]"}
+        lappend f "\"options\":{[join $o ,]}"
         lappend wj "{[join $f ,]}"
     }
     set uj [join [lmap u $unknown {jstr $u}] ,]
     return "{\"program\":{\"layout\":[jstr $layout],\"widgets\":\[[join $wj ,]\]},\"code\":[jstr [code $prog]],\"confidence\":[format %.3f $conf],\"unknown_words\":\[$uj\]}"
+}
+
+# The options of a widget in text to UI: the words of a request that set
+# a value other than the kind, the text, the color, the size, and the
+# weight. Examples: "disabled", "width 20", "from 0 to 100", "checked",
+# "with options Red, Green and Blue", "vertical", "half full".
+#
+# The options are a closed grammar, so rules find them before the parse
+# (strip). Each rule matches a run of tokens outside quotes and gives
+# {key value}. strip takes the run out of the request, with a connector
+# word before it ("with", "and", "that is", a comma). So the model and
+# the search read only the words of the kind, the text, the look, and
+# the place. canon (lex.tcl) then gives each option to a widget whose
+# kind takes it (attach). A word right after a cue of a text ("says
+# Disabled") is a text, and no rule takes it.
+#
+# The keys are the names of the options of Tk (state, relief, font), and
+# four of text to UI: look (classic), checked (1), step, and lines (a
+# count of lines: it makes an entry a text box, and goes in as height).
+# The keys of the option table (options.tcl) with an English go through
+# a rule of the table (generic). The canonical string has the keys of
+# the list keys first, then the others in the order of their names.
+
+namespace eval t2u::opts {
+    variable keys {look show width height from to step value orient checked
+        values state padding mode}
+    # The kinds that take each option.
+    variable takes {
+        look *
+        show {entry}
+        width *
+        from {scale spinbox}
+        to {scale spinbox}
+        step {scale spinbox}
+        value {scale spinbox progressbar}
+        orient {scale progressbar separator}
+        checked {checkbutton radiobutton}
+        values {combobox listbox spinbox}
+        padding {button label checkbutton radiobutton labelframe frame entry}
+        mode {progressbar}
+    }
+    # The options of the request in the parse: {key value index} with the
+    # index of the token in the request after the strip, and the index of
+    # the first token of the second widget (-1 when not known).
+    variable pending {}
+    variable split -1
+    # The words of each option, for the chips of a page: {word role}.
+    variable found {}
+    variable connectors {with and , that is which it's its having has plus ranging ranges going}
+}
+
+# The number of a token, or "".
+proc t2u::opts::num {t} {
+    set t [string tolower $t]
+    if {[regexp {^-?[0-9]+(\.[0-9]+)?$} $t]} {return [expr {$t + 0}]}
+    return ""
+}
+
+# A rule at token i of the lower tokens lt: {length key value} or "".
+proc t2u::opts::match {lt i} {
+    set w [lindex $lt $i]
+    set w1 [lindex $lt $i+1]
+    set w2 [lindex $lt $i+2]
+    set w3 [lindex $lt $i+3]
+    set n1 [num $w1]
+    set n2 [num $w2]
+    # The look.
+    if {$w in {classic old-style unthemed non-themed}} {
+        set l [expr {$w1 in {look style tk theme} ? 2 : 1}]
+        return [list $l look classic]
+    }
+    if {$w eq "old" && $w1 in {style school}} {return {2 look classic}}
+    if {$w eq "in" && $w1 in {classic old-style}} {return [list [expr {$w2 in {look style tk theme} ? 3 : 2}] look classic]}
+    if {$w eq "in" && $w1 eq "old" && $w2 eq "style"} {return {3 look classic}}
+    if {$w eq "in" && $w1 eq "the" && $w2 in {classic old-style} && $w3 in {look style}} {return {4 look classic}}
+    if {$w eq "plain" && $w1 eq "tk"} {return {2 look classic}}
+    if {$w eq "the" && $w1 in {classic old-style} && $w2 in {look style}} {return {3 look classic}}
+    if {$w in {without no not} && $w1 eq "ttk"} {return {2 look classic}}
+    if {$w in {ttk themed}} {return {1 look ttk}}
+    # The state.
+    if {$w in {disabled inactive unclickable}} {return {1 state disabled}}
+    if {$w in {grayed greyed} && $w1 eq "out"} {return {2 state disabled}}
+    if {$w eq "not" && $w1 in {clickable enabled active}} {return {2 state disabled}}
+    if {$w in {checked ticked preselected pre-selected selected}} {
+        set l [expr {$w1 eq "by" && $w2 eq "default" ? 3 : 1}]
+        return [list $l checked 1]
+    }
+    if {$w eq "already" && $w1 in {checked ticked selected}} {return {2 checked 1}}
+    if {$w eq "on" && $w1 eq "by" && $w2 eq "default"} {return {3 checked 1}}
+    if {$w in {unchecked unticked unselected}} {return {1 checked 0}}
+    if {$w eq "not" && $w1 in {checked ticked selected}} {return {2 checked 0}}
+    if {$w eq "off" && $w1 eq "by" && $w2 eq "default"} {return {3 checked 0}}
+    # A password field: "password" before a word of an entry, or after
+    # an article. The run takes only "password".
+    if {$w eq "password" && $w1 ne "box" && ([t2u::kindOf $w1] eq "entry" || [t2u::lexClass $w1] eq "kind")} {return {1 show *}}
+    if {$w eq "password" && $w1 eq "box"} {return {2 show * field}}
+    if {$w eq "password" && [lindex $lt $i-1] in {a an one}} {return {1 show * field}}
+    if {$w in {masked hidden} && $w1 in {input text characters entry field}} {return {1 show *}}
+    if {$w in {that which} && $w1 in {hides masks} && $w2 in {the its} && $w3 in {text input}} {return {4 show *}}
+    # "with blue text": the color of the text, when no text follows.
+    if {$w in {with in} && [t2u::colorOf $w1] ne "" && $w2 eq "text" && ![regexp {^[A-Z"]} [lindex $::t2u::opts::curToks $i+3]] &&
+        [lindex $lt $i+3] ni {saying that reading which labeled called named}} {
+        return [list 3 foreground [t2u::colorOf $w1]]
+    }
+    # The width.
+    if {$w eq "width" && $n1 ne ""} {return [list 2 width $n1]}
+    if {$w eq "width" && $w1 eq "of" && $n2 ne ""} {return [list 3 width $n2]}
+    if {$w in {a} && $w1 eq "width" && $w2 eq "of" && [num $w3] ne ""} {return [list 4 width [num $w3]]}
+    if {[num $w] ne "" && $w1 in {characters chars letters pixels px columns} && $w2 eq "wide"} {
+        return [list 3 width [num $w]]
+    }
+    if {[num $w] ne "" && $w1 eq "wide"} {return [list 2 width [num $w]]}
+    if {$w eq "extra" && $w1 eq "wide"} {return {2 width 40}}
+    if {$w eq "wide"} {return {1 width 30}}
+    if {$w eq "narrow"} {return {1 width 8}}
+    # The lines of a text box.
+    if {[num $w] ne "" && $w1 in {lines rows} && [num $w] >= 2} {
+        set l [expr {$w2 in {tall high} ? 3 : 2}]
+        return [list $l lines [num $w]]
+    }
+    if {$w in {multiline multi-line}} {return {1 lines 5}}
+    if {$w eq "multi" && $w1 eq "line"} {return {2 lines 5}}
+    # The range, the step, and the value.
+    if {$w in {from} && $n1 ne "" && $w2 in {to through -} && [num $w3] ne ""} {
+        return [list 4 range [list $n1 [num $w3]]]
+    }
+    if {$w eq "between" && $n1 ne "" && $w2 eq "and" && [num $w3] ne ""} {
+        return [list 4 range [list $n1 [num $w3]]]
+    }
+    if {$w eq "range" && $n1 ne "" && $w2 in {to - through} && [num $w3] ne ""} {
+        return [list 4 range [list $n1 [num $w3]]]
+    }
+    if {$w eq "range" && $w1 eq "of" && $n2 ne "" && $w3 in {to - through} && [num [lindex $lt $i+4]] ne ""} {
+        return [list 5 range [list $n2 [num [lindex $lt $i+4]]]]
+    }
+    if {$w eq "a" && $w1 eq "range" && $w2 eq "of" && [num $w3] ne "" && [lindex $lt $i+4] in {to - through} &&
+        [num [lindex $lt $i+5]] ne ""} {
+        return [list 6 range [list [num $w3] [num [lindex $lt $i+5]]]]
+    }
+    if {[regexp {^(-?[0-9]+)-([0-9]+)$} $w -> a b] && [lindex $lt $i-1] in {from range of}} {
+        return [list 1 range [list $a $b]]
+    }
+    if {$w in {min minimum} && $n1 ne ""} {return [list 2 from $n1]}
+    if {$w in {max maximum} && $n1 ne ""} {return [list 2 to $n1]}
+    if {$w eq "up" && $w1 eq "to" && $n2 ne ""} {return [list 3 to $n2]}
+    if {$w in {step increment} && $n1 ne ""} {return [list 2 step $n1]}
+    if {$w in {steps increments} && $w1 eq "of" && $n2 ne ""} {
+        set l [expr {[lindex $lt $i-1] eq "in" ? 3 : 3}]
+        return [list $l step $n2]
+    }
+    if {$w eq "in" && $w1 in {steps increments} && $w2 eq "of" && [num $w3] ne ""} {return [list 4 step [num $w3]]}
+    if {$w in {set starting starts} && $w1 in {to at} && $n2 ne ""} {return [list 3 value $n2]}
+    if {$w eq "at" && $n1 ne "" && ![regexp {^(the|its|it)$} $w2]} {
+        set l [expr {$w2 in {% percent} ? 3 : 2}]
+        if {$w2 in {% percent} && $w3 in {full done complete}} {incr l}
+        return [list $l value $n1]
+    }
+    if {$w in {value default} && $n1 ne ""} {return [list 2 value $n1]}
+    if {$w eq "value" && $w1 eq "of" && $n2 ne ""} {return [list 3 value $n2]}
+    if {[regexp {^([0-9]+)%$} $w -> v] && $w1 in {full done complete}} {return [list 2 value $v]}
+    if {[num $w] ne "" && $w1 eq "percent" && $w2 in {full done complete}} {return [list 3 value [num $w]]}
+    if {$w eq "half" && $w1 in {full done way complete}} {return {2 value 50}}
+    if {$w eq "halfway"} {return {1 value 50}}
+    if {$w in {a one} && $w1 eq "quarter" && $w2 in {full done}} {return {3 value 25}}
+    if {$w eq "three" && $w1 eq "quarters" && $w2 in {full done}} {return {3 value 75}}
+    if {$w in {full complete} && [lindex $lt $i-1] in {is it's}} {return {1 value 100}}
+    if {$w eq "empty" && [lindex $lt $i-1] in {is it's}} {return {1 value 0}}
+    # The orientation.
+    if {$w in {vertical vertically upright}} {return {1 orient vertical}}
+    if {$w in {horizontal horizontally}} {return {1 orient horizontal}}
+    # The mode of a progress bar.
+    if {$w in {indeterminate busy bouncing}} {return {1 mode indeterminate}}
+    # The padding.
+    if {$w in {padded}} {return {1 padding 12}}
+    if {$w eq "padding" && $n1 ne ""} {return [list 2 padding $n1]}
+    if {[num $w] ne "" && $w1 in {px pixels} && $w2 in {padding of}} {
+        set l [expr {$w2 eq "of" && $w3 eq "padding" ? 4 : 3}]
+        return [list $l padding [num $w]]
+    }
+    if {$w in {lots extra plenty} && $w1 in {of padding} } {
+        set l [expr {$w1 eq "of" && $w2 eq "padding" ? 3 : 2}]
+        return [list $l padding 20]
+    }
+    if {$w in {some a} && $w1 in {padding little}} {
+        if {$w1 eq "padding"} {return {2 padding 12}}
+        if {$w2 eq "padding"} {return {3 padding 4}}
+    }
+    if {$w eq "padding"} {return {1 padding 12}}
+    return ""
+}
+
+# The values of a list after a cue: "with options Red, Green and Blue".
+# Gives {length values} with at least one value, or "".
+proc t2u::opts::listAt {toks lt i} {
+    set w [lindex $lt $i]
+    set w1 [lindex $lt $i+1]
+    set start -1
+    if {$w in {values options choices items entries} && $w1 ni {. ,}} {set start [expr {$i + 1}]}
+    if {$w in {the} && $w1 in {values options choices items entries}} {set start [expr {$i + 2}]}
+    if {$w in {listing lists offering} } {set start [expr {$i + 1}]}
+    if {$start < 0} {return ""}
+    if {[lindex $lt $start] eq ":"} {incr start}
+    set vals {}
+    set cur {}
+    set j $start
+    set n [llength $toks]
+    set inq 0
+    while {$j < $n} {
+        set t [lindex $toks $j]
+        set l [lindex $lt $j]
+        if {$t eq "\""} {set inq [expr {!$inq}]; incr j; continue}
+        if {!$inq && $l in {, and or}} {
+            if {$cur ne ""} {lappend vals [t2u::joinText $cur]; set cur {}}
+            incr j
+            continue
+        }
+        if {!$inq && ($l in {. ; please below above under beneath next beside to with}
+            || [t2u::kindOf $l] ne "" && $cur eq ""
+            || [llength $cur] >= 3)} break
+        lappend cur $t
+        incr j
+    }
+    if {$cur ne ""} {lappend vals [t2u::joinText $cur]}
+    # A trailing "and" or comma stays in the request.
+    while {$j > $start && [lindex $lt $j-1] in {, and or}} {incr j -1}
+    if {![llength $vals]} {return ""}
+    list [expr {$j - $i}] $vals
+}
+
+# The strip of a request: {tokens options words}. tokens are the tokens
+# with the runs of the options out, and a word of a kind in place of a
+# run that had it ("password box" gives "field"). options is a list of {key value
+# index}, with the index of the next token in the new list. words is
+# {word role} for each word of an option, for the chips.
+proc t2u::opts::strip {toks} {
+    variable connectors
+    variable curToks $toks
+    set lt [lmap t $toks {string tolower $t}]
+    set cues $::t2u::cueWordList
+    set out {}
+    set opts {}
+    set words {}
+    set inq 0
+    set n [llength $toks]
+    for {set i 0} {$i < $n} {incr i} {
+        set t [lindex $toks $i]
+        if {$t eq "\""} {set inq [expr {!$inq}]; lappend out $t; continue}
+        set m ""
+        set prev [lindex $lt $i-1]
+        if {!$inq} {
+            # The longest rule: "disabled text color" is one option.
+            set m [match $lt $i]
+            set g [generic $toks $lt $i]
+            if {$g ne "" && ($m eq "" || [lindex $g 0] > [lindex $m 0])} {set m $g}
+            # One word after a cue of a text is a text: "says Disabled".
+            if {$m ne "" && $prev in $cues && [lindex $m 0] == 1} {set m ""}
+            # A word with a capital inside the request is a text: "Step 1".
+            if {$m ne "" && $i > 0 && [string is upper -strict [string index $t 0]]} {set m ""}
+            if {$m eq "" && $prev ni $cues} {
+                set lm [listAt $toks $lt $i]
+                if {$lm ne ""} {set m [list [lindex $lm 0] values [lindex $lm 1]]}
+            }
+        }
+        if {$m eq ""} {lappend out $t; continue}
+        lassign $m len key val repl
+        # The connector words before the run go too: "with", ", and".
+        set numFirst [regexp {^[0-9]} [lindex $toks $i]]
+        # An article before a run that ends a phrase goes too: "showing the
+        # error bitmap". Before a noun it stays: "a disabled button".
+        set after [string tolower [lindex $toks $i+$len]]
+        if {$repl eq "" && $after in {"" , . ; and with plus then please} && [string tolower [lindex $out end]] in {a an the}} {
+            set out [lrange $out 0 end-1]
+        }
+        while {[llength $out] && (([lindex $out end] in $connectors &&
+            !([lindex $out end] eq "," && [llength $out] == 1)) ||
+            ($numFirst && [lindex $out end] in {a an} && [string tolower [lindex $out end-1]] in {with and has having}))} {
+            set out [lrange $out 0 end-1]
+        }
+        foreach x [lrange $toks $i [expr {$i + $len - 1}]] {lappend words [list $x $key]}
+        if {$key eq "range"} {
+            lappend opts [list from [lindex $val 0] [llength $out]] [list to [lindex $val 1] [llength $out]]
+        } else {
+            lappend opts [list $key $val [llength $out]]
+        }
+        lappend out {*}$repl
+        incr i [expr {$len - 1}]
+    }
+    # A request that ends with a connector after a strip: "a slider with".
+    while {[llength $out] > 1 && [string tolower [lindex $out end]] in {with and , having}} {
+        set out [lrange $out 0 end-1]
+    }
+    list $out $opts $words
+}
+
+# The widget commands of each kind: the ttk command first.
+namespace eval t2u {
+    variable kindCmds {
+        button {ttk::button button} label {ttk::label label}
+        entry {ttk::entry entry} checkbutton {ttk::checkbutton checkbutton}
+        radiobutton {ttk::radiobutton radiobutton} scale {ttk::scale scale}
+        text {text} spinbox {ttk::spinbox spinbox} combobox {ttk::combobox}
+        listbox {listbox} progressbar {ttk::progressbar}
+        labelframe {ttk::labelframe labelframe} frame {ttk::frame frame}
+        separator {ttk::separator}
+    }
+}
+
+# Whether a widget of KIND takes the option KEY: by the list takes, or
+# by the option table, in the ttk or the classic command.
+proc t2u::opts::takes {kind key} {
+    variable takes
+    if {[dict exists $takes $key]} {
+        set ok [dict get $takes $key]
+        return [expr {$ok eq "*" || $kind in $ok}]
+    }
+    foreach c [dict get $::t2u::kindCmds $kind] {
+        if {[dict exists $::t2u::options $c $key]} {return 1}
+    }
+    return 0
+}
+
+# The index of the English of the option table: the first word of each
+# phrase -> {words option kind}, with kind pre (a value after), post (a
+# value before), adj (the word is the value), on, or off.
+namespace eval t2u::opts {variable index {}}
+proc t2u::opts::index {} {
+    variable index
+    if {[dict size $index]} {return $index}
+    set seen {}
+    dict for {cmd opts} $::t2u::options {
+        dict for {name e} $opts {
+            if {[dict exists $seen $name] || [dict get $e type] in {"" slot}} continue
+            dict set seen $name 1
+            foreach p [t2u::dget $e phrases {}] {
+                set how [expr {[dict get $e type] eq "boolean" ? "on" : "pre"}]
+                dict lappend index [lindex $p 0] [list $p $name $how]
+            }
+            foreach p [t2u::dget $e off {}] {dict lappend index [lindex $p 0] [list $p $name off]}
+            foreach p [t2u::dget $e post {}] {dict lappend index "#post" [list $p $name post]}
+            foreach {p v} [t2u::dget $e adj {}] {dict lappend index [lindex $p 0] [list $p $name adj $v]}
+        }
+    }
+    # The longest phrase first.
+    dict for {k l} $index {
+        dict set index $k [lsort -command {apply {{a b} {expr {[llength [lindex $b 0]] - [llength [lindex $a 0]]}}}} $l]
+    }
+    return $index
+}
+
+# A value of an option of TYPE at token i: {length value} or "".
+namespace eval t2u::opts {
+    variable anchors {n n north n top n ne ne northeast ne e e east e right e
+        se se southeast se s s south s bottom s sw sw southwest sw w w west w
+        left w nw nw northwest nw center center centre center middle center}
+    variable fonts {courier helvetica times arial georgia verdana monospace
+        serif sans-serif tkfixedfont tkdefaultfont tkheadingfont tktextfont
+        tkcaptionfont tksmallcaptionfont tkmenufont}
+    variable stopWords {a an the and with that which it its below above under
+        over next to left right please button label on in at of for by is are
+        be has have from as or but this then there here also some all}
+    variable cursors {arrow hand1 hand2 watch crosshair xterm fleur cross
+        circle clock dot pencil plus question_arrow sb_h_double_arrow
+        sb_v_double_arrow top_left_arrow tcross umbrella target heart spider}
+}
+proc t2u::opts::value {type toks lt i e} {
+    variable anchors; variable fonts; variable stopWords; variable cursors
+    set w [lindex $lt $i]
+    set t [lindex $toks $i]
+    if {$w eq ""} {return ""}
+    switch -- $type {
+        color {
+            if {[regexp {^#[0-9a-f]{6}$} $w]} {return [list 1 $w]}
+            set c [t2u::colorOf $w]
+            if {$c ne "" && [string length $w] >= 3} {return [list 1 $c]}
+        }
+        distance - int - ms - chars {
+            if {[regexp {^-?[0-9]+$} $w]} {
+                set l 1
+                if {[lindex $lt $i+1] in {px pixels pixel ms milliseconds chars characters}} {incr l}
+                return [list $l $w]
+            }
+        }
+        anchor {
+            set two "$w [lindex $lt $i+1]"
+            set m {{top left} nw {top right} ne {bottom left} sw {bottom right} se
+                {upper left} nw {upper right} ne {lower left} sw {lower right} se}
+            if {[dict exists $m $two]} {return [list 2 [dict get $m $two]]}
+            if {[dict exists $anchors $w]} {return [list 1 [dict get $anchors $w]]}
+        }
+        justify {
+            if {$w in {left right center}} {return [list 1 $w]}
+            if {$w eq "centre"} {return {1 center}}
+        }
+        enum - relief - bitmap {
+            if {$w in [dict get $e values] || ($type eq "relief" && $w in {flat raised sunken groove ridge solid})} {
+                return [list 1 $w]
+            }
+            if {$type eq "bitmap" && $w in {error info question warning hourglass questhead gray12 gray25 gray50 gray75}} {
+                return [list 1 $w]
+            }
+        }
+        font {
+            if {[string tolower $w] in $fonts} {
+                set v [list $t]
+                set l 1
+                if {[regexp {^[0-9]+$} [lindex $lt $i+1]]} {lappend v [lindex $lt $i+1]; incr l}
+                return [list $l $v]
+            }
+        }
+        cursor {
+            if {$w in $cursors} {return [list 1 $w]}
+            set syn {hand hand2 pointer hand2 pointing hand2 hourglass watch busy watch
+                text xterm i-beam xterm ibeam xterm cross crosshair move fleur}
+            if {[dict exists $syn $w]} {return [list 1 [dict get $syn $w]]}
+        }
+        image - variable - command - name {
+            if {[regexp {^[A-Za-z_][A-Za-z0-9_.:]*$} $t] && $w ni $stopWords && [t2u::kindOf $w] eq ""} {
+                return [list 1 $t]
+            }
+        }
+    }
+    return ""
+}
+
+# The words that can be a value before the words of its option: "left
+# justified", "a sunken border", "a hand2 cursor", "red on hover".
+namespace eval t2u::opts {variable postWords {}}
+proc t2u::opts::postWords {} {
+    variable postWords; variable cursors
+    if {[dict size $postWords]} {return $postWords}
+    foreach w [concat {hand pointer pointing hourglass busy i-beam ibeam cross move left right center centre flat raised sunken groove ridge solid
+        error info question warning hourglass questhead gray12 gray25 gray50 gray75} $cursors \
+        [dict keys $::t2u::colors] [dict keys $::t2u::colorSyn]] {dict set postWords $w 1}
+    return $postWords
+}
+
+# A rule of the option table at token i: {length key value} or "".
+proc t2u::opts::generic {toks lt i} {
+    set a [genericPre $toks $lt $i]
+    set b [genericPost $toks $lt $i]
+    if {$b ne "" && ($a eq "" || [lindex $b 0] > [lindex $a 0])} {return $b}
+    return $a
+}
+proc t2u::opts::genericPre {toks lt i} {
+    set idx [index]
+    set w [lindex $lt $i]
+    if {[dict exists $idx $w]} {
+        foreach c [dict get $idx $w] {
+            lassign $c p name how v
+            set n [llength $p]
+            if {[lrange $lt $i [expr {$i + $n - 1}]] ne $p} continue
+            switch -- $how {
+                on {return [list $n $name 1]}
+                off {return [list $n $name 0]}
+                adj {return [list $n $name $v]}
+            }
+            set e [entryOf $name]
+            set j [expr {$i + $n}]
+            # Words between the phrase and the value: "relief of raised".
+            while {[lindex $lt $j] in {of to is = : set at the}} {incr j}
+            set val [value [dict get $e type] $toks $lt $j $e]
+            if {$val ne ""} {return [list [expr {$j - $i + [lindex $val 0]}] $name [lindex $val 1]]}
+        }
+    }
+    return ""
+}
+proc t2u::opts::genericPost {toks lt i} {
+    set idx [index]
+    set w [lindex $lt $i]
+    # A value before the words of its option: "a 2 pixel border". The
+    # values of the post forms are numbers and words of an alignment.
+    if {[dict exists $idx "#post"] && ([string is digit -strict $w] || [dict exists [postWords] $w])} {
+        foreach c [dict get $idx "#post"] {
+            lassign $c p name
+            set e [entryOf $name]
+            set val [value [dict get $e type] $toks $lt $i $e]
+            if {$val eq ""} continue
+            # The value with its unit, or the unit as a word of the phrase.
+            foreach j [lsort -unique [list [expr {$i + [lindex $val 0]}] [expr {$i + 1}]]] {
+                if {[lrange $lt $j [expr {$j + [llength $p] - 1}]] eq $p} {
+                    return [list [expr {$j - $i + [llength $p]}] $name [lindex $val 1]]
+                }
+            }
+        }
+    }
+    return ""
+}
+
+# The entry of an option in the table, from the first command that has
+# it with an English.
+namespace eval t2u::opts {variable entries {}}
+proc t2u::opts::entryOf {name} {
+    variable entries
+    if {[dict exists $entries $name]} {return [dict get $entries $name]}
+    set r {type ""}
+    dict for {cmd opts} $::t2u::options {
+        if {[dict exists $opts $name] && [dict get $opts $name type] ne ""} {set r [dict get $opts $name]; break}
+    }
+    dict set entries $name $r
+    return $r
+}
+
+# Whether the option at the token idx of the request is of the second
+# widget, from the labels of the search (split: {tokens labels}): 1 from
+# the first word of the second widget on. Between the two widgets, it is
+# of the second only when only words such as "a" and "one" come between
+# ("and one greyed out bright teal button"), and else of the first ("a
+# button Go, 10 wide. To its left ..."). With no labels, -1.
+proc t2u::opts::second {idx} {
+    variable split
+    if {$split eq "-1" || $split eq ""} {return 0}
+    lassign $split toks labels
+    set first2 [lsearch -regexp $labels {^[KTCSB]2$}]
+    if {$first2 < 0} {return 0}
+    if {$idx >= $first2} {return 1}
+    set last1 [lindex [lsearch -all -regexp $labels {^[KTCSB]1$}] end]
+    if {$last1 ne "" && $idx <= $last1 + 1} {return 0}
+    foreach t [lrange $toks $idx $first2-1] {
+        if {[string tolower $t] ni {a an the one another some bright}} {return 0}
+    }
+    return 1
+}
+
+# The options of the raw widgets w1 and w2 of a parse: each pending
+# option goes to the widget of its place that takes it, or to the other
+# widget when only that one takes it. A kind that needs an option
+# changes: lines make an entry a text box. Gives {w1 w2}.
+proc t2u::opts::attach {w1 w2} {
+    variable pending; variable split; variable takes
+    if {![llength $pending]} {return [list $w1 $w2]}
+    foreach o $pending {
+        lassign $o key val idx
+        set first [expr {$w2 eq "" || [second $idx] == 0 ? "w1" : "w2"}]
+        set order [expr {$first eq "w1" ? {w1 w2} : {w2 w1}}]
+        foreach v $order {
+            set w [set $v]
+            if {$w eq ""} continue
+            set k [dict get $w kind]
+            if {$key eq "lines" && $k eq "entry"} {dict set w kind text; set k text}
+            if {$key eq "lines"} {set key height}
+            if {![takes $k $key]} continue
+            # The background is the color slot.
+            if {$key eq "background"} {
+                dict set w color $val
+                set $v $w
+                break
+            }
+            dict set w opts [dict merge [t2u::dget $w opts {}] [list $key $val]]
+            set $v $w
+            break
+        }
+    }
+    list $w1 $w2
+}
+
+# The canonical value of the options of a widget: the defaults go.
+proc t2u::opts::clean {w} {
+    set o [t2u::dget $w opts {}]
+    set out {}
+    foreach k $::t2u::opts::keys {
+        if {![dict exists $o $k]} continue
+        set v [dict get $o $k]
+        if {[list $k $v] in {{look ttk} {checked 0} {orient horizontal} {state normal}}} continue
+        lappend out $k $v
+    }
+    foreach k [lsort [dict keys $o]] {
+        if {$k in $::t2u::opts::keys} continue
+        lappend out $k [dict get $o $k]
+    }
+    dict set w opts $out
+    return $w
+}
+
+# The parse of a request with its options: {program confidence unknown
+# alternatives}. PARSE is a command prefix that gets a request.
+proc t2u::opts::parse {parse text} {
+    variable pending; variable split; variable found
+    lassign [strip [t2u::tokens $text]] toks pending found
+    set split -1
+    if {![llength $toks]} {set toks [list a]}
+    try {
+        set r [{*}$parse [t2u::joinText $toks]]
+    } finally {
+        set pending {}
+        set split -1
+    }
+    return $r
 }

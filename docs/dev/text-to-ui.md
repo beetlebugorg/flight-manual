@@ -16,8 +16,27 @@ The output is one widget, or two widgets and one relation between them. There ar
 | size | `small`, `normal`, `large` |
 | weight | `normal`, `bold` |
 | relation | The place of the second widget: `below`, `above`, `left`, `right` |
+| options | Each option of the widget commands of ztk, by its Tk name: `relief=raised`, `state=disabled`, `font={Courier 14}` (see "The options") |
 
 Each color name has one value of the modern theme of ztk (`blue` is `#2563eb`, the accent of ztk). The code gives only `-background`. ztk then picks a text color that has a contrast of 4.5 to 1 on it ([styling of ztk](https://github.com/beetlebugorg/ztk/blob/main/docs/styling.md)).
+
+## The options
+
+A widget has the options of its widget commands in ztk: the ttk command and the classic command of its kind (`ttk::button` and `button`). The option table `lib/text2ui/options.tcl` has each option of each command, with its default, its type, the values of the train data, its phrases, and the name of its chip. The path of complex windows reads the same table.
+
+- `tools/text2ui/optdump.tcl` runs in ztk (`ztk --headless tools/text2ui/optdump.tcl`) and writes the options and defaults of each widget command to `optdump.txt`. So ztk is the source of the list.
+- `tools/text2ui/optspec.tcl` has the English of each option, by its name: a phrase before the value ("relief raised", "text color red"), the words after a value ("a 2 pixel border", "a hand cursor", "raised on hover"), a word that is the value ("sunken"), and the phrases of a boolean ("not focusable").
+- `text2ui.tcl options` joins the two files and writes `options.tcl`.
+
+The options are a closed grammar, so rules find them before the parse (`t2u::opts::strip` in `lex.tcl`). The longest rule wins. Each run of option words goes out of the request, with the connector words before it ("with", "and", "that is"). So the model and the search read only the kind, the text, the look, and the place, and the model needs no new tag. After the search, each option goes to the widget of its place that has the option. An option between the two widgets goes to the second widget only when only words such as "a" and "one" come before that widget. A word right after a cue of a text ("says Disabled"), and a word with a capital inside the request ("Step 1"), are text.
+
+The keys are the names of the Tk options, with four of text to UI: `look=classic`, `checked=1`, `step`, and `lines` (a count of lines: it makes an entry a text box, and goes in as `height`). The background is the slot `color`.
+
+The code uses ttk by default (`ttk::button`), and the classic widget when the request asks for it ("classic", "old style", "plain tk"), or when an option has no place in ttk ("a button with hover color yellow"). A ttk widget takes a color, a font, a relief, and a border through a style of its own (`ttk::style configure W1.TButton -background #dc2626`), as in Tk.
+
+The page shows a chip for each run of words: the word and its role ("blue: color", "width 20: width", "raised: relief").
+
+**Coverage.** `text2ui.tcl coverage -kinds {button label}` checks each option of each kind: an English in the table, a train phrase of the generator that the strip reads back, a frozen case in `tools/text2ui/kindcases.tcl`, and a chip. It exits 1 at a gap. Button: 35 of 35 options. Label: 30 of 30.
 
 ## The program
 
@@ -204,6 +223,28 @@ The JSON of `t2u::make` has `supported` and `message`. With `supported` false, t
 
 **Calibration.** The confidence of the search was a softmax over the programs of the beam, so a wrong program often had 1.000. `text2ui.tcl calib` runs the search on the dev set and 600 fuzz requests of the seed 555, which no test reads. It puts each result in a bin of its raw confidence, and writes the accuracy of each bin, pooled until it does not fall, into `lib/text2ui/calib.tcl`. The pane shows that accuracy: the shown percent is the measured accuracy at that score. With S5, a raw confidence of 0.999 or more shows 93%, and below 0.5 shows 38%.
 
+### Results of the options
+
+With the model S5 (no new train run: the model does not read the option words). The sets:
+
+- **cases.** 40 hand-written requests of the options of a button and a label, and of an entry (`kindcases.tcl`). The tuning reads them.
+- **held out.** 50 generated requests with held-out pieces and texts, frozen in `wideset.tcl`.
+- **fresh.** 30 requests of the options of a button and a label, by a writer who did not read the code, frozen in `freshwide.tcl` (group `options`). Only counted. The other groups of the file are for the new kinds.
+- **fuzz.** The fuzz set of seed 777 now has options too, so its count is not the count of the old fuzz set.
+
+| Set | Before (main) | With the options |
+|---|---|---|
+| Held out (200) | 190 | 190 |
+| Fresh (100) | 91 | 91 |
+| Fresh 2 (100) | 87 | 87 |
+| Cases (25) | 21 | 21 |
+| Option cases (40) | - | 39 |
+| Option held out (50) | - | 44 |
+| Option fresh (30) | - | 18 |
+| Fuzz (300, with options) | - | 257 |
+
+The strip takes about 1 ms for each request.
+
 ## The live view
 
 `web/text2ui/plugin.tcl` is a plugin of Flight Manual. A site turns it on in its site file:
@@ -245,6 +286,9 @@ ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl eval         
 ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl eval -model model.bin -parser search -set fuzz -n 300
 ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl prior -n 20000   # writes lib/text2ui/prior.tcl
 ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl export model.bin text2ui-model.b64
+ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl options              # writes lib/text2ui/options.tcl
+ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl coverage -kinds {button label}
+ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl wideset > tools/text2ui/wideset.tcl
 ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl query -model model.bin -tcl shot.tcl "make me a blue button with the word Action and the words foobar underneath"
 ztk --headless --exit-after-frames 3 --screenshot shot.png shot.tcl
 ```
