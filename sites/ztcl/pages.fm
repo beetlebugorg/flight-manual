@@ -77,6 +77,9 @@ docs/modules/tui.md modules/tui/ ztcl::tui
 docs/modules/pty.md modules/pty/ ztcl::pty
 docs/modules/vt.md modules/vt/ ztcl::vt
 docs/modules/tls.md modules/tls/ ztcl::tls
+docs/modules/websocket.md modules/websocket/ ztcl::websocket
+docs/modules/cdp.md modules/cdp/ ztcl::cdp
+docs/modules/browser.md modules/browser/ ztcl::browser
 docs/modules/vm.md modules/vm/ ztcl::vm
 docs/modules/sysinfo.md modules/sysinfo/ ztcl::sysinfo
 docs/modules/win.md modules/win/ ztcl::win
