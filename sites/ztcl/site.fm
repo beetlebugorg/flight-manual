@@ -19,7 +19,7 @@ panel   1
 wasm    playground
 # Fonts of the first view: Inter Regular (text) and Inter Bold (headings)
 # load on every page. IBM Plex Mono loads late, from the style sheet.
-preload {assets/fonts/Inter-Regular-Latin1.woff2 assets/fonts/Inter-Bold-Latin1.woff2}
+preload {assets/kit/fonts/Inter-Regular-Latin1.woff2 assets/kit/fonts/Inter-Bold-Latin1.woff2}
 synonyms {regex regexp}
 reference docs/reference
 meaning {sources {docs src/lib}}
