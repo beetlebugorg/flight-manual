@@ -108,6 +108,14 @@ The ranking of an entry adds these scores:
 
 The weight of a word is 1 for the same word, 0.9 for the same stem, 0.8 for a synonym, 0.7 for a prefix, 0.4 for a typo of one edit, 0.3 for two edits, 0.35 for a typo in the start of a word while the reader types it, and 0.5 for a part of a command name. A typo counts only when no word has the same form or starts with the word, never in the first letter, and with 2 edits only for a word of 8 letters or more.
 
+Each of these weights, and the weights of the merge with the ranking by meaning, is in one table: the dict `fm::find::w` at the top of `web/find.tcl`, with a name for each weight. `fm::find::tune` changes the weights of the table. `tools/search-tune.tcl` measures the table on the queries of the ztcl site and the ztk site, and fits it with a coordinate search:
+
+```sh
+ztcl --allow file,channels,exec,clock --tclsh tools/search-tune.tcl DATA -ztcl ztcl -fit 1
+```
+
+DATA is a folder with the `search.json`, `search.txt`, `meaning.json`, and `assets/search-ext.tcl` of each site, as `ztcl.json`, `ztcl.txt`, `ztcl-meaning.json`, and `ztcl-ext.tcl`. The tool splits the queries by their right page: 7 in 10 pages go to the set that the fit reads, and 3 in 10 to the dev set. The fresh sets of `tests/quality/` are a test only, and `-test` reports them once at the end. The tool prints the part of right first results and the mean reciprocal rank of each class, before and after the fit.
+
 [Search](../reference/search.md#speed) has the sizes of the files and the time of a key.
 
 ## Ranking by meaning
