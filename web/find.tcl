@@ -84,6 +84,7 @@ namespace eval fm::find {
     variable bmCache {}
     variable expanded {}
     variable buckets {}
+    variable partOf {}
     # The hooks of the site.
     variable hooks {query {} rank {}}
     # The words of a request that a page rarely has: a query with more
@@ -144,6 +145,7 @@ proc fm::find::load {json} {
     variable bmCache {}
     variable expanded {}
     variable buckets {}
+    variable partOf {}
     set d [ztcl::json parse $json]
     set pages {}
     set pageOf {}
@@ -303,6 +305,7 @@ proc fm::find::expand {w open} {
     variable synonyms
     variable expanded
     variable buckets
+    variable partOf
     variable nameTokens
     variable common
     variable byToken
@@ -356,13 +359,24 @@ proc fm::find::expand {w open} {
         set max [expr {$n >= 8 ? 2 : 1}]
         # The typos of the words of the titles: the names that a reader
         # types.
+        # The parts of a name count too, when the index has them as
+        # words: "messagebox" of tk_messageBox.
         if {![dict size $buckets]} {
+            set seen {}
             foreach k [dict keys $byToken] {
-                dict lappend buckets [string index $k 0] $k
+                foreach part [list $k {*}[split $k _:-]] {
+                    if {[dict exists $seen $part] || [string length $part] < 4} { continue }
+                    if {$part ne $k && ![dict exists $words $part]} { continue }
+                    if {$part ne $k} { dict lappend partOf $part $k }
+                    dict set seen $part 1
+                    dict lappend buckets [string index $part 0] $part
+                }
             }
         }
         set c [string index $w 0]
         set cands [expr {[dict exists $buckets $c] ? [dict get $buckets $c] : {}}]
+        set abbrev {}
+        foreach k [lsearch -all -inline -regexp $cands "^[join [lmap ch [split $w {}] { regsub -all {\W} $ch {\\&} }] .*]"] { dict set abbrev $k 1 }
         foreach k $cands {
             if {[dict exists $out $k]} { continue }
             set kn [string length $k]
@@ -372,6 +386,12 @@ proc fm::find::expand {w open} {
                 dict set out $k [expr {$whole == 1 ? 0.4 : 0.3}]
                 continue
             }
+            # An abbreviation: each letter of W in order in a word of at
+            # most twice its length, such as "lsrch" for lsearch.
+            if {$kn > $n && $kn <= 2 * $n && [dict exists $abbrev $k]} {
+                dict set out $k 0.3
+                continue
+            }
             if {!$open || $kn <= $n} { continue }
             set d [expr {$max + 1}]
             foreach len [list $n [expr {$n + 1}] [expr {$n - 1}]] {
@@ -379,6 +399,14 @@ proc fm::find::expand {w open} {
                 set d [expr {min($d, [distance $w [string range $k 0 $len-1] $max])}]
             }
             if {$d <= $max} { dict set out $k [expr {$d == 1 ? 0.35 : 0.25}] }
+        }
+        # A name with a part that the typo found: tk_messagebox for
+        # "messgebox".
+        foreach {k wt} $out {
+            if {![dict exists $partOf $k]} { continue }
+            foreach t [dict get $partOf $k] {
+                if {![dict exists $out $t]} { dict set out $t $wt }
+            }
         }
     }
     if {$n >= 3} {

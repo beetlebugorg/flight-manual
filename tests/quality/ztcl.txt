@@ -38,3 +38,4 @@ dcit get	reference/dict/get/
 foreahc	reference/foreach/
 regsbu	reference/regsub/
 lapp	reference/lappend/
+lsrch	reference/lsearch/

@@ -30,3 +30,4 @@ checkbox	reference/checkbutton/
 listbox	reference/listbox/
 spinbox	reference/spinbox/
 panedwindow	reference/panedwindow/
+messgebox	reference/tk_messageBox/
