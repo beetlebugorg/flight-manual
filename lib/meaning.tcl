@@ -283,6 +283,32 @@ proc fm::meaning::mean {model ids tokens} {
     unit $v
 }
 
+# The code of the model, for the key of the cache: the procs and the
+# options of this file.
+proc fm::meaning::code {} {
+    variable stop
+    variable defaults
+    set out [list $stop $defaults]
+    foreach p [lsort [info procs ::fm::meaning::*]] {
+        lappend out $p [info args $p] [info body $p]
+    }
+    return $out
+}
+
+# A script that defines the procs and the variables of this file in a
+# new interpreter or thread. They cannot read the files of the program
+# (//zipfs:/app).
+proc fm::meaning::script {} {
+    variable stop
+    variable defaults
+    set out [list namespace eval ::fm::meaning [list variable stems {} stop $stop defaults $defaults]]
+    foreach p [info procs ::fm::meaning::*] {
+        set params [lmap a [info args $p] { expr {[info default $p $a v] ? [list $a $v] : $a} }]
+        append out \n [list proc $p $params [info body $p]]
+    }
+    return $out
+}
+
 # Builds meaning.json in a new interpreter. INDEX is the text of
 # search.json, and the other arguments are those of `build`. In ztcl
 # 1.0.0-beta.10, `package require ztcl::json` makes each later `expr`
@@ -295,13 +321,7 @@ proc fm::meaning::isolated {index docs pages opts} {
     set d [ztcl::json parse $index]
     if {[catch {interp create} i]} { return [build $d $docs $pages $opts] }
     try {
-        # The procs and the variables of this file. A new interpreter
-        # cannot read the files of the program (//zipfs:/app).
-        $i eval [list namespace eval ::fm::meaning [list variable stems {} stop $stop defaults $defaults]]
-        foreach p [info procs ::fm::meaning::*] {
-            set params [lmap a [info args $p] { expr {[info default $p $a v] ? [list $a $v] : $a} }]
-            $i eval [list proc $p $params [info body $p]]
-        }
+        $i eval [script]
         return [$i eval [list fm::meaning::build $d $docs $pages $opts]]
     } finally {
         interp delete $i

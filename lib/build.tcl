@@ -373,11 +373,18 @@ proc fm::build::meaningon {site} {
     expr {[dict get $site search] && [dict get $site panel] eq "1" && [dict get $site meaning] ne "0"}
 }
 
-# The model of the search by meaning (lib/meaning.tcl): the text of
-# meaning.json. The corpus is the HTML of each page of DONE and each
-# Markdown, Tcl, and text file of the folders of the key sources.
+# The model of the ranking by meaning (lib/meaning.tcl). The
+# corpus is the HTML of each page of DONE and each Markdown, Tcl, and
+# text file of the folders of the key sources. Gives the text of
+# meaning.json.
+#
+# The cache. The key of a model is the SHA-256 of its inputs: the code of
+# lib/meaning.tcl, the options, the index, and the corpus. The file
+# .fm-cache/meaning-KEY.json of the source folder keeps the last model,
+# so a build with the same inputs does not train again. The training
+# runs in a new interpreter. A thread of ztcl has a heap of 256 MiB at
+# most, and the training needs about 1 GB, so it cannot run in a thread.
 proc fm::build::meaning {site done index io} {
-    variable st
     set opts [dict get $site meaning]
     if {$opts eq "1"} { set opts {} }
     set docs {}
@@ -399,8 +406,11 @@ proc fm::build::meaning {site done index io} {
             }
         }
     }
-    lassign [fm::meaning::isolated $index $docs $pages $opts] json stats
-    dict set st meaning $stats
+    set k [key [list [fm::meaning::code] $opts $index $docs]]
+    set name .fm-cache/meaning-$k.json
+    if {![catch {{*}$io cacheget $name} json] && $json ne ""} { return $json }
+    lassign [fm::meaning::isolated $index $docs $pages $opts] json
+    catch {{*}$io cacheput $name $json}
     return $json
 }
 

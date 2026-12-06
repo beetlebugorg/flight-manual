@@ -124,6 +124,33 @@ proc fm::host::plugread {p} { read [plugpath $p] }
 proc fm::host::plugfiles {p} { files [plugpath $p] }
 proc fm::host::plugkind {p} { kind [plugpath $p] }
 
+# The cache of the build (.fm-cache/ of the source folder): the text of
+# the file NAME, or "" when it is not there.
+proc fm::host::cacheget {name} {
+    set full [path $name]
+    if {![file isfile $full]} { return "" }
+    set f [open $full r]
+    fconfigure $f -encoding utf-8
+    set text [::read $f]
+    close $f
+    return $text
+}
+
+# Writes the file NAME of the cache, and removes the other files of the
+# cache with the same kind (the name before the first "-").
+proc fm::host::cacheput {name text} {
+    set full [path $name]
+    file mkdir [file dirname $full]
+    set kind [lindex [split [file tail $name] -] 0]
+    foreach old [glob -nocomplain -directory [file dirname $full] $kind-*] {
+        if {$old ne $full} { file delete $old }
+    }
+    set f [open $full w]
+    fconfigure $f -encoding utf-8 -translation lf
+    puts -nonewline $f $text
+    close $f
+}
+
 proc fm::host::io {op args} {
     tailcall $op {*}$args
 }

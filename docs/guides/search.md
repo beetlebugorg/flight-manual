@@ -104,6 +104,8 @@ How the build trains it (`lib/meaning.tcl`):
 
 The start values come from a fixed seed, and each tensor command adds in a fixed order, so two builds give the same bytes. The training runs in a new interpreter of the build.
 
+The build keeps the model in `.fm-cache/meaning-KEY.json` of the source folder. KEY is the SHA-256 of the inputs: the code of the model, the options, the index, and the text of the training. A build with the same inputs reads the file and does not train, so only a change of the text trains again. Keep `.fm-cache/` out of git, and keep it in the cache of CI. On the ztcl site, a build with the model in the cache takes 20 s, and a build that trains takes 1 min 38 s.
+
 In the browser, `assets/meaning.tcl` adds a hook `rank` to the search engine. The tokens of a query go through the same forms as the words of the engine (stems, typos, and prefixes), and the score of a page is the mean of the scores of the tokens. The result mixes the score of the engine and the score by meaning, each from 0 to 1, with the weight of the model. A query of one word, or a query that is the title of a result, keeps the order of the engine, so a name is always first.
 
 The key `meaning` of the site file:
