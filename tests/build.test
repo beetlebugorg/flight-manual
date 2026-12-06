@@ -542,3 +542,14 @@ test build-anchor-css {the rules of the anchors are at the end of the style shee
     set r [fake::build $site]
     list [string match *a.anchor* [dict get [dict get $r write] assets/site.css]] [string match *anchor.css* [fake::out $r index.html]]
 } -result {1 0}
+
+test build-preload {the key preload and panel 1 write preload links with the fetch mode of their user} -body {
+    set panel {fm:web/panel.js x fm:web/panel.tcl x fm:web/find.tcl x fm:web/panel.css x fm:web/ztcl/ztcl.mjs x fm:web/ztcl/ztcl-host.wasm x}
+    fake::site [concat {docs/index.md "# Pad\n" docs/a.md "# A\n"} $panel]
+    set p [fake::build "$site\npanel 1\nmeaning 0\npreload {assets/f/R.woff2}"]
+    set w [fake::build "$site\npanel 1\nmeaning 0\nwasm play/"]
+    set n [fake::build "$site\npreload {assets/f/R.woff2}"]
+    list [regexp -all -inline {<link rel="(?:module)?preload"[^>]*>} [fake::out $p a/index.html]] \
+        [regexp -all -inline {<link rel="(?:module)?preload"[^>]*>} [fake::out $w search/index.html]] \
+        [regexp -all -inline {<link rel="(?:module)?preload"[^>]*>} [fake::out $n a/index.html]]
+} -result {{{<link rel="preload" href="../assets/f/R.woff2" as="font" type="font/woff2" crossorigin>} {<link rel="modulepreload" href="../assets/ztcl.mjs" fetchpriority="low">} {<link rel="preload" href="../assets/ztcl-host.wasm" as="fetch" type="application/wasm" crossorigin fetchpriority="low">} {<link rel="preload" href="../search.json" as="fetch" crossorigin fetchpriority="low">}} {{<link rel="modulepreload" href="../play/ztcl.mjs" fetchpriority="low">} {<link rel="preload" href="../play/ztcl-host.wasm" as="fetch" type="application/wasm" crossorigin fetchpriority="low">} {<link rel="preload" href="../search.json" as="fetch" crossorigin fetchpriority="low">}} {{<link rel="preload" href="../assets/f/R.woff2" as="font" type="font/woff2" crossorigin>}}}

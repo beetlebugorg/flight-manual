@@ -14,6 +14,9 @@ repo    https://github.com/beetlebugorg/ztk
 style   style
 pages   pages.fm
 search  0
+# Fonts of the first view: Inter Regular (text) and Inter Bold (headings)
+# load on every page. IBM Plex Mono loads late, from the style sheet.
+preload {assets/fonts/Inter-Regular-Latin1.woff2 assets/fonts/Inter-Bold-Latin1.woff2}
 parts   details
 plugins {ztk.tcl}
 allow   {file}
