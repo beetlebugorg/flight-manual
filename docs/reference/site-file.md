@@ -2,7 +2,7 @@
 
 The site file, `site.fm` by default, names the pages and the look of a site. It has the form of `ztcl.project`: one key and its value on each line. A value in braces can go on more lines. A line that starts with `#` is a comment.
 
-```
+```title="site.fm"
 format  1
 title   Basic
 url     https://example.com/basic/
@@ -72,7 +72,7 @@ The value of `pdf` is a list of keys and values. Each key is optional. A key tha
 | `size` | The width and the height of a page in inches, from `3x4` to `12x15`. | `6x9` |
 | `file` | The name of the book at the top of the output, with `.pdf` and no folder. | the title, in lowercase with `-` for each space, and `.pdf` |
 
-```
+```title="site.fm"
 pdf {
     title     {Flight Manual}
     publisher beetlebug
@@ -85,7 +85,7 @@ pdf {
 
 The list has one page on each line:
 
-```
+```title="site.fm"
 FILE ?PATH? ?LABEL?
 ```
 

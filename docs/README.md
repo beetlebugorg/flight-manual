@@ -2,7 +2,7 @@
 
 Flight Manual makes a docs site from a folder of Markdown files and one site file. It is one program file with the Tcl runtime of [ztcl](https://github.com/beetlebugorg/ztcl) in it, and it needs no other program.
 
-```sh
+```sh title="Shell"
 flight-manual build -strict _site
 ```
 

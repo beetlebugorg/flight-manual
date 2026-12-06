@@ -84,7 +84,7 @@ An error stops the build, and the build writes no file. Each error line starts w
 
 A warning names the file and the fault. A warning of a Markdown page also names the line of the heading or the picture:
 
-```
+```title="Output"
 flight-manual: warning: docs/index.md:5: the heading h3 "Deep" skips a level after h1
 ```
 

@@ -22,3 +22,7 @@ test checks-3 {the pictures of HTML with no alt attribute, and the headings of H
 test checks-4 {a pair of colors below its least ratio} -body {
     fm::checks::contrast {:root { --bg: #ffffff; --text: #777777; }} s.css
 } -result {{s.css: light theme: --text on --bg is 4.48 to 1: must be 4.5 to 1 or more}}
+
+test checks-titles-1 {a block of a site file with no title} -body {
+    fm::checks::titles "a\n\n```\nstyle  manual\n```\n\n```tcl title=\"site.fm\"\nstyle  manual\n```\n\n```fm\nx\n```\n\n```sh\nls  -l\n```\n"
+} -result {{3 {a code block of a site file has no title: add title="site.fm" to its fence}} {11 {a code block of a site file has no title: add title="site.fm" to its fence}}}

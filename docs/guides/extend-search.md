@@ -19,7 +19,7 @@ The hook `search` gets a dict with three keys and gives the dict:
 
 This plugin adds an entry for each key of a site file, and a synonym:
 
-```tcl
+```tcl title="plugins/search.tcl"
 proc search {index} {
     foreach key {title url pages} {
         dict lappend index entries [dict create kind option page reference/site-file/ \
@@ -47,7 +47,7 @@ The loader fetches all the files at the same time as the index. The Tcl runs in 
 
 A hook `query` gets the query and gives a query. This one sends "now" to the command `clock`:
 
-```tcl
+```tcl title="plugins/search.tcl"
 proc searchext {} {
     dict create script {
         proc my::query {q} { regsub {^now$} $q clock }
@@ -58,7 +58,7 @@ proc searchext {} {
 
 A hook `rank` gets the query and each candidate result, and gives the results with new scores. The panel sorts them again by score. A result is a dict with the keys `kind`, `group`, `page`, `anchor`, `title`, `line`, `data`, `score`, `entry`, and `terms`:
 
-```tcl
+```tcl title="plugins/search.tcl"
 proc my::rank {query results} {
     lmap r $results {
         if {[string match reference/* [dict get $r page]]} { dict incr r score 5 }
@@ -81,7 +81,7 @@ With no part of the page, as on a site that writes its own index, the defaults o
 
 This preview shows the data of an entry of the kind `recipe` as a code block, and a line below it:
 
-```tcl
+```tcl title="plugins/search.tcl"
 proc my::preview {el r query} {
     fm::panel::codeBlock $el [dict get $r data]
     set p [dom create p]

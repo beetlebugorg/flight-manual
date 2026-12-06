@@ -43,7 +43,7 @@ The docs of Flight Manual have the four kinds as the four groups of the menu.
 
 Show each command with its output, in a code block with a language. Use `console` for a command and its output with a `$` prompt, `sh` for commands only, and `text` for output alone.
 
-```console
+```console title="Shell"
 $ flight-manual version
 flight-manual 0.1.0
 ```

@@ -11,7 +11,7 @@ Flight Manual builds the docs site of [Hangar Floor](https://github.com/beetlebu
 
 ## Build it
 
-```sh
+```sh title="Shell"
 build/flight-manual build -site sites/hangar-floor/site.fm -root HANGAR_FLOOR OUT
 ```
 

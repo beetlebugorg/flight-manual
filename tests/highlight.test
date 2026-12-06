@@ -31,3 +31,23 @@ test highlight-5 {JSON: keys, strings, numbers, and literals} -body {
 test highlight-6 {the text is escaped, and an unknown language gives no HTML} -body {
     list [fm::highlight::spans tcl "a < b && c > \"<d>\""] [fm::highlight::fence text "x"] [fm::highlight::lang "Console extra"]
 } -result {{a &lt; b &amp;&amp; c &gt; <span class="tok-s">"&lt;d&gt;"</span>} {} sh}
+
+test highlight-title-1 {a title adds a caption: a file, or a kind} -body {
+    list [fm::highlight::caption [fm::highlight::title {tcl title="site.fm"}]] \
+        [fm::highlight::caption [fm::highlight::title {title=shell}]] \
+        [fm::highlight::caption [fm::highlight::title tcl]]
+} -result {{File: site.fm} Shell {}}
+
+test highlight-title-2 {a block with a title and no language} -body {
+    fm::highlight::fence {title="Folder"} "a/\n  b <c>\n"
+} -result {<p class="code-label">Folder</p>
+<pre><code>a/
+  b &lt;c&gt;
+</code></pre>
+}
+
+test highlight-title-3 {a block with a language and no title is as before} -body {
+    fm::highlight::fence tcl "set x 1\n"
+} -result {<pre><code class="language-tcl"><span class="tok-k">set</span> x <span class="tok-n">1</span>
+</code></pre>
+}

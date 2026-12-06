@@ -2,7 +2,7 @@
 
 This guide publishes a site on GitHub Pages, with a workflow of GitHub Actions that builds it on each push to `main`. Turn on GitHub Pages for the repository first, with "GitHub Actions" as the source.
 
-```yaml
+```yaml title=".github/workflows/docs.yml"
 name: Docs
 on:
   push:

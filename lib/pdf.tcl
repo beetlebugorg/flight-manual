@@ -77,8 +77,13 @@ proc fm::pdf::source {md} {
             lappend out $line
             continue
         }
-        if {[regexp {^\s*(```+|~~~+)} $line -> f]} {
+        if {[regexp {^\s*(```+|~~~+)(.*)$} $line -> f info]} {
             set fence $f
+            if {[regexp {\mtitle=(?:"([^"]*)"|'([^']*)'|(\S+))} $info -> a b c]} {
+                set t [string trim $a$b$c]
+                set cap [expr {[lsearch -exact -nocase {Shell Output Folder} $t] >= 0 ? $t : "File: $t"}]
+                lappend out "" "**[string totitle $cap 0 0]**" ""
+            }
             lappend out $line
             continue
         }

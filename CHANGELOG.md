@@ -5,6 +5,7 @@
 The first version: a docs site from a folder of Markdown files.
 
 - Three new built-in styles: `manual` (a technical reference manual of the 1950s, with numbered sections, form tables, and notes in the margin), `swiss` (the International Typographic Style), and `book` (a serif for long reading). The style `modern` has a new look: a top bar that stays in view, a tint for the current page, and a color for each kind of admonition. The page "The style gallery" shows each style on the sample site `examples/styles`. The docs site keeps the header of the beetlebug site kit, with the full menu of the projects, over the body of `manual`.
+- A fenced code block can have a title: `title="site.fm"` shows "File: site.fm", and the titles `Shell`, `Output`, and `Folder` show as they are. Each built-in style shows it as a label or a tab, and the PDF shows it above the block. The build warns about a block of a site file with no title. The docs of Flight Manual use the titles.
 - The style `beetlebug` is no longer a built-in style. A site that used it keeps a copy of the style folder, and names the folder with the key `style`.
 - A style folder can be outside the folder of the site file: a relative path can start with `..`, and an absolute path stays as it is. The option `-style` of `build`, `serve`, and `check` replaces the key `style` of the site file.
 

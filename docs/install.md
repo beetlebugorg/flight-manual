@@ -6,7 +6,7 @@ This page installs the program `flight-manual` from a release or from source, an
 
 Each [release](https://github.com/beetlebugorg/flight-manual/releases) has the program for Linux on x86_64, with the Tcl runtime in it, and the file `SHA256SUMS`.
 
-```sh
+```sh title="Shell"
 version=0.1.0
 curl -fsSLO https://github.com/beetlebugorg/flight-manual/releases/download/v$version/flight-manual-$version-x86_64-linux.tar.gz
 curl -fsSLO https://github.com/beetlebugorg/flight-manual/releases/download/v$version/SHA256SUMS
@@ -21,7 +21,7 @@ Put the file `flight-manual` in a folder of the `PATH`.
 
 The build needs a ztcl with the module `ztcl::markdown`. No release of ztcl has the module yet, so build ztcl from the commit of `.github/actions/setup-ztcl/action.yml` of this repository. The build of ztcl needs Zig 0.17.0.
 
-```sh
+```sh title="Shell"
 git clone https://github.com/beetlebugorg/ztcl
 cd ztcl
 git checkout COMMIT

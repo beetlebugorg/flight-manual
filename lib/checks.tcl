@@ -10,6 +10,8 @@
 #   that is only decoration has an empty text and an empty title, as
 #   ![](pic.png ""). The HTML is the same for ![](pic.png), so the check
 #   reads the events of ztcl::markdown and the source of each picture.
+# - titles: a code block of the language fm, or with a line of the site
+#   file (a key and its value), needs a title, as ```tcl title="site.fm".
 # - imgs: a picture of the HTML of a plugin needs an alt attribute.
 # - contrast: each pair of colors of a style sheet (lib/contrast.tcl).
 # - pdf: the structure of a PDF of the build (lib/pdf.tcl): the header,
@@ -49,6 +51,42 @@ proc fm::checks::headingLines {md} {
     set out {}
     foreach ev [ztcl::markdown events $md] {
         if {[lindex $ev 0] eq "enter" && [lindex $ev 1] eq "heading"} { lappend out [line $md [lindex $ev 2]] }
+    }
+    return $out
+}
+
+# The line and the message of each fenced code block of the Markdown MD
+# that is a part of a site file and has no title. A block is a part of a
+# site file when its language is fm, or when a line has a key of the site
+# file and two spaces or more before its value.
+proc fm::checks::titles {md} {
+    set out {}
+    set keys [dict keys $::fm::sitefile::defaults]
+    set open 0
+    set n 0
+    foreach l [split $md \n] {
+        incr n
+        if {!$open} {
+            if {[regexp {^\s*(```+|~~~+)(.*)$} $l -> f info]} {
+                set open 1
+                set fence $f
+                set start $n
+                # A block of Markdown shows a page, with blocks of its own.
+                set titled [expr {[regexp {\mtitle=} $info] || [lindex [split [string trim $info] " \t"] 0] in {markdown md}}]
+                set site [string equal -nocase [lindex [split [string trim $info] " \t"] 0] fm]
+            }
+            continue
+        }
+        if {[string match "$fence*" [string trimleft $l]]} {
+            set open 0
+            if {$site && !$titled} {
+                lappend out [list $start "a code block of a site file has no title: add title=\"site.fm\" to its fence"]
+            }
+            continue
+        }
+        if {!$titled && !$site && [regexp {^(\w+)\s{2,}\S} $l -> key] && $key in $keys} {
+            set site 1
+        }
     }
     return $out
 }

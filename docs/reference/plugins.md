@@ -55,7 +55,7 @@ The build does not check the links of the HTML of a plugin. `tools/compare-sites
 
 ## Example
 
-```tcl
+```tcl title="plugins/note.tcl"
 # Each page gets a line at the end, and a block `note` is an aside.
 proc html {page body} {
     return "$body<p>Page [dict get $page page]</p>\n"

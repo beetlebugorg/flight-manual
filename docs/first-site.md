@@ -6,7 +6,7 @@ This page makes a site of two pages, builds it, and opens it in a browser. You n
 
 Make a folder with a site file and a folder `docs/`:
 
-```
+```title="Folder"
 my-site/
   site.fm
   docs/
@@ -16,7 +16,7 @@ my-site/
 
 `site.fm` names the site and its URL:
 
-```
+```title="site.fm"
 format  1
 title   Rocket
 url     https://example.com/rocket/
@@ -24,13 +24,13 @@ url     https://example.com/rocket/
 
 `docs/index.md` is the start page, and `docs/install.md` is the page `install/`. A project with a `README.md` at its top can use it as the start page in place of `docs/index.md`: [the example readme](examples.md#readme-a-site-from-the-readme-of-a-project) shows how.
 
-```markdown
+```markdown title="docs/index.md"
 # Rocket
 
 Rocket is a small tool. Read [Install](install.md) first.
 ```
 
-```markdown
+```markdown title="docs/install.md"
 # Install
 
 Put the program on the `PATH`.
@@ -44,7 +44,7 @@ A link to a Markdown file of the site goes to its page, and a link with `#check`
 
 ## See it
 
-```sh
+```sh title="Shell"
 cd my-site
 flight-manual serve
 ```
@@ -53,7 +53,7 @@ flight-manual serve
 
 ## The build
 
-```sh
+```sh title="Shell"
 flight-manual build -strict _site
 ```
 
@@ -61,9 +61,9 @@ The build writes `_site/index.html`, `_site/install/index.html`, the search page
 
 ## The menu
 
-With no key `pages`, the menu has each page in the order of the paths of the files. A list of pages gives the order, the groups, and the labels:
+With no key `pages`, the menu has each page in the order of the paths of the files. A list of pages gives the order, the groups, and the labels. Add this part to site.fm:
 
-```
+```title="site.fm"
 pages {
     group Start
     docs/index.md

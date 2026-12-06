@@ -157,6 +157,10 @@ hr { border: 0; border-top: 3px double var(--rule); margin: 2rem 0; }
 /* Code: a ruled box on darker paper. */
 pre { overflow-x: auto; margin: 1rem 0 1.25rem; padding: .8rem 1rem; color: var(--code-text); background: var(--code-bg); border: 1px solid var(--rule); border-left-width: 4px; font-size: .9rem; line-height: 1.5; }
 code { font-family: var(--mono); font-size: .95em; }
+
+/* The caption of a code block with a title: a form label over the box. */
+.code-label { margin: 1rem 0 .2rem; color: var(--text); font-size: .95rem; font-weight: 700; font-variant-caps: all-small-caps; letter-spacing: .08em; font-synthesis: small-caps; break-after: avoid; }
+.code-label + pre { margin-top: 0; }
 :not(pre) > code { padding: 0 .25em; background: var(--code-bg); border-bottom: 1px solid var(--line); }
 .tok-c { color: var(--tok-c); font-style: italic; }
 .tok-s { color: var(--tok-s); }

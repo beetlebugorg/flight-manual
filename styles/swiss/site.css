@@ -145,6 +145,10 @@ hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
 
 pre { overflow-x: auto; margin: 1rem 0 1.5rem; padding: 1rem 1.2rem; color: var(--code-text); background: var(--code-bg); font-size: .88rem; line-height: 1.55; }
 code { font-family: var(--mono); font-size: .9em; }
+
+/* The caption of a code block with a title: a small tab on the block. */
+.code-label { display: table; margin: 1rem 0 0; padding: .15rem .7rem; color: var(--muted); background: var(--code-bg); border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; font: .74rem/1.4 var(--mono); }
+.code-label + pre { margin-top: 0; border-top-left-radius: 0; }
 :not(pre) > code { padding: .08em .3em; background: var(--code-bg); }
 .tok-c { color: var(--tok-c); }
 .tok-s { color: var(--tok-s); }

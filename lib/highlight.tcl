@@ -99,11 +99,34 @@ proc fm::highlight::spans {lang text} {
     return $out
 }
 
-# The hook of the code blocks: the HTML of a block with a known language,
-# or "" for the default HTML of ztcl::markdown.
+# The title of an info string, from title="TEXT" (or title='TEXT', or title=WORD), or "".
+proc fm::highlight::title {info} {
+    if {[regexp {\mtitle=(?:"([^"]*)"|'([^']*)'|(\S+))} $info -> a b c]} { return [string trim $a$b$c] }
+    return ""
+}
+
+# The caption of a block with the title TITLE: a kind (Shell, Output,
+# Folder) as it is, any other title as the name of a file.
+proc fm::highlight::caption {title} {
+    if {$title eq ""} { return "" }
+    foreach k {Shell Output Folder} {
+        if {[string equal -nocase $title $k]} { return $k }
+    }
+    return "File: $title"
+}
+
+# The hook of the code blocks: the HTML of a block with a known language
+# or a title, or "" for the default HTML of ztcl::markdown. A title adds
+# a caption paragraph before the <pre>.
 proc fm::highlight::fence {info text} {
     set lang [lang $info]
-    if {$lang eq ""} { return "" }
+    set cap [caption [title $info]]
+    if {$lang eq "" && $cap eq ""} { return "" }
     set word [lindex [split [string trim $info] " \t"] 0]
-    return "<pre><code class=\"language-[esc $word]\">[spans $lang $text]</code></pre>\n"
+    set out ""
+    if {$cap ne ""} { append out "<p class=\"code-label\">[esc $cap]</p>\n" }
+    set body [expr {$lang eq "" ? [esc $text] : [spans $lang $text]}]
+    set class [expr {$word eq "" || [string match *= $word] || [string match title=* $word] ? "" : " class=\"language-[esc $word]\""}]
+    append out "<pre><code$class>$body</code></pre>\n"
+    return $out
 }

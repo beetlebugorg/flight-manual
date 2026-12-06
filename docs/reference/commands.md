@@ -4,7 +4,7 @@ The program `flight-manual` has these commands.
 
 ## build
 
-```sh
+```sh title="Shell"
 flight-manual build ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict? ?-watch? OUT
 ```
 
@@ -46,7 +46,7 @@ The build makes the folder `OUT` and its parents when they do not exist. It writ
 
 Examples:
 
-```console
+```console title="Shell"
 $ flight-manual build _site
 built 4 pages into _site
 $ flight-manual build -strict -site examples/basic/site.fm _site
@@ -61,7 +61,7 @@ The third command reads the site file of `../app/docs/` and the pages of a check
 
 With `-watch`, the build stays on after the first build. Each 300 ms it reads the time and the size of each file that the last build read: the site file, the list of pages, each page, each template and style sheet, each plugin, and each asset. When one changes, or a file of a folder of the site comes or goes, it builds the whole site again and writes it into `OUT`. A site with the key `pdf` gets its pages first. The PDFs follow 1.5 s after the last build, and only the PDFs whose pages changed are set again. It prints one line for each build, with the time and the warnings. A build with a fault prints the fault and keeps the files of the last good build. Stop it with Ctrl-C.
 
-```console
+```console title="Shell"
 $ flight-manual build -watch _site
 built 29 pages into _site
 watching the files of the site: stop with Ctrl-C
@@ -70,7 +70,7 @@ built 29 pages into _site in 130 ms
 
 ## serve
 
-```sh
+```sh title="Shell"
 flight-manual serve ?-site FILE? ?-root DIR? ?-style STYLE? ?-port N? ?-no-watch?
 ```
 
@@ -78,7 +78,7 @@ Builds the site in memory, with no output folder, and serves it on `http://127.0
 
 `serve` watches the files of the site, as `build -watch` does. After each build, the page in the browser loads again: `serve` adds a small script to each page that it sends, and the script asks the server each second for the number of the build. The files of `build` never have this script. A build with a fault keeps the last good build, and each page shows the fault in a box at its bottom. `-no-watch` serves the first build with no script and no watch.
 
-```console
+```console title="Shell"
 $ flight-manual serve
 built 29 pages in 203 ms
 serving http://127.0.0.1:8000/ : stop with Ctrl-C
@@ -94,7 +94,7 @@ The plugins of a site get nothing more with `serve` than with `build`: the serve
 
 ## version
 
-```sh
+```sh title="Shell"
 flight-manual version
 ```
 
@@ -102,7 +102,7 @@ Prints the version, such as `flight-manual 0.1.0`. `--version` is the same comma
 
 ## help
 
-```sh
+```sh title="Shell"
 flight-manual help
 ```
 
@@ -110,13 +110,13 @@ Prints the usage. `-h` and `--help` are the same command.
 
 ## check
 
-```sh
+```sh title="Shell"
 flight-manual check ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict?
 ```
 
 Runs the build in memory, with each check of [The checks](checks.md), and writes no file. It prints each warning with its file, and with its line for a Markdown page, and then the count. `-site`, `-root`, and `-style` are the same as for `build`.
 
-```console
+```console title="Shell"
 $ flight-manual check
 flight-manual: warning: docs/index.md:5: the heading h3 "Deep" skips a level after h1
 checked 4 pages: 1 warning
@@ -130,7 +130,7 @@ checked 4 pages: 1 warning
 
 ## search
 
-```sh
+```sh title="Shell"
 flight-manual search ?-meaning|-keyword? ?-k N? ?-weight W? OUT QUERY
 ```
 
@@ -143,7 +143,7 @@ Searches the built site in the folder `OUT` as the search panel does, and prints
 | `-keyword` | The engine alone. `meaning.json` is not necessary. |
 | `-weight W` | The weight of the model, from 0 to 1, in place of the weight of `meaning.json`. |
 
-```console
+```console title="Shell"
 $ flight-manual search -meaning -k 1 _site "lsrch"
 [{"kind":"command","page":"reference/lsearch/","anchor":"","title":"lsearch","score":1.000,"why":["typo: lsrch→lsearch","lsearch"]}]
 ```

@@ -4,9 +4,9 @@ This guide gives a site its look: a built-in style, a style sheet of your own, o
 
 ## The built-in styles
 
-With no key `style`, a site has the built-in style `modern`: a menu at the left, the table of contents at the right, a light and a dark theme, and one column on a phone. Three more built-in styles have a look of their own:
+With no key `style`, a site has the built-in style `modern`: a menu at the left, the table of contents at the right, a light and a dark theme, and one column on a phone. Three more built-in styles have a look of their own. Add this line to site.fm to choose one:
 
-```
+```title="site.fm"
 style  manual
 ```
 
@@ -16,19 +16,19 @@ style  manual
 
 [The style gallery](gallery.md) shows each style on the same sample site. To try a style with no change of the site file, give it on the command line:
 
-```sh
+```sh title="Shell"
 flight-manual serve -style book
 ```
 
 ## Add a style sheet
 
-Make a style folder with one `.css` file, and name the folder in the site file:
+Make a style folder with one `.css` file, and name the folder in site.fm:
 
-```
+```title="site.fm"
 style  look
 ```
 
-```text
+```text title="Folder"
 my-site/
   site.fm
   look/
@@ -51,9 +51,9 @@ Add `head.html` for more lines in the `<head>` of each page, such as a font or a
 
 ## A style of another folder
 
-A style folder can be outside the folder of the site, so that several sites use one style. Name it with a relative path, which can start with `..`, or with an absolute path:
+A style folder can be outside the folder of the site, so that several sites use one style. Name it with a relative path, which can start with `..`, or with an absolute path. Add this line to site.fm:
 
-```
+```title="site.fm"
 style  ../shared-style/look
 ```
 

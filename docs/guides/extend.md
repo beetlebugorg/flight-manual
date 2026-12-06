@@ -6,16 +6,16 @@ This guide writes a plugin: a Tcl file of the site that changes the pages at bui
 
 Make the file `plugins/footer.tcl`:
 
-```tcl
+```tcl title="plugins/footer.tcl"
 # Each page gets a line at its end.
 proc html {page body} {
     return "$body<p class=\"edit\">Page: [dict get $page src]</p>"
 }
 ```
 
-Name it in the site file:
+Name it in site.fm:
 
-```
+```title="site.fm"
 plugins  plugins/footer.tcl
 ```
 
@@ -39,9 +39,9 @@ A plugin defines a proc for each hook that it uses. Flight Manual calls the hook
 
 ## The sandbox
 
-A plugin runs in a safe child interpreter of Tcl. It has no `file`, no `exec`, no `socket`, and no `open`. To read the files of the source folder, the site file must give it the capability:
+A plugin runs in a safe child interpreter of Tcl. It has no `file`, no `exec`, no `socket`, and no `open`. To read the files of the source folder, site.fm must give it the capability. Add this line to site.fm:
 
-```
+```title="site.fm"
 allow  file
 ```
 
