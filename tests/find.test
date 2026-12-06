@@ -80,3 +80,18 @@ test find-9 {the stems of the build and of the panel agree} -body {
 test find-10 {the query in a URL: UTF-8 bytes as %XX} -body {
     fm::panel::urlencode "dict get é→"
 } -result {dict%20get%20%C3%A9%E2%86%92}
+
+test find-11 {"Did you mean": a typo gets the word of the results, and a prefix or a known word is no typo} -body {
+    findIndex
+    lmap q {lsrot combobx "sort lsit" lso list zzzz} { fm::find::correct $q [fm::find::find $q] }
+} -result {lsort combobox {sort list} {} {} {}}
+
+test find-12 {the groups of the search page have each result, with no cap} -body {
+    findIndex
+    set caps $fm::find::caps
+    set fm::find::caps {Commands 1 Guides 1 Text 1}
+    set rs [fm::find::find list 100]
+    set n [lmap capped {1 0} { llength [concat {*}[dict values [fm::find::groups $rs $capped]]] }]
+    set fm::find::caps $caps
+    expr {[lindex $n 1] > [lindex $n 0]}
+} -result 1

@@ -31,6 +31,15 @@ The keyboard does each step. No mouse is necessary:
 | `c` in the pane, Ctrl+C in the field with no selected text | Copies the example of the pane. The button Copy does the same. |
 | Escape | Clears the field. A second Escape closes the panel and puts the focus back where it was. |
 
+The search page `search/` is the panel as a full page. It has the same engine and the same rows, with these differences:
+
+- Each group shows all its results, with its count. The status line gives the count of results.
+- A query with a typo has the line "Did you mean", with a link to the search of the corrected query, such as `lappend` for `lappn`.
+- On a screen of 1100 px or more, the pane is a column at the right of the list, and stays in view while the list scrolls. The docs menu is out of the way. On a narrower screen, the pane folds below the selected result, and no result is selected at the start.
+- The query goes into the URL while the reader types, so the address of the page is a link to the results.
+- The page has the place of each part before the engine runs, so nothing moves when the results come. With a query, the engine starts at once; with no query, it starts when the page is idle.
+- Tab, Home, and End keep their action in the field of the page. Escape clears the field.
+
 The field and the list follow the combobox pattern of ARIA, so a screen reader reads the selected result and its line. A line at the bottom of the panel shows the keys.
 
 The search finds a page from what a reader types:

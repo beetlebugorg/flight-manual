@@ -2,8 +2,10 @@
 
    The search field of the top bar, the panel of its results
    (web/panel.tcl): the list at the left and the pane of the selected
-   result at the right, and the groups of the search page. On a screen
-   of 720 px or less, the pane folds below the selected result. The colors are
+   result at the right. The search page has the same list and pane as
+   two columns of the page, with the docs menu out of the way. On a
+   screen of 720 px or less (the search page: 1099 px or less), the pane
+   folds below the selected result. The colors are
    the variables of the style, with the system colors when a style does
    not have them. The field does not change the height of the top bar. */
 
@@ -128,7 +130,7 @@ form.fm-search .fm-panel.fm-empty, form.search .fm-panel.fm-empty { height: auto
 }
 .fm-line.fm-usage { font: 14px/1.45 var(--mono, ui-monospace, monospace); }
 .fm-pane img, .fm-pane canvas, .fm-fold img, .fm-fold canvas { display: block; max-width: 100%; height: auto; border-radius: 4px; }
-.fm-panel mark, #search-results mark {
+.fm-panel mark, .fm-page mark {
   background: none; color: var(--text, CanvasText); font-weight: 700;
 }
 .fm-none, .fm-keys { margin: 0; padding: 8px 16px; font-size: 13px; color: var(--text-2, var(--muted, GrayText)); }
@@ -136,11 +138,63 @@ form.fm-search .fm-panel.fm-empty, form.search .fm-panel.fm-empty { height: auto
 .fm-keys kbd { font: 500 12px/1 var(--mono, ui-monospace, monospace); border: 1px solid var(--line, GrayText); border-radius: 3px; padding: 1px 4px; margin-left: .7rem; }
 .fm-keys kbd:first-child { margin-left: 0; }
 .fm-keys { border-top: 1px solid var(--line, GrayText); }
-.fm-results-group h2 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
-.fm-results-group ol { padding-left: 1.25rem; }
-#search-results.fm-grouped { list-style: none; padding-left: 0; }
 .fm-hidden { display: none !important; }
 .fm-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The search page (lib/build.tcl): the field, the status line with the
+   keys, the line "Did you mean", and the list with the pane at the right.
+   The parts have their place before the engine runs, so the first paint
+   does not move. */
+.fm-searchpage form.search-page { display: flex; gap: 8px; max-width: 46rem; margin: 8px 0 4px; }
+.fm-searchpage form.search-page label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fm-searchpage #search-q {
+  box-sizing: border-box; flex: 1 1 auto; min-width: 0; height: 48px; margin: 0; padding: 0 14px 0 44px;
+  font: 400 18px/1 var(--sans, system-ui, sans-serif); color: var(--text, CanvasText);
+  background: var(--surface, var(--bg, Field)) no-repeat 14px 50% / 20px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");
+  border: 1px solid var(--line-strong, var(--line, GrayText)); border-radius: 10px; -webkit-appearance: none; appearance: none;
+}
+.fm-searchpage #search-q:focus { outline: 2px solid var(--accent, Highlight); outline-offset: -1px; }
+.fm-searchpage form.search-page button {
+  flex: none; height: 48px; padding: 0 20px; font: 600 16px/1 var(--sans, system-ui, sans-serif); cursor: pointer;
+  color: var(--bg, Canvas); background: var(--text, CanvasText); border: 0; border-radius: 10px;
+}
+.fm-page-bar { display: flex; gap: 16px; align-items: baseline; justify-content: space-between; min-height: 32px; margin: 4px 0 8px; }
+.fm-page-bar p { margin: 0; font-size: 15px; line-height: 32px; color: var(--text-2, var(--muted, GrayText)); }
+.fm-page-keys { font-size: 13px !important; white-space: nowrap; }
+.fm-page-keys kbd { font: 500 12px/1 var(--mono, ui-monospace, monospace); border: 1px solid var(--line, GrayText); border-radius: 3px; padding: 1px 4px; margin-left: .6rem; }
+.fm-page-keys kbd:first-child { margin-left: 0; }
+.fm-page { min-height: 70vh; font: 400 15px/1.4 var(--sans, system-ui, sans-serif); }
+.fm-page p.fm-did { margin: 0 0 12px; font-size: 17px; line-height: 1.5; }
+.fm-page p.fm-did a { font-weight: 700; }
+.fm-page p.fm-none { padding: 0; margin: 0 0 12px; }
+.fm-page .fm-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: start; }
+.fm-page #fm-list { overflow: visible; padding: 0; }
+.fm-page .fm-group { margin-bottom: 8px; }
+.fm-page .fm-group-label { padding: 12px 16px 6px; }
+.fm-page a.fm-option { color: inherit; text-decoration: none; border-radius: 0 6px 6px 0; }
+.fm-page .fm-title { white-space: normal; }
+.fm-page .fm-pane {
+  position: sticky; top: calc(var(--header-h, 60px) + 16px); max-height: calc(100vh - var(--header-h, 60px) - 32px);
+  border: 1px solid var(--line, GrayText); border-radius: 8px;
+}
+/* A wide screen: the page has the width of the docs menu too. */
+@media (min-width: 1100px) {
+  body.fm-searchpage .docs { grid-template-columns: minmax(0, 1fr); }
+  body.fm-searchpage .docs > .sidebar, body.fm-searchpage .toc-button { display: none; }
+  body.fm-searchpage main.prose { max-width: none; }
+}
+@media (max-width: 1099px) {
+  .fm-page .fm-cols { display: block; }
+  .fm-page .fm-pane { display: none; }
+  .fm-page .fm-fold { display: block; padding: 4px 16px 12px 16px; font-size: 15px; line-height: 1.55; }
+  .fm-page .fm-fold:empty { display: none; }
+  .fm-page .fm-fold .fm-pane-head { display: none; }
+  .fm-page-keys { display: none; }
+}
+@media (max-width: 720px) {
+  .fm-searchpage form.search-page button { display: none; }
+}
 
 /* A narrow screen: the button opens the field over the full width of the
    top bar, and the panel has the width of the screen. */
