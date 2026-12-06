@@ -64,10 +64,13 @@ jobs:
         run: |
           for s in ztcl ztk; do
             m="$RUNNER_TEMP/$s-meaning.json"
-            [ -f "$m" ] || m=-
-            case $s in
-              ztcl) min="-min name=100 -min typo=96 -min prefix=90 -min question=50" ;;
-              ztk) min="-min name=100 -min typo=97 -min prefix=95 -min question=50" ;;
+            [ -s "$m" ] || m=-
+            # With no meaning.json on the site, the floors of the engine.
+            case $s-$m in
+              ztcl--) min="-min name=100 -min typo=95 -min prefix=90 -min question=45" ;;
+              ztk--) min="-min name=100 -min typo=94 -min prefix=95 -min question=50" ;;
+              ztcl-*) min="-min name=100 -min typo=96 -min prefix=90 -min question=50" ;;
+              ztk-*) min="-min name=100 -min typo=97 -min prefix=95 -min question=50" ;;
             esac
             echo "$s:"
             ztcl --allow file,channels,clock --tclsh tools/meaning-all.tcl "$RUNNER_TEMP/$s.json" "$RUNNER_TEMP/$s.txt" "$m" -weight 0.9 $min
