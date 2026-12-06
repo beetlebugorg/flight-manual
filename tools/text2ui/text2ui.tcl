@@ -25,6 +25,8 @@ source [file join $root lib text2ui prior.tcl]
 source [file join $dir gen.tcl]
 source [file join $dir handset.tcl]
 source [file join $dir freshset.tcl]
+source [file join $dir caseset.tcl]
+source [file join $dir freshset2.tcl]
 source [file join $dir genset.tcl]
 
 set sizes {S {1024 16 32} M {4096 32 64} L {16384 48 128}}
@@ -204,6 +206,8 @@ switch -- [lindex $argv 0] {
                 for {set i 0} {$i < [opt -n 500]} {incr i} {lappend set [list {*}[gen::fuzz] fuzz]}
             }
             fresh {set set {}; foreach {t g} $::freshset {lappend set [list $t $g fresh]}}
+            fresh2 {set set {}; foreach {t g} $::freshset2 {lappend set [list $t $g fresh2]}}
+            cases {set set {}; foreach {t g} $::caseset {lappend set [list $t $g cases]}}
         }
         set ok [dict create]
         set cnt [dict create]
@@ -217,7 +221,7 @@ switch -- [lindex $argv 0] {
                 hybrid {set p [lindex [t2u::hybrid $m $text] 0]}
                 search {set p [lindex [t2u::search::parse $m $text] 0]}
             }
-            set got [t2u::progString $p]
+            set got [expr {$p eq "" ? "unsupported" : [t2u::progString $p]}]
             dict incr cnt $src
             if {![dict exists $ok $src]} {dict set ok $src 0}
             if {$got eq $gold} {dict incr ok $src} else {lappend fails [list $src $text $got $gold]}
@@ -233,7 +237,7 @@ switch -- [lindex $argv 0] {
         puts [format "%-6s %-5s: %d/%d (%.1f%%)  %s  %.2f ms per request" \
             $parser $which $tot $n [expr {100.0 * $tot / $n}] [join $parts "  "] [expr {$us / 1000.0}]]
         set f [opt -fails 0]
-        if {$f ne "0" && ($which ne "fresh" || $f eq "fresh")} {
+        if {$f ne "0" && ($which ni {fresh fresh2} || $f eq $which)} {
             foreach f $fails {lassign $f s t g w; puts "  \[$s\] $t\n      got  $g\n      want $w"}
         }
     }
@@ -262,6 +266,8 @@ switch -- [lindex $argv 0] {
         # smoothing. It goes to lib/text2ui/prior.tcl.
         set gen::seed 23
         set counts [dict create]
+        set seen [dict create]
+        set asF [dict create]
         for {set i 0} {$i < [opt -n 20000]} {incr i} {
             lassign [gen::example train] words tags
             set inq 0
@@ -272,6 +278,9 @@ switch -- [lindex $argv 0] {
                 set l [string index $t 0]
                 if {$l eq "O"} {set l F}
                 dict incr counts $key,$l
+                set lw [string tolower $w]
+                dict incr seen $lw
+                if {$l eq "F"} {dict incr asF $lw}
                 incr j
             }
         }
@@ -288,6 +297,14 @@ switch -- [lindex $argv 0] {
             append out "    [list $k] [list $row]\n"
         }
         append out "\}\n"
+        # The filler words: plain words that the train requests have 20
+        # times or more, 90% of the times as a filler ("with", "it",
+        # "written"). A text that stops before another plain word is short.
+        set fill {}
+        dict for {w c} $seen {
+            if {$c >= 20 && [dict exists $asF $w] && [dict get $asF $w] >= 0.9 * $c && [t2u::lexClass $w] eq "none"} {lappend fill $w}
+        }
+        append out "\n# The filler words of the train requests.\nset t2u::search::fillers [list [lsort $fill]]\n"
         set f [open [file join $root lib text2ui prior.tcl] w]
         puts -nonewline $f $out
         close $f

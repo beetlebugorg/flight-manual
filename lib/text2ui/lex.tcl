@@ -213,9 +213,23 @@ proc t2u::lookup {table phrase {flat 0}} {
         foreach {v ws} $table {foreach w $ws {lappend pairs $w $v}}
     }
     foreach {w v} $pairs {if {$w eq $phrase} {return $v}}
-    if {[string length $phrase] >= 4} {
+    set n [string length $phrase]
+    if {$n >= 4} {
+        # One edit, or two for two long words.
         foreach {w v} $pairs {
-            if {[string length $w] >= 4 && [edits $w $phrase] <= 1} {return $v}
+            set lim [expr {$n >= 7 && [string length $w] >= 7 ? 2 : 1}]
+            if {[string length $w] >= 4 && [edits $w $phrase] <= $lim} {return $v}
+        }
+    } elseif {$n == 3 && [string is alpha $phrase] && $phrase ni {
+        can old ink pin gay any and the for you not new one two get put add
+        set let way say saw see use had has was are its but all our out how
+        who why ask own tin min}} {
+        # A word of 4 letters with one letter less: "gey", "tal".
+        foreach {w v} $pairs {
+            if {[string length $w] != 4} continue
+            for {set i 0} {$i < 4} {incr i} {
+                if {[string replace $w $i $i] eq $phrase} {return $v}
+            }
         }
     }
     # The last word of a phrase of two words or more.

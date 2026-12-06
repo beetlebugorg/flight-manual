@@ -41,6 +41,22 @@ namespace eval t2u::search {
     # A label of a token more than this below the best label of the token
     # is not tried: most tokens keep one or two labels.
     variable prune 6
+    # A text that stops before plain words at the end of the request ("a
+    # checkbox with Enable sound") gets this penalty: the words after a
+    # text are part of it, unless they close the request ("please").
+    variable textEnd -8.0
+    variable closers {please now ok okay thanks pls asap if possible}
+    # The filler words of the train requests (prior.tcl), and the
+    # function words of English, which a text can have but which also
+    # end it.
+    variable fillers {}
+    variable function {
+        the a an it its it's that this these those on of to at by is are be
+        was so just then there here also and or but as from into onto up
+        down out off which who what where when how my your our their his
+        her them they we you i me us all any some each every no not very
+        too yes into upon than like
+    }
     # The table of prior.tcl: token kind -> {label logp ...}.
     variable prior {}
 }
@@ -65,7 +81,7 @@ proc t2u::search::tokenKey {w i inq} {
 proc t2u::search::content {w} {
     set l [string tolower $w]
     if {[t2u::colorOf $l] ne "" || [t2u::sizeOf $l] ne "" || [t2u::weightOf $l] ne ""} {return 1}
-    expr {$l in {button btn pushbutton checkbox checkbutton radiobutton slider scale entry textbox}}
+    expr {$l in {button btn pushbutton checkbox checkbutton radiobutton radio slider scale entry textbox}}
 }
 
 proc t2u::search::kindToken {w} {
@@ -101,6 +117,7 @@ proc t2u::search::kindOfRun {ks} {
 # Gives a list of {score program labels} for each program, best first.
 proc t2u::search::run {toks P Sp} {
     variable beam; variable temp; variable floor; variable norel; variable prune
+    variable textEnd; variable closers; variable fillers; variable function
     set tags $::t2u::tags
     set ix [lmap k {O K T C S B} {lsearch -exact $tags $k}]
     set rx [lmap r {RB RA RL RR} {lsearch -exact $tags $r}]
@@ -110,6 +127,26 @@ proc t2u::search::run {toks P Sp} {
     set inq 0
     foreach t $toks {
         if {$t eq "\""} {set inq [expr {!$inq}]; lappend q 2} else {lappend q $inq}
+    }
+    # plain i: 1 when the tokens from i to the end are plain words, with
+    # no word of the lists, no quote mark, and no word that closes.
+    set plain [lrepeat [expr {$n + 1}] 1]
+    for {set j [expr {$n - 1}]} {$j >= 0} {incr j -1} {
+        set t [lindex $toks $j]
+        set ok [expr {[lindex $plain $j+1] && $t ne "\"" && [string tolower $t] ni $closers &&
+            ([t2u::lexClass $t] eq "none" || [regexp {^[[:punct:]]+$} $t] && $j < $n - 1)}]
+        lset plain $j $ok
+    }
+    # gap i: a plain word that is not a filler. closing i: a closing word
+    # with only marks after it.
+    set gap {}
+    set closing {}
+    for {set j 0} {$j < $n} {incr j} {
+        set t [string tolower [lindex $toks $j]]
+        lappend gap [expr {[lindex $q $j] == 0 && [string is alnum -strict $t] && $t ni $fillers &&
+            $t ni $function && $t ni $closers && [t2u::lexClass $t] eq "none"}]
+        set rest [lrange $toks $j+1 end]
+        lappend closing [expr {[lindex $q $j] == 0 && $t in $closers && [regexp {^[[:punct:] ]*$} [join $rest ""]]}]
     }
     # The allowed labels and their scores for each token.
     set opts {}
@@ -167,6 +204,11 @@ proc t2u::search::run {toks P Sp} {
                 lassign $way ww s0 lst
                 set u [expr {$ww == 1 ? $u1 : $u2}]
                 foreach {lab ls} [lindex $opts $i] {
+                    # A kind word right after the text of a widget with no
+                    # kind names that widget: "a red Stop button" is a
+                    # button, so the second widget does not start there.
+                    if {$ww == 2 && $lst eq "" && $lab eq "K" && $last eq "T1" &&
+                        [string first K $u1] < 0} continue
                     set rd $rdone
                     if {$lab eq "F"} {
                         set nu $u
@@ -185,6 +227,11 @@ proc t2u::search::run {toks P Sp} {
                     }
                     if {$rd == 1 && $nl ne "R"} {set rd 2}
                     set ns [expr {$s0 + $ls}]
+                    # A text stops before a filler word, a mark, or a word
+                    # of the lists, and not before a plain word.
+                    if {$lab eq "F" && $lst eq "T$ww" && ([lindex $plain $i] || [lindex $gap $i])} {set ns [expr {$ns + $textEnd}]}
+                    # A closing word at the end is not a text: "Count now".
+                    if {$lab eq "T" && [lindex $closing $i]} {set ns [expr {$ns + $textEnd}]}
                     if {$ww == 1} {
                         lappend next [list $ns 1 $nu $u2 $nl [linsert $labels end $nl] $rd]
                     } else {
@@ -247,6 +294,20 @@ proc t2u::search::program {toks labels P} {
     }
     lassign $ws w1 w2
     if {$w1 eq ""} {return ""}
+    # "a radio button Card and one named Cash": a second widget with no
+    # kind word, after "one" or "another", has the kind of the first.
+    if {$w2 ne "" && ![dict exists $slots K2]} {
+        set end1 -1
+        set i 0
+        foreach l $labels {if {[string index $l end] eq "1"} {set end1 $i}; incr i}
+        set i 0
+        foreach t $toks l $labels {
+            if {$i > $end1 && $l eq "F" && [string tolower $t] in {one another}} {
+                dict set w2 kind [dict get $w1 kind]
+            }
+            incr i
+        }
+    }
     set rel none
     if {$w2 ne ""} {
         set rel below
