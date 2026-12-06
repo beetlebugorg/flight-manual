@@ -24,7 +24,7 @@ proc searchext {} {
     }
     lappend tcl assets/t2u/make.tcl
     lappend copy fm:web/text2ui/make.tcl assets/t2u/make.tcl \
-        fm:web/text2ui/live.js assets/t2u/live.js fm:web/text2ui/make.css assets/t2u/make.css
+        fm:web/text2ui/live.js assets/t2u/live.js fm:web/text2ui/lamp.tcl assets/t2u/lamp.tcl fm:web/text2ui/make.css assets/t2u/make.css
     set data {}
     if {[llength [info commands fm::kind]] && [fm::kind text2ui-model.b64] eq "file"} {
         lappend copy site:text2ui-model.b64 assets/t2u/model.b64
