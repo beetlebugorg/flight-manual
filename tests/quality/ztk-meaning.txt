@@ -1,0 +1,22 @@
+# Questions in plain words for the quality test of the ranking by
+# meaning on the ztk site: the query, a tab, and the pages that are
+# right. tools/meaning-quality.tcl reads this file.
+make a window title	reference/wm/title/
+draw a line on a canvas	reference/canvas/create/|reference/canvas/
+run code when a key is pressed	reference/bind/
+a field to type text	reference/entry/
+show a progress bar	reference/ttk-progressbar/
+ask the user to pick a file	reference/tk_getOpenFile/
+show a message box	reference/tk_messageBox/
+a list of items to choose from	reference/listbox/|reference/ttk-combobox/
+copy text to the clipboard	reference/clipboard/
+tabs in a window	reference/ttk-notebook/
+close a window	reference/destroy/
+move an item on a canvas	reference/canvas/move/|reference/canvas/moveto/
+set the size of a window	reference/wm/geometry/
+show a tree of items	reference/ttk-treeview/
+lay out widgets in rows and columns	reference/grid/
+make a sound	reference/bell/
+pick a color	reference/tk_chooseColor/
+send a fake event	reference/event/generate/
+width of a widget	reference/winfo/width/

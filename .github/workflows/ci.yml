@@ -40,6 +40,21 @@ jobs:
             echo "$s:"
             ztcl --allow file,channels,clock --tclsh tools/search-quality.tcl "$RUNNER_TEMP/$s.json" "$RUNNER_TEMP/$s.txt" "tests/quality/$s.txt" -ext "$RUNNER_TEMP/$s-ext.tcl" -min1 85 -min3 90
           done
+      # The same queries and the questions in plain words of
+      # tests/quality/, with no model and with the model of the ranking
+      # by meaning (meaning.json). The model must not lose a first result.
+      - name: Ranking by meaning
+        run: |
+          for s in ztcl ztk; do
+            if ! curl -fsSL --retry 3 -o "$RUNNER_TEMP/$s-meaning.json" "https://beetlebug.org/$s/meaning.json"; then
+              echo "$s: no meaning.json yet"
+              continue
+            fi
+            for q in "$s" "$s-meaning"; do
+              echo "$q:"
+              ztcl --allow file,channels,clock --tclsh tools/meaning-quality.tcl "$RUNNER_TEMP/$s.json" "$RUNNER_TEMP/$s.txt" "$RUNNER_TEMP/$s-meaning.json" "tests/quality/$q.txt"
+            done
+          done
       - name: Check the docs with check -strict
         run: ./build/flight-manual check -strict
       - name: Build the docs site with -strict

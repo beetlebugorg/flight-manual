@@ -1,0 +1,23 @@
+# Questions in plain words for the quality test of the ranking by
+# meaning on the ztcl site: the query, a tab, and the pages that are
+# right. tools/meaning-quality.tcl reads this file.
+sort a list	reference/lsort/
+read a file line by line	reference/gets/
+join a list into a string	reference/join/
+split a string into a list	reference/split/
+replace text in a string	reference/string/map/|reference/regsub/|reference/string/replace/
+loop over each item of a list	reference/foreach/
+find an item in a list	reference/lsearch/
+remove spaces from the ends of a string	reference/string/trim/
+number of elements in a list	reference/llength/
+run a shell command	reference/exec/
+handle an error	reference/catch/|reference/try/
+define a function	reference/proc/
+wait for some time	reference/after/
+add an element to a list	reference/lappend/
+convert a string to upper case	reference/string/toupper/
+write text to a file	reference/puts/
+check if a file exists	reference/file/exists/
+match a regular expression	reference/regexp/
+add one to a variable	reference/incr/
+get a value from a dictionary	reference/dict/get/

@@ -19,6 +19,7 @@ panel   1
 wasm    playground
 synonyms {regex regexp}
 reference docs/reference
+meaning {sources {docs src/lib}}
 plugins {ztcl.tcl}
 allow   {file}
 assets {
