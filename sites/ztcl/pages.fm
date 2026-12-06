@@ -1,5 +1,5 @@
-# The pages of the ztcl site, in the order of the menu: the list PAGES of
-# tools/build-docs.py of ztcl. A line is the Markdown file, the page path,
+# The pages of the ztcl site, in the order of the menu. A new page of
+# ztcl goes in this list. A line is the Markdown file, the page path,
 # and the label in the menu. The plugin ztcl.tcl adds the lessons of the
 # Learn course before docs/language.md and after docs/i18n.md.
 group Start
@@ -15,6 +15,7 @@ docs/strip.md strip/ "Strip a program"
 docs/android.md android/ Android
 group Learn
 docs/language.md language/ "Coming from tclsh"
+docs/compatibility.md compatibility/ Compatibility
 docs/tcl91.md tcl91/ "Tcl 9.1"
 docs/i18n.md i18n/ Translations
 group Sandbox
@@ -59,6 +60,7 @@ docs/modules/README.md modules/ "All modules"
 group Modules/Data
 docs/modules/json.md modules/json/ ztcl::json
 docs/modules/tensor.md modules/tensor/ ztcl::tensor
+docs/modules/crypto.md modules/crypto/ ztcl::crypto
 group "Modules/Text and PDF"
 docs/modules/text.md modules/text/ ztcl::text
 docs/modules/markdown.md modules/markdown/ ztcl::markdown
@@ -68,11 +70,14 @@ group Modules/System
 docs/modules/open.md modules/open/ ztcl::open
 docs/modules/notify.md modules/notify/ ztcl::notify
 docs/modules/watch.md modules/watch/ ztcl::watch
+docs/modules/appdata.md modules/appdata/ ztcl::appdata
+docs/modules/file.md modules/file/ ztcl::file
 docs/modules/tui.md modules/tui/ ztcl::tui
 docs/modules/pty.md modules/pty/ ztcl::pty
 docs/modules/vt.md modules/vt/ ztcl::vt
 docs/modules/tls.md modules/tls/ ztcl::tls
 docs/modules/vm.md modules/vm/ ztcl::vm
+docs/modules/sysinfo.md modules/sysinfo/ ztcl::sysinfo
 docs/modules/win.md modules/win/ ztcl::win
 docs/modules/mac.md modules/mac/ ztcl::mac
 group Modules/Devices

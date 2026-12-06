@@ -14,9 +14,12 @@
 #   "fm:N" in its info string;
 # - fence: the HTML of each marked block (a live example, the shell of
 #   the page, a helper), of a synopsis, and of a session of the shell;
+# - source: also the entries of changes/ in the section Unreleased of
+#   CHANGELOG.md;
 # - html: the Run links, the first link of a command in a lesson, the
 #   placeholders of a heading, the charts with a dark form, the shell of
-#   the course, and the index of the reference;
+#   the course, the icon of the PDF, and the index of the reference;
+# - nav: the commands of the reference in the menu;
 # - head: the scripts of a page;
 # - files: the redirects of old page paths.
 #
@@ -42,7 +45,6 @@ namespace eval z {
         npm/ install/#npm
         design/ https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/design.md
         testing/ performance/
-        compatibility/ language/
         tcl9/ language/#tcl-9
         release/ changelog/
         roadmap/ faq/#where-is-the-roadmap
@@ -61,6 +63,7 @@ namespace eval z {
     variable first ""
     variable refNames {}
     variable refIndex ""
+    variable refTops {}
     variable entries {}
     variable pg {}
 }
@@ -159,6 +162,7 @@ proc z::pages {list} {
 # The pages of the command reference, and the index for reference/.
 proc z::reference {known} {
     variable areas
+    variable refTops
     variable refNames
     variable refIndex
     variable entries
@@ -197,11 +201,10 @@ proc z::reference {known} {
                     set pos [expr {[lindex $m 1] + 1}]
                 }
                 append new [string range $body $pos end]
-                append new [course $at "" {}]
                 lappend out [dict create src "" page $at group Reference label [dict get $p title] \
                     title [dict get $p title] description [dict get $p description] \
                     head "[dict get $p head]\n<script type=\"module\" src=\"[rel $at ""]assets/shell.js\"></script>\n" \
-                    body $new menu 0 class course]
+                    body $new menu 0 open 1 class course]
             }
             set cap [expr {[dict exists $e cap] ? " <span class=\"ref-cap\">[esc [dict get $e cap]]</span>" : ""}]
             set does [dict get $e does]
@@ -214,6 +217,31 @@ proc z::reference {known} {
         if {$rows ne ""} {
             append sections "<section class=\"ref-area\"><h2 id=\"$area\">[esc $label]</h2><ul class=\"ref-list\">$rows</ul></section>"
         }
+    }
+    # The commands of the rail of the menu, and the links to the previous
+    # and the next page of the reference in its order: each command, then
+    # its subcommands.
+    set refTops {}
+    foreach p $out {
+        if {[regexp {^reference/[^/]+/$} [dict get $p page]]} { lappend refTops [dict get $p title] [dict get $p page] }
+    }
+    set n [llength $out]
+    for {set i 0} {$i < $n} {incr i} {
+        set p [lindex $out $i]
+        set at [dict get $p page]
+        set root [rel $at ""]
+        set pager ""
+        if {$i > 0} {
+            set o [lindex $out [expr {$i - 1}]]
+            append pager "<a class=\"prev\" href=\"[rel $at [dict get $o page]]\"><span>Previous</span>[esc [dict get $o title]]</a>"
+        }
+        if {$i + 1 < $n} {
+            set o [lindex $out [expr {$i + 1}]]
+            append pager "<a class=\"next\" href=\"[rel $at [dict get $o page]]\"><span>Next</span>[esc [dict get $o title]]</a>"
+        }
+        append pager "<a class=\"up\" href=\"[rel $at reference/]\"><span>Index</span>All commands</a>"
+        dict set p body "[pdfhead [dict get $p body] $root]<nav class=\"pager\" aria-label=\"Pages\">$pager</nav>[course $at "" {}]"
+        lset out $i $p
     }
     set refIndex "<p class=\"ref-search\"><label>Find a command <input type=\"search\" id=\"ref-q\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"lsort, dict get, socket\"></label></p><p class=\"ref-none\" hidden>No command matches.</p>$sections<script>{const q=document.getElementById(\"ref-q\"),none=document.querySelector(\".ref-none\");q.addEventListener(\"input\",()=>{const t=q.value.trim().toLowerCase();let n=0;document.querySelectorAll(\".ref-list li\").forEach(li=>{const on=!t||li.dataset.name.includes(t)||li.textContent.toLowerCase().includes(t);li.hidden=!on;if(on)n++;});document.querySelectorAll(\".ref-area\").forEach(s=>{s.hidden=!s.querySelector(\"li:not(\[hidden\])\");});none.hidden=n>0;});}</script>"
     return $out
@@ -556,6 +584,9 @@ proc z::html {page body} {
     set body [regsub -all {<img src="((?:\.\./)*images/observe/[\w-]+)-light\.svg" alt="([^"]*)"\s*/?>} $body \
         {<picture><source media="(prefers-color-scheme: dark)" srcset="\1-dark.svg"><img class="term-img" src="\1-light.svg" alt="\2" loading="lazy"></picture>}]
     if {$p eq "reference/"} { append body $refIndex }
+    set root [rel $p ""]
+    if {$root eq "./"} { set root "" }
+    set body [pdfhead $body $root]
     if {[string match learn/* $p]} {
         set setup [dict get $pg $p checkpoint]
         if {$setup ne ""} {
@@ -605,6 +636,65 @@ proc z::reflinks {p body} {
         set at [expr {$e + 1}]
     }
     return $out[string range $body $at end]
+}
+
+# The icon of the PDF of all the docs, on the line of the first heading
+# of a page (build-docs.py pdf_head). tools/site.tcl of ztcl writes
+# ztcl.pdf after the build.
+proc z::pdfhead {body root} {
+    set icon "<a class=\"page-pdf\" href=\"${root}ztcl.pdf\" title=\"All the docs as one PDF\" aria-label=\"Download all the docs as one PDF\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 3H8a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V10Z\"/><path d=\"M19 3v7h7\"/><path d=\"M16 14v9M12 19.5l4 4 4-4\"/></svg></a>"
+    if {![regexp -indices {^\s*(<h1[^>]*>.*?</h1>)} $body all h1]} { return $icon$body }
+    return "<div class=\"page-head\">[string range $body {*}$h1]$icon</div>[string range $body [expr {[lindex $all 1] + 1}] end]"
+}
+
+# ---- nav
+
+# The rail of the reference: each command after the entry "Commands" of
+# the group Reference. The command of the page is the current entry, and
+# the command of a page of a subcommand is marked too (ztcl#1287).
+proc z::nav {page nav} {
+    variable refTops
+    set p [dict get $page page]
+    set rail ""
+    foreach {title top} $refTops {
+        set mark [expr {$top eq $p ? { aria-current="page"} : [string match $top* $p] ? { aria-current="true"} : ""}]
+        append rail "<li><a class=\"cmd\" href=\"[rel $p $top]\"$mark>[esc $title]</a></li>\n"
+    }
+    set at [string first ">Commands</a></li>\n" $nav]
+    if {$at < 0} { return $nav }
+    set at [expr {$at + [string length ">Commands</a></li>\n"]}]
+    return [string range $nav 0 [expr {$at - 1}]]$rail[string range $nav $at end]
+}
+
+# ---- changelog
+
+# The entries of changes/ that no release has moved yet, at the end of
+# the section "## Unreleased" of CHANGELOG.md (tools/changelog.tcl of
+# ztcl): each file in the order of the number at the start of its name,
+# then of its name.
+proc z::changelog {text} {
+    set files {}
+    foreach f [fm::files changes] {
+        set name [lindex [split $f /] end]
+        if {$name eq "README.md" || ![string match *.md $name]} { continue }
+        set n [expr {[regexp {^(\d+)} $name -> d] ? [scan $d %d] : 1 << 30}]
+        lappend files [list $n $name $f]
+    }
+    set texts {}
+    foreach e [lsort -integer -index 0 [lsort -index 1 $files]] {
+        set t [string trim [fm::read [lindex $e 2]]]
+        if {$t ne ""} { lappend texts $t }
+    }
+    if {![llength $texts]} { return $text }
+    set head "## Unreleased\n"
+    set i [string first $head $text]
+    if {$i < 0} { error "CHANGELOG.md has no section \"## Unreleased\"" }
+    set j [string first "\n## " $text [expr {$i + [string length $head]}]]
+    set end [expr {$j < 0 ? [string length $text] : $j + 1}]
+    set body [string trimright [string range $text [expr {$i + [string length $head]}] [expr {$end - 1}]] \n]
+    set add [join $texts \n]
+    set body [expr {[string trim $body] ne "" ? "$body\n$add" : "\n$add"}]\n\n
+    return [string range $text 0 [expr {$i - 1}]]$head$body[string range $text $end end]
 }
 
 # ---- head
@@ -700,8 +790,12 @@ proc z::files {} {
 
 # The hooks of Flight Manual.
 proc pages {list} { z::pages $list }
-proc source {page text} { z::source $page $text }
+proc source {page text} {
+    if {[dict get $page src] eq "CHANGELOG.md"} { set text [z::changelog $text] }
+    z::source $page $text
+}
 proc fence {page info text} { z::fence $page $info $text }
 proc html {page body} { z::html $page $body }
+proc nav {page nav} { z::nav $page $nav }
 proc head {page} { z::head $page }
 proc files {} { z::files }
