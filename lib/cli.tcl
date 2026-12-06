@@ -33,6 +33,13 @@ proc fm::cli::usage {} {
                               Run the checks of build with no output folder,
                               and print each warning with its file and line.
                               With -strict, a warning gives the exit code 1.
+  search ?-meaning|-keyword? ?-k N? ?-weight W? OUT QUERY
+                              Search the built site in the folder OUT as the
+                              search panel does, and print the best N results
+                              (default: 10) as JSON. With -meaning, only the
+                              model of meaning.json searches; with -keyword,
+                              only the engine. -weight W sets the weight of
+                              the model.
   version                     Print the version.
   help                        Print this text."
 }
@@ -102,6 +109,32 @@ proc fm::cli::parse {argv} {
                 set rest [lrange $rest 2 end]
             }
             return [dict create do check site [dict get $opts -site] root [dict get $opts -root] strict [dict get $opts -strict]]
+        }
+        search {
+            set use "search ?-meaning|-keyword? ?-k N? ?-weight W? OUT QUERY"
+            set opts [dict create mode both k 10 weight ""]
+            while {[llength $rest] > 2} {
+                set opt [lindex $rest 0]
+                switch -- $opt {
+                    -meaning { dict set opts mode meaning; set rest [lrange $rest 1 end] }
+                    -keyword { dict set opts mode keyword; set rest [lrange $rest 1 end] }
+                    -k - -weight {
+                        dict set opts [string range $opt 1 end] [lindex $rest 1]
+                        set rest [lrange $rest 2 end]
+                    }
+                    default { return [dict create do error text "usage: flight-manual $use"] }
+                }
+            }
+            if {[llength $rest] != 2} { return [dict create do error text "usage: flight-manual $use"] }
+            if {![string is integer -strict [dict get $opts k]] || [dict get $opts k] < 1} {
+                return [dict create do error text "search: -k needs an integer of 1 or more"]
+            }
+            set w [dict get $opts weight]
+            if {$w ne "" && !([string is double -strict $w] && $w >= 0 && $w <= 1)} {
+                return [dict create do error text "search: -weight needs a number from 0 to 1"]
+            }
+            return [dict create do search mode [dict get $opts mode] k [dict get $opts k] weight $w \
+                out [lindex $rest 0] query [lindex $rest 1]]
         }
         "" {
             return [dict create do error text "no command: run flight-manual help"]

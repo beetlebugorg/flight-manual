@@ -376,17 +376,30 @@ proc fm::build::meaningon {site} {
 # The model of the ranking by meaning (lib/meaning.tcl). The
 # corpus is the HTML of each page of DONE and each Markdown, Tcl, and
 # text file of the folders of the key sources. Gives the text of
-# meaning.json.
+# meaning.json and a line for the log of the build.
 #
-# The cache. The key of a model is the SHA-256 of its inputs: the code of
-# lib/meaning.tcl, the options, the index, and the corpus. The file
-# .fm-cache/meaning-KEY.json of the source folder keeps the last model,
-# so a build with the same inputs does not train again. The training
-# runs in a new interpreter. A thread of ztcl has a heap of 256 MiB at
-# most, and the training needs about 1 GB, so it cannot run in a thread.
+# The cost of a build is small and has a limit:
+#
+# 1. The key of a model is the SHA-256 of its inputs: the code of
+#    lib/meaning.tcl, the options, the index, and the corpus. The file
+#    .fm-cache/meaning-KEY.json of the source folder keeps the model, so
+#    a build with the same inputs does not train again.
+# 2. The file .fm-cache/meaninglast-1.txt keeps the last trained model,
+#    the SHA-256 and the size of each file of its corpus, and the path of
+#    each entry of its index. When at most `reuse` percent of the bytes
+#    of the corpus are new (default 10), the build uses that model again:
+#    `fm::meaning::remap` gives its entries the numbers of the new index,
+#    and a page that is not in it has no entry.
+# 3. Else the build trains, in a new interpreter, with a time limit of
+#    `limit` seconds (default 300). After the limit, the build uses the
+#    last model, or a model with no token.
+#
+# A thread of ztcl has a heap of 256 MiB at most, and the training needs
+# about 1 GB, so it cannot run in a thread.
 proc fm::build::meaning {site done index io} {
     set opts [dict get $site meaning]
     if {$opts eq "1"} { set opts {} }
+    set o [dict merge $::fm::meaning::defaults $opts]
     set docs {}
     set pages {}
     foreach p $done {
@@ -408,10 +421,52 @@ proc fm::build::meaning {site done index io} {
     }
     set k [key [list [fm::meaning::code] $opts $index $docs]]
     set name .fm-cache/meaning-$k.json
-    if {![catch {{*}$io cacheget $name} json] && $json ne ""} { return $json }
-    lassign [fm::meaning::isolated $index $docs $pages $opts] json
+    if {![catch {{*}$io cacheget $name} json] && $json ne ""} {
+        return [list $json "meaning: the model of the cache"]
+    }
+    # The last model, and the part of the corpus that is new.
+    set sums {}
+    set total 0
+    foreach {kind text} $docs {
+        set n [string length $text]
+        dict set sums [key $text] $n
+        incr total $n
+    }
+    set last ""
+    if {[catch {{*}$io cacheget .fm-cache/meaninglast-1.txt} last] || [catch {llength $last} n] || $n != 3} {
+        set last ""
+    }
+    package require ztcl::json
+    set d [ztcl::json parse $index]
+    if {$last ne ""} {
+        lassign $last old paths ljson
+        set new 0
+        dict for {h n} $sums { if {![dict exists $old $h]} { incr new $n } }
+        set pct [expr {$total ? 100.0 * $new / $total : 0.0}]
+        if {$pct <= [dict get $o reuse]} {
+            set json [fm::meaning::apart [list fm::meaning::remap $ljson $paths $d [dict get $o weight]]]
+            catch {{*}$io cacheput $name $json}
+            return [list $json [format "meaning: the last model, with %.1f%% of the text new" $pct]]
+        }
+    }
+    # The clock is for the log only.
+    if {[catch {clock milliseconds} t0]} { set t0 "" }
+    if {[catch {fm::meaning::isolated $index $docs $pages $opts [dict get $o limit]} res]} {
+        if {$res ne "time limit exceeded"} { return -code error $res }
+        set secs [dict get $o limit]
+        if {$last ne ""} {
+            set json [fm::meaning::apart [list fm::meaning::remap $ljson $paths $d [dict get $o weight]]]
+            return [list $json "meaning: the training passed the limit of $secs s; the last model"]
+        }
+        set json [fm::meaning::empty [dict get $o weight]]
+        return [list $json "meaning: the training passed the limit of $secs s; a model with no token"]
+    }
+    lassign $res json stats
+    set ms [expr {$t0 eq "" || [catch {clock milliseconds} t1] ? 0 : $t1 - $t0}]
+    set paths [lmap e [dict get $d entries] { lindex $e 1 }]
     catch {{*}$io cacheput $name $json}
-    return $json
+    catch {{*}$io cacheput .fm-cache/meaninglast-1.txt [list $sums $paths $json]}
+    return [list $json [format "meaning: trained in %.1f s" [expr {$ms / 1000.0}]]]
 }
 
 # The content of the search page. web/search.js fills the list.
@@ -866,6 +921,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
 
     set anchors [dict create]
     set write {}
+    set log {}
     set stitle [dict get $site title]
     foreach p $list {
         set src [dict get $p src]
@@ -1020,7 +1076,9 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         }
         lappend write search.json $index search.txt [fm::search::plain $done]
         if {$index ne "" && [meaningon $site]} {
-            lappend write meaning.json [meaning $site $done $index $io]
+            lassign [meaning $site $done $index $io] mjson line
+            lappend write meaning.json $mjson
+            lappend log $line
         }
         if {[dict get $site panel]} {
             set sext [dict get $st sext]
@@ -1055,5 +1113,5 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     set pages {}
     foreach p $done { lappend pages [dict remove $p body toc md] }
     if {[dict get $site search]} { lappend pages [dict create page search/ title Search] }
-    return [dict create write $write binary $binary copy $copy pages $pages warnings $warnings pdfjobs $pdfjobs]
+    return [dict create write $write binary $binary copy $copy pages $pages warnings $warnings pdfjobs $pdfjobs log $log]
 }

@@ -4,7 +4,7 @@
 # file with the search engine of the panel (web/find.tcl), first with no
 # model and then with the model of web/meaning.tcl, and compares them.
 #
-#   ztcl --allow file,channels,clock --tclsh tools/meaning-quality.tcl INDEX TEXT MEANING QUERIES ?-weight W? ?-v?
+#   ztcl --allow file,channels,clock --tclsh tools/meaning-quality.tcl INDEX TEXT MEANING QUERIES ?-weight W? ?-rrf K? ?-v?
 #
 # INDEX is the search.json of the site, TEXT its search.txt or "-", and
 # MEANING its meaning.json. QUERIES has the form of the files of
@@ -27,7 +27,7 @@ proc slurp {path} {
 }
 
 lassign $argv index txt model queries
-set opts [dict create -weight "" -v 0]
+set opts [dict create -weight "" -rrf "" -v 0]
 set rest [lrange $argv 4 end]
 while {[llength $rest]} {
     set rest [lassign $rest k]
@@ -36,7 +36,7 @@ while {[llength $rest]} {
     dict set opts $k $v
 }
 if {$queries eq ""} {
-    puts stderr "usage: meaning-quality.tcl INDEX TEXT MEANING QUERIES ?-weight W? ?-v?"
+    puts stderr "usage: meaning-quality.tcl INDEX TEXT MEANING QUERIES ?-weight W? ?-rrf K? ?-v?"
     exit 2
 }
 fm::find::load [slurp $index]
@@ -44,6 +44,7 @@ if {$txt ne "-"} { fm::find::text [slurp $txt] }
 set t0 [clock milliseconds]
 fm::meaning::load [slurp $model]
 set loadms [expr {[clock milliseconds] - $t0}]
+if {[dict get $opts -rrf] ne ""} { set fm::meaning::rrf [dict get $opts -rrf] }
 set w [expr {[dict get $opts -weight] ne "" ? [dict get $opts -weight] : $fm::meaning::weight}]
 
 # The place of the first right page in the first three results, or -1.

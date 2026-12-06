@@ -128,4 +128,29 @@ checked 4 pages: 1 warning
 | 1 | The site has a fault, or a warning with `-strict`. |
 | 2 | The command line has a fault, or the site file does not exist. |
 
+## search
+
+```sh
+flight-manual search ?-meaning|-keyword? ?-k N? ?-weight W? OUT QUERY
+```
+
+Searches the built site in the folder `OUT` as the search panel does, and prints the best `N` results (default: 10) as JSON. It reads `search.json`, `search.txt`, and `meaning.json` of `OUT`, and runs the engine and the model of the panel (`web/find.tcl` and `web/meaning.tcl`).
+
+| Option | What it does |
+|---|---|
+| none | The engine and the model, merged as in the panel. Each object has the keys `page`, `anchor`, `title`, `kind`, `group`, `line`, `score`, and `model`. |
+| `-meaning` | The model alone. Each object has the keys `kind`, `page`, `anchor`, `title`, `score`, and `why` ([Ranking by meaning](../guides/search.md#ranking-by-meaning)). |
+| `-keyword` | The engine alone. `meaning.json` is not necessary. |
+| `-weight W` | The weight of the model, from 0 to 1, in place of the weight of `meaning.json`. |
+
+```console
+$ flight-manual search -meaning -k 1 _site "lsrch"
+[{"kind":"command","page":"reference/lsearch/","anchor":"","title":"lsearch","score":1.000,"why":["typo: lsrch→lsearch","lsearch"]}]
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The results are on the standard output. |
+| 2 | The command line has a fault, or a file of `OUT` does not exist. |
+
 Next: [The site file](site-file.md).

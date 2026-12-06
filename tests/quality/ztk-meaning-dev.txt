@@ -1,0 +1,38 @@
+# Questions in plain words to tune the ranking by meaning on the ztk
+# site. The synonyms and the weight of the site file come from this set;
+# tests/quality/ztk-meaning.txt stays held out.
+a button that runs a command	reference/button/|reference/ttk-button/
+a box to tick on or off	reference/checkbutton/|reference/ttk-checkbutton/
+show some text in a window	reference/label/|reference/ttk-label/
+a menu bar at the top	reference/menu/
+choose one of several options	reference/radiobutton/|reference/ttk-radiobutton/
+a slider to pick a number	reference/scale/|reference/ttk-scale/
+scroll a long list	reference/scrollbar/|reference/ttk-scrollbar/
+a new top level window	reference/toplevel/
+place a widget at x and y	reference/place/
+stack widgets on one side	reference/pack/
+hide a window	reference/wm/withdraw/
+minimize a window	reference/wm/iconify/
+stop the user from resizing a window	reference/wm/resizable/
+the smallest size of a window	reference/wm/minsize/
+run code when the window closes	reference/wm/protocol/
+ask the user for a folder	reference/tk_chooseDirectory/
+ask where to save a file	reference/tk_getSaveFile/
+load a picture from a file	reference/image/create/|reference/ztk-photo/
+the list of font families	reference/font/families/
+width of a text in a font	reference/font/measure/
+give the keyboard focus to a widget	reference/focus/
+delete an item from a canvas	reference/canvas/delete/
+the position of the mouse pointer	reference/winfo/pointerxy/|reference/winfo/pointerx/
+the width of the screen	reference/winfo/screenwidth/
+the children of a widget	reference/winfo/children/
+wait until a window closes	reference/tkwait/
+change the look of themed widgets	reference/ttk-style/
+a popup menu at the mouse	reference/tk_popup/
+an editor for many lines of text	reference/text/
+search for text in a text widget	reference/text/search/
+color a range of text	reference/text/tag/
+bring a window to the front	reference/raise/
+a box with a number and arrows	reference/spinbox/|reference/ttk-spinbox/
+a frame with a title	reference/labelframe/|reference/ttk-labelframe/
+split a window into panes that the user can resize	reference/panedwindow/|reference/ttk-panedwindow/

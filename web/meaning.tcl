@@ -11,26 +11,31 @@
 # that the engine finds. A command of two words ("wm title") is one
 # token. The weight of each token is its idf.
 #
-# `rank` helps the engine in two ways:
+# `search` is the model alone, as a retriever: the best pages of a query
+# by meaning, as JSON. Each object has the keys kind, page, anchor,
+# title, score, and why. The score is the score by meaning over the best
+# one, from 0 to 1. The why is a list of the reasons of the result:
+# "typo: lsrch→lsearch" for a corrected word, then the tokens of the
+# query that give the most of its score. The order is the score, then the
+# order of the entries in the index, so it is the same in each run.
 #
-# - A typo. A word that is not a token and that the engine does not know
-#   goes to the tokens with the same letters, or with most of its
-#   trigrams ("lappn" and "dcit" for lappend and dict). When the engine
-#   has no result, the model gives its best pages, with the page of the
-#   corrected name first, and each such result has the key model.
-# - Meaning. With a weight over 0, it mixes two scores of each result,
-#   each from 0 to 1: the score of the engine over its best score, and
-#   the score by meaning of the page of the result over the best score by
-#   meaning. The weight is the part of the score by meaning, for a query
-#   of 3 words or more, and half of it for 2 words. A heading or an
-#   option gets half of the score of its page.
+# `rank` merges the list of the engine and the list of `search` by
+# reciprocal rank fusion: the score of a result is
+# (1−w)/(K+rank in the engine) + w/(K+rank by meaning), with the weight w
+# of the file and K `rrf`. A heading or an option has no rank by meaning.
+# The best pages by meaning that the engine did not find join the
+# results with the key model. The weight is for a question in plain
+# words (3 words or more); a query of 1 or 2 words keeps the order of the
+# engine. When the engine has no result, the weight is 0.5 at least, and
+# the page of a corrected name ("lappend" for "lappn") goes first.
 #
 # A name keeps the order of the engine: a query of one word with
 # results, or a result whose title is the query. The weight of the file
 # is the default; `weight` changes it.
 #
-# `json` gives the results of a query as JSON: a list of objects with
-# the keys page, anchor, title, kind, group, line, and score.
+# `json` gives the results of a query as JSON, in the order of the view:
+# a list of objects with the keys page, anchor, title, kind, group,
+# line, score, and model (true for a page that only the model found).
 
 namespace eval fm::meaning {
     variable weight 0
@@ -40,8 +45,11 @@ namespace eval fm::meaning {
     variable near {}
     variable sims {}
     variable cache {}
+    variable fixes {}
     # The count of entries by meaning that join the results.
     variable extra 12
+    # The constant K of the reciprocal rank fusion.
+    variable rrf 10
     # The score of the engine for a title that is the query: a result
     # with this score or more keeps the order of the engine.
     variable strong 1000
@@ -56,6 +64,7 @@ proc fm::meaning::load {json} {
     variable near
     variable sims
     variable cache {}
+    variable fixes {}
     set d [ztcl::json parse $json]
     set weight [dict get $d weight]
     set top [dict get $d top]
@@ -67,10 +76,25 @@ proc fm::meaning::load {json} {
     binary scan [binary decode base64 [dict get $d sims]] cu* sims
     variable grams {}
     variable letters {}
+    variable seconds {}
+    dict for {w r} $ids {
+        if {[llength $w] == 2} { dict lappend seconds [lindex $w 0] [lindex $w 1] }
+    }
     dict for {w r} $ids {
         if {![regexp {^[a-z_][a-z0-9_]*$} $w]} { continue }
         foreach g [trigrams $w] { dict lappend grams $g $r }
         dict lappend letters [join [lsort [split $w ""]] ""] $r
+    }
+    # The entry that names each page in a result: the command or the
+    # subcommand of the page, else its first entry with no anchor.
+    variable named {}
+    set e 0
+    foreach x $::fm::find::entries {
+        lassign $x kind path anchor
+        if {$anchor eq "" && (![dict exists $named $path] || ($kind in {command subcommand} && [lindex $::fm::find::entries [dict get $named $path] 0] ni {command subcommand}))} {
+            dict set named $path $e
+        }
+        incr e
     }
     hook
     return $i
@@ -95,7 +119,6 @@ proc fm::meaning::trigrams {w} {
 # (2 × shared / (count of W + count of the token)), when it is 0.4 or
 # more ("lappn" for lappend). Gives at most 3 tokens.
 proc fm::meaning::typos {w} {
-    variable fixed
     variable grams
     variable letters
     variable ids
@@ -118,7 +141,6 @@ proc fm::meaning::typos {w} {
     set best [lrange [lsort -real -decreasing -stride 2 -index 1 $out] 0 5]
     set keep {}
     foreach {r wt} $best { dict set keep [lindex $words $r] $wt }
-    if {[dict size $keep]} { lappend fixed [lindex [dict keys $keep] 0] }
     return $keep
 }
 
@@ -138,6 +160,33 @@ proc fm::meaning::weight {w} {
 # The tokens of the model for the word W of a query, with their weights:
 # the forms of `expand` of the engine with the best weight, and their
 # stems.
+# 1 when the letters of A are in B in order, or the letters of B in A.
+proc fm::meaning::inorder {a b} {
+    if {[string length $a] > [string length $b]} { lassign [list $b $a] a b }
+    set at 0
+    foreach c [split $a ""] {
+        set at [string first $c $b $at]
+        if {$at < 0} { return 0 }
+        incr at
+    }
+    return 1
+}
+
+# The forms OUT of a word W that is not a token: the forms with its
+# first letter, and with its letters in order ("lsrch" in "lsearch"),
+# are better than the other forms ("march").
+proc fm::meaning::prefer {w out} {
+    variable ids
+    if {[dict exists $ids $w] || ![dict size $out]} { return $out }
+    set q {}
+    dict for {t wt} $out {
+        dict set q $t [expr {([string index $t 0] eq [string index $w 0]) + [inorder $w $t]}]
+    }
+    set qmax [tcl::mathfunc::max {*}[dict values $q]]
+    dict for {t x} $q { if {$x < $qmax} { dict unset out $t } }
+    return $out
+}
+
 proc fm::meaning::forms {w open} {
     variable ids
     set exp [fm::find::expand $w $open]
@@ -152,7 +201,8 @@ proc fm::meaning::forms {w open} {
             }
         }
     }
-    if {![dict size $out]} { return [typos $w] }
+    if {![dict size $out]} { return [prefer $w [typos $w]] }
+    set out [prefer $w $out]
     # The best forms only: a prefix of a word as the reader types it has
     # many words, and their mean has no meaning.
     set best [tcl::mathfunc::max {*}[dict values $out]]
@@ -181,16 +231,45 @@ proc fm::meaning::terms {query} {
         set pair ""
         if {$i + 1 < $n} {
             set next [lindex $qs $i+1]
-            set firsts [expr {[dict exists $ids $w] ? [list $w] : [concat [list $w] [dict keys [typos $w]]]}]
+            set firsts [expr {[dict exists $ids $w] ? [list $w] : [concat [list $w] [dict keys [forms $w 0]]]}]
+            set nexts [list $next]
+            if {![dict exists $ids $next] && [string length $next] >= 2} {
+                foreach t [dict keys [forms $next 1]] { if {$t ni $nexts} { lappend nexts $t } }
+            }
+            variable seconds
             foreach f $firsts {
-                if {[dict exists $ids "$f $next"]} { set pair "$f $next"; break }
+                foreach x $nexts {
+                    if {[dict exists $ids "$f $x"]} { set pair "$f $x"; break }
+                }
+                if {$pair ne "" || [dict exists $ids $next] || ![dict exists $seconds $f]} { continue }
+                # A short typo of the second word ("strng mp"): a second
+                # word of a token of the first with its first letter and
+                # its letters in order.
+                foreach x [dict get $seconds $f] {
+                    if {[string index $x 0] eq [string index $next 0] && [inorder $next $x]} { set pair "$f $x"; break }
+                }
+                if {$pair ne ""} { break }
             }
         }
         if {$pair ne ""} {
+            set f [lindex $pair 0]
+            if {$f ne $w && ![dict exists $ids $w]} {
+                variable fixes
+                dict set fixes "$w $next" $pair
+            }
             set forms [dict create $pair 1.0]
             incr i
         } else {
             set forms [forms $w [expr {$open && $i == $n - 1}]]
+            # A word that is not a token, and whose best form is not a
+            # longer word or its stem, is a typo.
+            if {![dict exists $ids $w] && [dict size $forms]} {
+                set t [lindex [lsort -real -decreasing -stride 2 -index 1 $forms] 0]
+                if {[string first $w $t] != 0 && $t ne [fm::find::stem $w]} {
+                    variable fixes
+                    dict set fixes $w $t
+                }
+            }
         }
         if {![dict size $forms]} { continue }
         set k [expr {1.0 / [dict size $forms]}]
@@ -208,10 +287,12 @@ proc fm::meaning::terms {query} {
 # mean of the cosines of the tokens to the entry, so it ranks the entries
 # as the cosine of the mean of the token vectors does. An entry that is
 # not in the best entries of a token counts 0 for that token.
-proc fm::meaning::scores {terms} {
+proc fm::meaning::scores {terms {whyvar ""}} {
     variable top
     variable near
     variable sims
+    if {$whyvar ne ""} { upvar 1 $whyvar why }
+    set why {}
     set out {}
     set total 0.0
     dict for {r a} $terms {
@@ -221,12 +302,77 @@ proc fm::meaning::scores {terms} {
         foreach e [lrange $near $at [expr {$at + $top - 1}]] c [lrange $sims $at [expr {$at + $top - 1}]] {
             if {!$c} { continue }
             dict set out $e [expr {[dict exists $out $e] ? [dict get $out $e] + $f * $c : $f * $c}]
+            if {$whyvar ne ""} { dict lappend why $e $r [expr {$f * $c}] }
         }
     }
     if {$total > 0} {
         dict for {e s} $out { dict set out $e [expr {$s / $total}] }
     }
     return $out
+}
+
+# The best pages of QUERY by meaning: a list of dicts with the keys
+# entry, score (over the best score), and why. At most K.
+proc fm::meaning::hits {query k} {
+    variable fixes {}
+    variable ids
+    set terms [terms $query]
+    if {![dict size $terms]} { return {} }
+    set cos [scores $terms why]
+    if {![dict size $cos]} { return {} }
+    # The order: the score, then the number of the entry.
+    set l {}
+    dict for {e c} $cos { lappend l [list $e $c] }
+    set l [lsort -real -decreasing -index 1 [lsort -integer -index 0 $l]]
+    # The page of a corrected name ("lsearch" for "lsrch") goes first.
+    variable fixes
+    set first {}
+    dict for {w f} $fixes {
+        set e [lsearch -exact -index 3 $::fm::find::entries $f]
+        if {$e >= 0 && [lindex $::fm::find::entries $e 2] eq ""} { lappend first $e }
+    }
+    if {[llength $first]} {
+        set top [lindex $l 0 1]
+        set l [concat [lmap e $first { list $e $top }] [lmap x $l { expr {[lindex $x 0] in $first ? [continue] : $x} }]]
+    }
+    set smax [lindex $l 0 1]
+    set words [dict keys $ids]
+    set notes {}
+    dict for {w f} $fixes { lappend notes "typo: $w\u2192$f" }
+    set out {}
+    foreach x [lrange $l 0 [expr {$k - 1}]] {
+        lassign $x e c
+        set by {}
+        foreach {r a} [dict get $why $e] { dict set by [lindex $words $r] [expr {[dict exists $by [lindex $words $r]] ? [dict get $by [lindex $words $r]] + $a : $a}] }
+        set best [lmap {t a} [lrange [lsort -real -decreasing -stride 2 -index 1 $by] 0 5] { set t }]
+        variable named
+        set path [lindex $::fm::find::entries $e 1]
+        if {[dict exists $named $path]} { set e [dict get $named $path] }
+        lappend out [dict create entry $e score [expr {$c / $smax}] why [concat $notes $best]]
+    }
+    return $out
+}
+
+# The model alone: the best pages of QUERY by meaning as JSON (see the
+# top of the file). The option -k gives the count, 10 by default.
+proc fm::meaning::search {query args} {
+    set k 10
+    foreach {o v} $args {
+        if {$o ne "-k" || ![string is integer -strict $v] || $v < 1} {
+            error "usage: fm::meaning::search QUERY ?-k N?"
+        }
+        set k $v
+    }
+    set out {}
+    foreach h [hits $query $k] {
+        lassign [lindex $::fm::find::entries [dict get $h entry]] kind page anchor title
+        set fields {}
+        foreach {key v} [list kind $kind page $page anchor $anchor title $title] { lappend fields "[str $key]:[str $v]" }
+        lappend fields "\"score\":[format %.3f [dict get $h score]]"
+        lappend fields "\"why\":\[[join [lmap w [dict get $h why] { str $w }] ,]\]"
+        lappend out "{[join $fields ,]}"
+    }
+    return "\[[join $out ,]\]"
 }
 
 # The hook `rank` of the engine: the results of QUERY with the score by
@@ -236,84 +382,69 @@ proc fm::meaning::rank {query results} {
     variable cache
     variable extra
     variable strong
-    # A query of one word or two words is often a name: it gets less of
-    # the score by meaning. A name keeps the order of the engine: a
-    # query of one word with 5 results or more and a word of the query in
-    # a title (a score of 40 or more), or a result with the query as its
-    # title.
+    variable rrf
     set nq [llength [lmap w [fm::find::words $query] { expr {$w in $::fm::find::stop ? [continue] : $w} }]]
     set best 0.0
     foreach r $results { if {[dict get $r score] > $best} { set best [dict get $r score] } }
-    set few [expr {[llength $results] < 5 || $best < 40}]
-    if {$nq < 2 && !$few} { return $results }
-    variable fixed {}
-    set terms [terms $query]
-    if {![dict size $terms]} { return $results }
-    # The model adds its own results only when the engine has none.
-    set few [expr {[llength $results] == 0}]
-    if {$nq < 2 && !$few} { return $results }
+    if {$nq < 2 && [llength $results] >= 5 && $best >= 40} { return $results }
     foreach r $results {
         if {[dict get $r score] >= $strong} { return $results }
     }
-    set w [expr {$nq >= 3 ? $weight : $nq == 2 ? $weight / 2 : 0.0}]
+    set few [expr {[llength $results] == 0}]
+    if {$nq < 3 && !$few} { return $results }
+    set w [expr {$nq >= 3 ? $weight : 0.0}]
     if {$few} { set w [expr {max($w, 0.5)}] }
     if {$w <= 0} { return $results }
-    if {[dict exists $cache $terms]} {
-        set cos [dict get $cache $terms]
+    if {[dict exists $cache $query]} {
+        set hits [dict get $cache $query]
     } else {
-        set cos [scores $terms]
+        set hits [hits $query 50]
         if {[dict size $cache] > 32} { set cache {} }
-        dict set cache $terms $cos
+        dict set cache $query $hits
     }
-    # The score of each page by meaning, over the best score by meaning,
-    # and the best score of the engine.
-    set top [lsort -real -decreasing -stride 2 -index 1 $cos]
-    set smax [lindex $top 1]
-    set bypage {}
-    foreach {e c} $top {
+    if {![llength $hits]} { return $results }
+    # The rank of each page by meaning, from 1.
+    set mrank {}
+    set n 0
+    foreach h $hits {
+        set e [dict get $h entry]
         set path [lindex $::fm::find::entries $e 1]
-        if {![dict exists $bypage $path]} { dict set bypage $path [expr {$c / $smax}] }
+        incr n
+        if {![dict exists $mrank $path]} { dict set mrank $path [list $n $h] }
     }
-    set kmax 0.0
-    foreach r $results { if {[dict get $r score] > $kmax} { set kmax [dict get $r score] } }
+    set sorted [lsort -decreasing -command fm::find::byScore $results]
     set out {}
     set have {}
-    foreach r $results {
+    set n 0
+    foreach r $sorted {
+        incr n
         set path [dict get $r page]
         dict set have $path 1
-        set m [expr {[dict exists $bypage $path] ? [dict get $bypage $path] : 0.0}]
-        # A heading or an option of a page gets half of the score of its page.
-        if {[dict get $r anchor] ne ""} { set m [expr {$m / 2}] }
-        set k [expr {$kmax > 0 ? [dict get $r score] / $kmax : 0.0}]
-        dict set r score [expr {100.0 * ((1 - $w) * $k + $w * $m)}]
+        set s [expr {(1 - $w) / double($rrf + $n)}]
+        if {[dict get $r anchor] eq "" && [dict exists $mrank $path]} {
+            set s [expr {$s + $w / double($rrf + [lindex [dict get $mrank $path] 0])}]
+        }
+        dict set r score [expr {1000.0 * $s}]
         lappend out $r
     }
-    # The entry whose title is the word of a typo ("lappend" for
-    # "lappn") goes first among the results of the model.
-    if {$few && [llength $fixed]} {
-        set boost {}
-        foreach t $fixed {
-            set e [lsearch -exact -index 3 $::fm::find::entries $t]
-            if {$e >= 0} { lappend boost $e [expr {2.0 * $smax}] }
+    # The best pages by meaning that the engine did not find: for a
+    # question in plain words, or a query with no result of the engine.
+    if {$few || $nq >= 3} {
+        set n 0
+        foreach h $hits {
+            if {$n >= $extra} { break }
+            set e [dict get $h entry]
+            lassign [lindex $::fm::find::entries $e] kind path anchor title line data
+            if {[dict exists $have $path]} { continue }
+            set g [expr {[dict exists $::fm::find::groupOf $kind] ? $kind : "guide"}]
+            set s [expr {1000.0 * $w / double($rrf + [lindex [dict get $mrank $path] 0])}]
+            lappend out [dict create kind $kind group [dict get $::fm::find::groupOf $g] page $path \
+                anchor $anchor title $title line $line data $data score $s entry $e terms {} model 1]
+            dict set have $path 1
+            incr n
         }
-        set top [concat $boost $top]
     }
-    # The best entries by meaning that the engine did not find.
-    set n 0
-    foreach {e c} $top {
-        set c [expr {$c / $smax}]
-        if {!$few || $n >= $extra} { break }
-        lassign [lindex $::fm::find::entries $e] kind path anchor title line data
-        if {[dict exists $have $path]} { continue }
-        set g [expr {[dict exists $::fm::find::groupOf $kind] ? $kind : "guide"}]
-        lappend out [dict create kind $kind group [dict get $::fm::find::groupOf $g] page $path \
-            anchor $anchor title $title line $line data $data score [expr {100.0 * $w * $c}] entry $e terms {} model 1]
-        dict set have $path 1
-        incr n
-    }
-    lsort -decreasing -command {apply {{a b} {
-        expr {[dict get $a score] < [dict get $b score] ? -1 : [dict get $a score] > [dict get $b score]}
-    }}} $out
+    lsort -decreasing -command fm::find::byScore $out
 }
 
 # A JSON string.
@@ -332,6 +463,7 @@ proc fm::meaning::json {query {limit 10}} {
             lappend fields "[str $k]:[str [dict get $r $k]]"
         }
         lappend fields "\"score\":[format %.2f [dict get $r score]]"
+        lappend fields "\"model\":[expr {[dict exists $r model] ? "true" : "false"}]"
         lappend out "{[join $fields ,]}"
     }
     return "\[[join $out ,]\]"

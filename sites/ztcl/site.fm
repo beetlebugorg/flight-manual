@@ -19,7 +19,31 @@ panel   1
 wasm    playground
 synonyms {regex regexp}
 reference docs/reference
-meaning {sources {docs src/lib}}
+meaning {
+    sources {docs src/lib}
+    weight  0.6
+    synonyms {
+        {the current time}             reference/clock/seconds/
+        {files in a folder}            reference/glob/
+        {files of a directory}         reference/glob/
+        {remove duplicates}            reference/lsort/
+        {a substring}                  reference/string/range/
+        {insert into a list}           reference/linsert/
+        {lower case}                   reference/string/tolower/
+        {raise an exception}           reference/error/
+        {throw an exception}           reference/throw/
+        {quit the program}             reference/exit/
+        {evaluate a string}            reference/eval/
+        {the extension of a file name} reference/file/extension/
+        {a global variable}            reference/global/
+        {delete a variable}            reference/unset/
+        {a range of numbers}           reference/lseq/
+        {a case statement}             reference/switch/
+        {a new dictionary}             reference/dict/create/
+        {find a substring}             reference/string/first/
+        {does a variable exist}        reference/info/exists/
+    }
+}
 plugins {ztcl.tcl}
 allow   {file}
 assets {

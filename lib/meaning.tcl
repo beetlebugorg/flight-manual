@@ -73,7 +73,7 @@ namespace eval fm::meaning {
     # The stem of each word that `tokens` saw.
     variable stems {}
     # The options of the model, and their defaults.
-    variable defaults {dims 64 window 5 minc 3 maxv 4096 neg 5 steps 60 rate 0.05 seed 1 weight 0 top 32 sentences 40 sharp 10 batch 1024 epochs 4 srate 0.003}
+    variable defaults {dims 64 window 5 minc 3 maxv 4096 neg 5 steps 60 rate 0.05 seed 1 weight 0 top 32 sentences 40 synonyms {} pairmax 60 reuse 10 limit 300 tune 1 sharp 10 batch 1024 epochs 4 srate 0.003}
 }
 
 # The stem of a word. web/find.tcl has the same rules.
@@ -186,46 +186,82 @@ proc fm::meaning::train {chunks opts} {
     set id {}
     set i 0
     foreach w $words { dict set id $w $i; incr i }
-    # The pair counts.
-    set pairs {}
+    # The pair counts, as tensors. All ids go in one i32 tensor, with
+    # window pads of the id V between the chunks, so that no pair crosses
+    # a chunk. The key of the pair (a, b) is a·(V+1) + b, and each pair
+    # comes in both orders. A sort of the keys and a running sum of the
+    # weights give each distinct key and its weight.
+    set B [expr {$V + 1}]
+    set pad [binary format i* [lrepeat $window $V]]
+    set bytes $pad
     set ntok 0
     foreach c $chunks {
         set ids {}
         foreach t $c { if {[dict exists $id $t]} { lappend ids [dict get $id $t] } }
-        set n [llength $ids]
-        incr ntok $n
-        for {set i 0} {$i < $n} {incr i} {
-            set a [lindex $ids $i]
-            set end [expr {min($n - 1, $i + $window)}]
-            for {set j [expr {$i + 1}]} {$j <= $end} {incr j} {
-                dict incr pairs [expr {$a * $V + [lindex $ids $j]}] [expr {$window - $j + $i + 1}]
-            }
-        }
+        incr ntok [llength $ids]
+        append bytes [binary format i* $ids] $pad
     }
-    set rows {}
-    dict for {k w} $pairs {
-        set a [expr {$k / $V}]
-        set b [expr {$k % $V}]
-        dict lappend rows $a $b $w
-        dict lappend rows $b $a $w
+    set all [$T raw i32 [list [expr {[string length $bytes] / 4}]] $bytes]
+    unset bytes
+    set keys {}
+    set ws {}
+    for {set d 1} {$d <= $window} {incr d} {
+        set lo [$T slice $all [list 0 end-$d]]
+        set hi [$T slice $all [list $d end]]
+        lappend keys [$T add [$T mul $lo $B] $hi] [$T add [$T mul $hi $B] $lo]
+        set n [$T size $lo]
+        set w [$T full [list [expr {2 * $n}]] [expr {$window - $d + 1}] i32]
+        lappend ws $w
     }
+    unset all lo hi
+    set keys [$T concat {*}$keys]
+    set ws [$T concat {*}$ws]
+    set o [$T argsort $keys]
+    set keys [$T gather $keys $o]
+    set ws [$T cumsum [$T gather $ws $o]]
+    unset o
+    set last [$T concat [$T where [$T sub [$T slice $keys {1 end}] [$T slice $keys {0 end-1}]]] \
+        [$T of [expr {[$T size $keys] - 1}] -dtype i32 -shape 1]]
+    set keys [$T gather $keys $last]
+    set ws [$T gather $ws $last]
+    set ws [$T sub $ws [$T concat [$T of 0 -dtype i32 -shape 1] [$T slice $ws {0 end-1}]]]
+    unset last
+    # The rows of X, from blocks of the distinct keys.
     set bytes ""
     set zero [lrepeat $V 0.0]
     set rsum {}
-    for {set r 0} {$r < $V} {incr r} {
-        set l $zero
-        set s 0.0
-        if {[dict exists $rows $r]} {
-            foreach {b w} [dict get $rows $r] {
+    set r 0
+    set l $zero
+    set s 0.0
+    set n [$T size $keys]
+    for {set i 0} {$i < $n} {incr i 65536} {
+        set j [expr {min($n, $i + 65536) - 1}]
+        foreach k [$T flat [$T rows $keys $i $j]] w [$T flat [$T rows $ws $i $j]] {
+            set a [expr {$k / $B}]
+            set b [expr {$k % $B}]
+            if {$a >= $V} break
+            while {$r < $a} {
+                lappend rsum $s
+                append bytes [binary format f* $l]
+                set l $zero
+                set s 0.0
+                incr r
+            }
+            if {$b < $V} {
                 set x [expr {double($w) / $window}]
-                lset l $b [expr {[lindex $l $b] + $x}]
+                lset l $b $x
                 set s [expr {$s + $x}]
             }
         }
+    }
+    while {$r < $V} {
         lappend rsum $s
         append bytes [binary format f* $l]
+        set l $zero
+        set s 0.0
+        incr r
     }
-    unset rows pairs
+    unset keys ws
     set X [$T raw f32 [list $V $V] $bytes]
     unset bytes
     # The negative samples: k·r·pᵀ.
@@ -240,11 +276,12 @@ proc fm::meaning::train {chunks opts} {
     set mW [$T zeros [list $V $dims]]; set vW $mW; set mC $mW; set vC $mW
     set b1 0.9; set b2 0.999
     for {set s 1} {$s <= $steps} {incr s} {
-        set S [$T linear $W $C]
-        set G [$T sub $X [$T mul $A [$T sigmoid $S]]]
+        set G [$T sigmoid [$T linear $W $C]]
+        set G [$T sub $X [$T mul $A $G]]
         set gW [$T matmul $G $C]
-        set gC [$T matmul [$T transpose $G] $W]
-        unset S G
+        # Gᵀ·W as (Wᵀ·G)ᵀ, with no transpose of the V×V matrix.
+        set gC [$T transpose [$T matmul [$T transpose $W] $G]]
+        unset G
         set c1 [expr {$rate / (1.0 - pow($b1, $s))}]
         set c2 [expr {1.0 / (1.0 - pow($b2, $s))}]
         foreach {P_ g m v} {W gW mW vW C gC mC vC} {
@@ -265,22 +302,6 @@ proc fm::meaning::unit {M} {
     set T ::ztcl::tensor
     set n [$T sqrt [$T add [$T sum [$T square $M] -axis 1 -keepdims] 1e-12]]
     $T div $M $n
-}
-
-# The weighted mean of the vectors of TOKENS: each token with tf·idf.
-# Gives a tensor {1 dims}, or "" for no known token.
-proc fm::meaning::mean {model ids tokens} {
-    set T ::ztcl::tensor
-    set tf {}
-    foreach t $tokens {
-        if {[dict exists $ids $t]} { dict incr tf [dict get $ids $t] }
-    }
-    if {![dict size $tf]} { return "" }
-    set idf [dict get $model idf]
-    set rows [dict keys $tf]
-    set wts [lmap r $rows { expr {[dict get $tf $r] * [lindex $idf $r]} }]
-    set v [$T matmul [$T of $wts -shape [list 1 [llength $rows]]] [$T gather [dict get $model vec] $rows]]
-    unit $v
 }
 
 # The code of the model, for the key of the cache: the procs and the
@@ -314,18 +335,64 @@ proc fm::meaning::script {} {
 # 1.0.0-beta.10, `package require ztcl::json` makes each later `expr`
 # of the interpreter about 50 times slower. So this interpreter parses
 # the index, and the new interpreter, with no ztcl::json, trains.
-proc fm::meaning::isolated {index docs pages opts} {
-    variable stop
-    variable defaults
+proc fm::meaning::isolated {index docs pages opts {limit 0}} {
     package require ztcl::json
     set d [ztcl::json parse $index]
-    if {[catch {interp create} i]} { return [build $d $docs $pages $opts] }
+    apart [list fm::meaning::build $d $docs $pages $opts] $limit
+}
+
+# Runs the command CMD of this namespace in a new interpreter, with a
+# time limit of LIMIT seconds (0: none) when the interpreter has one. The
+# new interpreter has no ztcl::json, so its loops run at full speed.
+proc fm::meaning::apart {cmd {limit 0}} {
+    if {[catch {interp create} i]} { return [{*}$cmd] }
     try {
+        if {$limit > 0} {
+            catch {interp limit $i time -seconds [expr {[clock seconds] + $limit}]}
+        }
         $i eval [script]
-        return [$i eval [list fm::meaning::build $d $docs $pages $opts]]
+        return [$i eval $cmd]
     } finally {
         interp delete $i
     }
+}
+
+# The text of meaning.json of a model with no token.
+proc fm::meaning::empty {weight} {
+    return "{\"v\":2,\"weight\":$weight,\"top\":0,\"words\":\[\],\"idf\":\[\],\"near\":\"\",\"sims\":\"\"}\n"
+}
+
+# The text of meaning.json JSON of an earlier index for the index D: the
+# entry of each number of PATHS (the path of each entry of the earlier
+# index) goes to the entry of its page in D, and a page that is not in D
+# has no entry. WEIGHT is the weight of the file.
+proc fm::meaning::remap {json paths d weight} {
+    set kinds [dict get $d kinds]
+    set now {}
+    set n 0
+    foreach e [dict get $d entries] {
+        lassign $e k path anchor
+        if {$anchor eq "" && [lindex $kinds $k] ne "heading" && ![dict exists $now $path]} { dict set now $path $n }
+        incr n
+    }
+    if {![regexp {"near":"([^"]*)"} $json -> near] || ![regexp {"sims":"([^"]*)"} $json -> sims]} { return $json }
+    binary scan [binary decode base64 $near] su* near
+    binary scan [binary decode base64 $sims] cu* sims
+    set i 0
+    foreach e $near {
+        set p [lindex $paths $e]
+        if {[dict exists $now $p]} {
+            lset near $i [dict get $now $p]
+        } else {
+            lset near $i 0
+            lset sims $i 0
+        }
+        incr i
+    }
+    regsub {"near":"[^"]*"} $json "\"near\":\"[binary encode base64 [binary format s* $near]]\"" json
+    regsub {"sims":"[^"]*"} $json "\"sims\":\"[binary encode base64 [binary format c* $sims]]\"" json
+    regsub {"weight":[^,]*,} $json "\"weight\":$weight," json
+    return $json
 }
 
 # Builds meaning.json. D is the parsed search.json. DOCS is a list of
@@ -340,10 +407,10 @@ proc fm::meaning::build {d docs pages opts} {
     set n 0
     foreach c $chunks { incr n [llength $c] }
     if {$n < 200} {
-        return [list "{\"v\":2,\"weight\":[dict get $o weight],\"top\":0,\"words\":\[\],\"idf\":\[\],\"near\":\"\",\"sims\":\"\"}\n" [dict create tokens $n vocab 0]]
+        return [list [empty [dict get $o weight]] [dict create tokens $n vocab 0]]
     }
     set model [train $chunks $o]
-    model $d $model $pages $o
+    model $d $model $pages $o $docs
 }
 
 # The chunks of the corpus: a list of lists of tokens. D is the parsed
@@ -381,19 +448,79 @@ proc fm::meaning::sparse {model ids tokens} {
     return $out
 }
 
-# A tensor {count V} with a row for each list of LISTS of `sparse`.
-proc fm::meaning::dense {lists V} {
-    set zero [binary format f$V [lrepeat $V 0.0]]
-    set bytes ""
+# The lists LISTS of `sparse` as two flat lists of the same length: the
+# token numbers and the weights. Each list is cut to its 32 tokens of
+# most weight, and padded with the token 0 at the weight 0.
+proc fm::meaning::pad {lists} {
+    set L 32
+    set ids {}
+    set ws {}
     foreach l $lists {
-        set row $zero
-        foreach {r w} $l {
-            set at [expr {4 * $r}]
-            set row [string replace $row $at [expr {$at + 3}] [binary format f $w]]
-        }
-        append bytes $row
+        if {[llength $l] > 2 * $L} { set l [lrange [lsort -real -decreasing -stride 2 -index 1 $l] 0 [expr {2 * $L - 1}]] }
+        set n 0
+        foreach {r w} $l { lappend ids $r; lappend ws $w; incr n }
+        for {} {$n < $L} {incr n} { lappend ids 0; lappend ws 0.0 }
     }
-    ::ztcl::tensor raw f32 [list [llength $lists] $V] $bytes
+    list $ids $ws
+}
+
+# A tensor {count dims} with the sum of the rows of E, times their
+# weights, for each list of LISTS of `sparse`, in blocks of 1024: a
+# `gather` of the rows and a sum over an axis. With LISTS empty, IDS and
+# WS of `pad` are the one block.
+proc fm::meaning::pool {E lists {ids {}} {ws {}}} {
+    set T ::ztcl::tensor
+    set L 32
+    set dims [lindex [$T shape $E] 1]
+    if {![llength $lists]} {
+        set G [$T mul [$T gather $E $ids] [$T of $ws -shape [list [llength $ws] 1]]]
+        return [$T sum [$T reshape $G [list [expr {[llength $ids] / $L}] $L $dims]] -axis 1]
+    }
+    set out {}
+    for {set at 0} {$at < [llength $lists]} {incr at 1024} {
+        lassign [pad [lrange $lists $at [expr {$at + 1023}]]] ids ws
+        lappend out [pool $E {} $ids $ws]
+    }
+    $T concat {*}$out
+}
+
+# The gradient of the rows of E from the gradient R {count dims} of the
+# rows of `pool` with IDS and WS of `pad`: row t gets the sum of w·R[b]
+# for each place of the token t in the list b. The places go in the
+# order of their tokens; a running sum of the rows and the difference at
+# the end of each token give the sums with no scatter, and a `gather`
+# puts them at their rows, with a zero row for each other token.
+proc fm::meaning::spread {R ids ws V} {
+    set T ::ztcl::tensor
+    set L 32
+    set dims [lindex [$T shape $R] 1]
+    set order [lsort -integer -indices $ids]
+    set rows {}
+    set wo {}
+    set ends {}
+    set uniq {}
+    set prev -1
+    set i 0
+    foreach k $order {
+        set t [lindex $ids $k]
+        if {$t != $prev && $prev >= 0} { lappend ends [expr {$i - 1}]; lappend uniq $prev }
+        set prev $t
+        lappend rows [expr {$k / $L}]
+        lappend wo [lindex $ws $k]
+        incr i
+    }
+    lappend ends [expr {$i - 1}]
+    lappend uniq $prev
+    set C [$T mul [$T gather $R $rows] [$T of $wo -shape [list [llength $wo] 1]]]
+    set S [$T transpose [$T cumsum [$T transpose $C]]]
+    set at [$T gather $S $ends]
+    set before [$T concat [$T zeros [list 1 $dims]] [$T rows $at 0 [expr {[llength $ends] - 2}]]]
+    if {[llength $ends] == 1} { set before [$T zeros [list 1 $dims]] }
+    set sums [$T concat [$T sub $at $before] [$T zeros [list 1 $dims]]]
+    set map [lrepeat $V [llength $uniq]]
+    set j 0
+    foreach t $uniq { lset map $t $j; incr j }
+    $T gather $sums $map
 }
 
 # The sentences of the HTML of a page: the text of each chunk, split
@@ -403,6 +530,129 @@ proc fm::meaning::sentences {html} {
     foreach c [htmlchunks $html] {
         regsub -all {([.!?])\s+} $c "\\1\x02" c
         lappend out {*}[split $c \x02]
+    }
+    return $out
+}
+
+# The extra examples of the entries: a list of the page path and a text.
+# They come from four places:
+#
+#   - an option of a command page: its title and line;
+#   - a sentence of a page or of a Markdown file that names a command in
+#     code (<code> or `...`): the sentence with no code, for each command;
+#   - a comment in code (a <pre> block or a source file) and the next
+#     lines of code: the comment, for each command of the code;
+#   - the synonyms of the site file: a text and a path.
+#
+# A sentence or a comment with more than three commands gives no example.
+proc fm::meaning::pairs {d docs o} {
+    set kinds [dict get $d kinds]
+    set cmds {}
+    set out {}
+    foreach e [dict get $d entries] {
+        lassign $e k path anchor title line
+        set kind [lindex $kinds $k]
+        if {$kind in {command subcommand} && $anchor eq ""} {
+            set t [string tolower [string trim $title]]
+            if {![dict exists $cmds $t]} { dict set cmds $t $path }
+        } elseif {$kind eq "option"} {
+            lappend out $path "$title $line"
+        }
+    }
+    foreach {kind text} $docs {
+        if {$kind eq "html"} {
+            regsub -all {</(?:p|li|h[1-6]|td|th|dd|dt|blockquote|summary)>} $text "\x01" t
+            foreach c [split $t \x01] {
+                if {[regexp {<pre[^>]*>(.*)} $c -> code]} {
+                    regsub -all {<[^>]*>} $code "" code
+                    lappend out {*}[commented [unhtml $code] $cmds]
+                    continue
+                }
+                regsub -all {([.!?])\s+} $c "\\1\x02" c
+                foreach sent [split $c \x02] {
+                    set names [regexp -all -inline {<code[^>]*>.*?</code>} $sent]
+                    if {![llength $names]} continue
+                    regsub -all {<code[^>]*>.*?</code>} $sent " " plain
+                    regsub -all {<[^>]*>} $plain " " plain
+                    set names [lmap n $names { regsub -all {<[^>]*>} $n "" }]
+                    lappend out {*}[mentioned [unhtml $plain] [lmap n $names { unhtml $n }] $cmds]
+                }
+            }
+        } else {
+            lappend out {*}[commented $text $cmds]
+            foreach c [textchunks $text] {
+                if {[string first ` $c] < 0} continue
+                regsub -all {([.!?])\s+} $c "\\1\x02" c
+                foreach sent [split $c \x02] {
+                    set names [regexp -all -inline {`[^`\n]+`} $sent]
+                    if {![llength $names]} continue
+                    regsub -all {`[^`\n]+`} $sent " " plain
+                    lappend out {*}[mentioned $plain [lmap n $names { string trim $n ` }] $cmds]
+                }
+            }
+        }
+    }
+    # A synonym counts as five examples, and comes first, before the
+    # limit of pairmax.
+    set syn {}
+    foreach {text path} [dict get $o synonyms] {
+        lappend syn {*}[lrepeat 5 $path $text]
+    }
+    concat $syn $out
+}
+
+proc fm::meaning::unhtml {t} {
+    string map {&lt; < &gt; > &quot; \" &#39; ' &amp; &} $t
+}
+
+# The command of the start of a code text: two words, then one word.
+proc fm::meaning::cmdof {code cmds} {
+    set ws [regexp -all -inline {[A-Za-z_:][A-Za-z0-9_:]*} [string tolower $code]]
+    if {[llength $ws] >= 2 && [dict exists $cmds "[lindex $ws 0] [lindex $ws 1]"]} {
+        return [dict get $cmds "[lindex $ws 0] [lindex $ws 1]"]
+    }
+    if {[llength $ws] && [dict exists $cmds [lindex $ws 0]]} { return [dict get $cmds [lindex $ws 0]] }
+    return ""
+}
+
+proc fm::meaning::mentioned {plain names cmds} {
+    set paths {}
+    foreach n $names {
+        set p [cmdof $n $cmds]
+        if {$p ne "" && $p ni $paths} { lappend paths $p }
+    }
+    if {[llength $paths] == 0 || [llength $paths] > 3} { return {} }
+    set out {}
+    foreach p $paths { lappend out $p $plain }
+    return $out
+}
+
+# The examples of the comments of a code text: each run of comment lines
+# and the next three lines of code.
+proc fm::meaning::commented {code cmds} {
+    set out {}
+    set note ""
+    set left 0
+    set paths {}
+    foreach l [concat [split $code \n] [list "#"]] {
+        set l [string trim $l]
+        if {[string index $l 0] eq "#"} {
+            if {$left < 3} {
+                if {[llength $paths] && [llength $paths] <= 3} {
+                    foreach p $paths { lappend out $p $note }
+                }
+                set note ""
+                set paths {}
+            }
+            append note " " [string trim [string trimleft $l #]]
+            set left 3
+        } elseif {$l ne "" && $left > 0} {
+            incr left -1
+            foreach part [concat [list $l] [lrange [split $l \[] 1 end]] {
+                set p [cmdof $part $cmds]
+                if {$p ne "" && $p ni $paths} { lappend paths $p }
+            }
+        }
     }
     return $out
 }
@@ -421,7 +671,7 @@ proc fm::meaning::sentences {html} {
 # in batches of `batch` sentences in the order of `perm` with the seed.
 # Each tenth sentence of a page is held out, and the counts give the
 # part of them with the right entry first.
-proc fm::meaning::model {d model pages o} {
+proc fm::meaning::model {d model pages o {docs {}}} {
     set T ::ztcl::tensor
     lassign [names $d] names phrases
     set ids {}
@@ -434,6 +684,7 @@ proc fm::meaning::model {d model pages o} {
     set rows {}
     set nums {}
     set seen {}
+    set class {}
     set train {}
     set hold {}
     set n -1
@@ -444,13 +695,14 @@ proc fm::meaning::model {d model pages o} {
         if {$anchor ne "" || $kind eq "heading" || [dict exists $seen $path] || ![dict exists $pages $path]} { continue }
         set head [expr {[dict exists $desc $path] ? [dict get $desc $path] : $title}]
         set ht [concat [tokens $title $names $phrases] [tokens $head $names $phrases] [tokens $line $names $phrases]]
-        set v [mean $model $ids $ht]
+        set v [sparse $model $ids $ht]
         if {$v eq ""} { continue }
         dict set seen $path 1
         set c [llength $rows]
+        dict set class $path $c
         lappend rows $v
         lappend nums $n
-        lappend train [list $c [sparse $model $ids $ht]]
+        lappend train [list $c $v]
         set j 0
         foreach sent [sentences [dict get $pages $path]] {
             set ts [tokens $sent $names $phrases]
@@ -461,9 +713,26 @@ proc fm::meaning::model {d model pages o} {
             if {[incr j] >= [dict get $o sentences]} { break }
         }
     }
+    # The extra examples, at most pairmax for each entry.
+    set npair 0
+    set count {}
+    foreach {path text} [pairs $d $docs $o] {
+        if {![dict exists $class $path]} { continue }
+        set c [dict get $class $path]
+        if {[dict exists $count $c] && [dict get $count $c] >= [dict get $o pairmax]} { continue }
+        set ts [tokens $text $names $phrases]
+        if {[llength $ts] < 2} { continue }
+        set q [sparse $model $ids $ts]
+        if {$q eq ""} { continue }
+        dict incr count $c
+        lappend train [list $c $q]
+        incr npair
+    }
     set N [llength $rows]
     set dims [dict get $o dims]
-    set U [$T concat {*}$rows]
+    # The start vector of each entry: the tf·idf mean of the token
+    # vectors of its title, description, and line, at the length 1.
+    set U [unit [pool [dict get $model vec] $rows]]
     set M [$T cast [$T onehot [$T flat [$T arange $dims i32]] $dims] f32]
     set sharp [dict get $o sharp]
     set V [llength [dict get $model words]]
@@ -475,14 +744,16 @@ proc fm::meaning::model {d model pages o} {
     set mU [$T zeros [list $N $dims]]; set vU $mU
     set mM [$T zeros [list $dims $dims]]; set vM $mM
     set mE [$T zeros [list $V $dims]]; set vE $mE
+    # With tune 0 the token vectors stay as they are.
+    set tune [dict get $o tune]
     set rate [dict get $o srate]
     set step 0
     for {set ep 0} {$ep < [dict get $o epochs]} {incr ep} {
         set order [$T flat [$T perm $ns [expr {[dict get $o seed] + $ep}]]]
         for {set at 0} {$at < $ns} {incr at $B} {
             set idx [lrange $order $at [expr {$at + $B - 1}]]
-            set Xb [dense [lmap i $idx { lindex $X $i }] $V]
-            set q [$T matmul $Xb $E]
+            lassign [pad [lmap i $idx { lindex $X $i }]] ids ws
+            set q [pool $E {} $ids $ws]
             set Q [$T matmul $q $M]
             set y [lmap i $idx { lindex $Y $i }]
             set P [$T softmax [$T mul [$T linear $Q $U] $sharp]]
@@ -490,11 +761,11 @@ proc fm::meaning::model {d model pages o} {
             set GU [$T matmul $G $U]
             set gU [$T matmul [$T transpose $G] $Q]
             set gM [$T matmul [$T transpose $q] $GU]
-            set gE [$T matmul [$T transpose $Xb] [$T linear $GU $M]]
+            if {$tune} { set gE [spread [$T linear $GU $M] $ids $ws $V] }
             incr step
             set c1 [expr {$rate / (1.0 - pow(0.9, $step))}]
             set c2 [expr {1.0 / (1.0 - pow(0.999, $step))}]
-            foreach {P_ g m v} {U gU mU vU M gM mM vM E gE mE vE} {
+            foreach {P_ g m v} [expr {$tune ? {U gU mU vU M gM mM vM E gE mE vE} : {U gU mU vU M gM mM vM}}] {
                 set $m [$T axpby 0.9 [set $m] 0.1 [set $g]]
                 set $v [$T axpby 0.999 [set $v] 0.001 [$T square [set $g]]]
                 set $P_ [$T sub [set $P_] [$T div [$T mul [set $m] $c1] [$T add [$T sqrt [$T mul [set $v] $c2]] 1e-8]]]
@@ -504,7 +775,7 @@ proc fm::meaning::model {d model pages o} {
     # The part of the held-out sentences with the right entry first.
     set right 0
     if {[llength $hold]} {
-        set H [$T matmul [$T matmul [dense [lmap x $hold { lindex $x 1 }] $V] $E] $M]
+        set H [$T matmul [pool $E [lmap x $hold { lindex $x 1 }]] $M]
         foreach got [$T flat [$T argmax [$T linear $H $U] -axis 1]] x $hold {
             if {$got == [lindex $x 0]} { incr right }
         }
@@ -530,6 +801,7 @@ proc fm::meaning::model {d model pages o} {
     set stats [dict get $model stats]
     dict set stats entries $N
     dict set stats examples $ns
+    dict set stats pairs $npair
     dict set stats held [llength $hold]
     dict set stats heldtop1 [expr {[llength $hold] ? round(100.0 * $right / [llength $hold]) : 0}]
     dict set stats bytes [string length $json]

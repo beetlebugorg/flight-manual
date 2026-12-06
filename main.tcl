@@ -51,6 +51,15 @@ proc fm::host::read {p} {
     return $text
 }
 
+# The text of the file of the full path P, with no record of a dep.
+proc fm::host::slurp {p} {
+    set f [open $p r]
+    fconfigure $f -encoding utf-8
+    set text [::read $f]
+    close $f
+    return $text
+}
+
 proc fm::host::bytes {p} {
     dep [path $p] file
     set f [open [path $p] rb]
@@ -187,7 +196,7 @@ proc fm::host::summary {r where {ms ""}} {
 proc fm::host::build {site out root strict} {
     set r [make $site $root $strict]
     write $r $out
-    return [summary $r " into $out"]
+    return [join [concat [dict get $r log] [list [summary $r " into $out"]]] \n]
 }
 
 # Writes the files of the result R into the folder OUT.
@@ -493,6 +502,7 @@ switch -- [dict get $r do] {
             fm::host::watch::start $site [dict get $r root] [dict get $r strict] [list apply {{out how r ms} {
                 if {$how eq "ok"} {
                     fm::host::write $r $out
+                    foreach line [dict get $r log] { puts $line }
                     puts [fm::host::summary $r " into $out" $ms]
                     fm::host::pdfs::start [dict get $r pdfjobs] [list apply {{out files notes ms} {
                         fm::host::write [dict create write {} copy {} binary $files warnings [fm::host::pdfs::warnings $notes]] $out
@@ -551,6 +561,36 @@ switch -- [dict get $r do] {
         foreach w [dict get $res warnings] { puts stderr "flight-manual: warning: $w" }
         set n [llength [dict get $res warnings]]
         puts "checked [llength [dict get $res pages]] pages: [expr {$n == 1 ? "1 warning" : "$n warnings"}]"
+    }
+    search {
+        # The engine and the model of the panel (web/), in a new
+        # interpreter, on the files of the built site.
+        set out [dict get $r out]
+        set mode [dict get $r mode]
+        set need [list search.json]
+        if {$mode ne "keyword"} { lappend need meaning.json }
+        foreach f $need {
+            if {![file isfile [file join $out $f]]} {
+                puts stderr "flight-manual: no $f in $out"
+                exit 2
+            }
+        }
+        set i [interp create]
+        $i eval {package require ztcl::json}
+        foreach f {find meaning} { $i eval [fm::host::slurp [file join $here web $f.tcl]] }
+        $i eval [list fm::find::load [fm::host::slurp [file join $out search.json]]]
+        if {[file isfile [file join $out search.txt]]} {
+            $i eval [list fm::find::text [fm::host::slurp [file join $out search.txt]]]
+        }
+        if {$mode ne "keyword"} {
+            $i eval [list fm::meaning::load [fm::host::slurp [file join $out meaning.json]]]
+            if {[dict get $r weight] ne ""} { $i eval [list fm::meaning::weight [dict get $r weight]] }
+        }
+        if {$mode eq "meaning"} {
+            puts [$i eval [list fm::meaning::search [dict get $r query] -k [dict get $r k]]]
+        } else {
+            puts [$i eval [list fm::meaning::json [dict get $r query] [dict get $r k]]]
+        }
     }
     error {
         puts stderr "flight-manual: [dict get $r text]"

@@ -101,19 +101,47 @@ How the build trains it (`lib/meaning.tcl`):
 
 1. It splits the text of each page and of each source file into tokens. A Tcl name stays whole (`lsort`, `ttk::combobox`, and a command of two words such as `wm title`). An English word goes to its stem, and the common English words go out.
 2. It trains a vector of 64 numbers for each of the 4,096 most used tokens, with the skip-gram model with negative sampling (word2vec): two tokens near each other in the text get near vectors. The gradients are written by hand on the tensors of `ztcl::tensor`.
-3. It trains a vector for each page entry (a command, a subcommand, or a guide page), and the token vectors again, so that the mean of the token vectors of each sentence of a page points to the entry of that page. A tenth of the sentences are held out to measure it.
+3. It trains a vector for each page entry (a command, a subcommand, or a guide page), and the token vectors again, so that the mean of the token vectors of each sentence of a page points to the entry of that page. A tenth of the sentences are held out to measure it. Other texts point to a command too, at most 60 for each entry:
+   - the title and the line of each option of the command;
+   - a sentence of a page or of a Markdown file that names the command in code, such as "Use `lappend` to add an element to a list", with no code;
+   - a comment in code, for each command of the next three lines;
+   - the synonyms of the site file, each five times.
 4. It writes `meaning.json`: the 32 best entries of each token and their scores, as bytes.
 
 The start values come from a fixed seed, and each tensor command adds in a fixed order, so two builds give the same bytes. The training runs in a new interpreter of the build.
 
-The build keeps the model in `.fm-cache/meaning-KEY.json` of the source folder. KEY is the SHA-256 of the inputs: the code of the model, the options, the index, and the text of the training. A build with the same inputs reads the file and does not train, so only a change of the text trains again. Keep `.fm-cache/` out of git, and keep it in the cache of CI.
+The cost of a build is small and has a limit:
 
-In the browser, `assets/meaning.tcl` adds a hook `rank` to the search engine:
+1. The build keeps the model in `.fm-cache/meaning-KEY.json` of the source folder. KEY is the SHA-256 of the inputs: the code of the model, the options, the index, and the text of the training. A build with the same inputs reads the file and does not train.
+2. The file `.fm-cache/meaninglast-1.txt` keeps the last trained model and a SHA-256 of each file of its text. When at most `reuse` percent of the bytes of the text are new (default 10), the build uses that model again, with the entries of the new index. A page that is not in the new index has no entry, and a new page has no entry until the next training.
+3. Else the build trains, with a time limit of `limit` seconds (default 300). After the limit, the build uses the last model, or a model with no token.
 
-- A typo. A word that is not a token and that the engine does not know goes to the tokens with the same letters in another order (`dcit` for `dict`) or with most of the same groups of three letters (`lappn` for `lappend`). When the engine has no result, the model gives its best pages, with the page of the corrected name first.
-- Meaning. With a weight over 0, the score of each result mixes the score of the engine and the score by meaning of its page, each from 0 to 1. The weight counts in full for a query of 3 words or more, and by half for 2 words.
+The build prints one line about the model: `meaning: trained in 155.8 s`, `meaning: the model of the cache`, `meaning: the last model, with 0.1% of the text new`, or `meaning: the training passed the limit of 300 s; the last model`. Keep `.fm-cache/` out of git, and keep it in the cache of CI with a key that changes on each run and a prefix to restore the last one (`restore-keys`).
+
+In the browser, `assets/meaning.tcl` is a search of its own, and a hook `rank` of the search engine.
+
+The search by meaning, `fm::meaning::search QUERY ?-k N?`, gives the best N pages (default: 10) as JSON:
+
+```json
+[{"kind":"command","page":"reference/lsearch/","anchor":"","title":"lsearch","score":1.000,"why":["typo: lsrch→lsearch","lsearch"]}]
+```
+
+| Key | Value |
+|---|---|
+| `kind` | The kind of the entry of the page: `command`, `subcommand`, or `guide`. |
+| `page` | The path of the page, from the root of the site. |
+| `anchor` | Empty: a result is a page. |
+| `title` | The title of the entry. |
+| `score` | The score by meaning over the best score, from 0 to 1, with 3 decimals. |
+| `why` | The reasons: `typo: A→B` for each corrected word, then the tokens of the query that give the most of the score. |
+
+The order is the score, then the order of the entries in the index, so a query gives the same JSON each time. A word that is not a token goes to its forms of the engine, to the tokens with the same letters in another order (`dcit` for `dict`), or to the tokens with most of the same groups of three letters (`lappn` for `lappend`). The forms with the first letter of the word and with its letters in order are first (`lsrch` goes to `lsearch`, not to `march`). The page of a corrected name is first.
+
+The hook `rank` merges the list of the engine and the list of the search by meaning by reciprocal rank fusion. The score of a result is (1 − w) / (K + its place in the list of the engine) + w / (K + its place in the list by meaning), with the weight w and K = 10. A heading or an option has no place by meaning. For a question in plain words (3 words or more), the best pages by meaning that the engine did not find join the results with the key `model`. A query of 1 or 2 words keeps the order of the engine. When the engine has no result, the weight is 0.5 at least.
 
 A query of one word with results, or a query that is the title of a result, keeps the order of the engine, so a name is always first.
+
+`flight-manual search` runs both on a built site ([Commands](../reference/commands.md#search)).
 
 The key `meaning` of the site file:
 
@@ -122,27 +150,31 @@ The key `meaning` of the site file:
 | `0` | Turns the model off. |
 | `1` | The default with `panel 1`: the typos, and no mix by meaning. |
 | `{sources {docs src/lib}}` | Adds the Markdown, Tcl, and text files of these folders of the source to the text of the training. |
-| `{weight 0.5}` | The part of the score by meaning in the ranking, from 0 to 1. The default is 0. |
+| `{weight 0.5}` | The weight w of the list by meaning in the merge, from 0 to 1. The default is 0. |
+| `{synonyms {{window title} reference/wm/title/}}` | Pairs of a text and a page path: examples of the page that the text of the site does not have. |
 | `{steps 60}` | The count of training steps of the token vectors. |
+| `{reuse 10}` | The percent of new text, from 0 to 100, under which the build uses the last model again. |
+| `{limit 300}` | The time limit of the training, in seconds. |
 
-The numbers on 2026-12-06, with ztcl 1.0.0-beta.10 on Linux x86_64. The ztcl site has 1,059 pages and `sources {docs src/lib}`:
+The numbers on 2026-12-06, with ztcl 1.0.0-beta.10 (ReleaseSafe) on Linux x86_64, on a machine with other work (a load of 15 to 20 on 8 cores). The ztcl site has 1,059 pages and `sources {docs src/lib}`, and the ztk site has 826 pages and `sources {docs src/library examples}`. Each site has `weight 0.6`, the best weight on the set of questions to tune (`tests/quality/*-meaning-dev.txt`). The synonyms of the site file come from that set too, and the set `tests/quality/*-meaning.txt` stays held out.
 
 | What | ztcl | ztk |
 |---|---|---|
-| Time of a build that trains | 2 min 16 s (the site alone: 11 s) | 1 min 12 s for the model, with 40 steps |
-| Time of a build with the model in the cache | 20 s | |
-| `meaning.json` | 580,965 bytes, 355,622 with gzip | 575,921 bytes |
-| Held-out sentences with the right page first | 19% of 2,856, from 1,058 pages | 22% of 1,479, from 826 pages |
-| Typos (`lappn`, `lapend`, `lpapend`, `strng map`, `dcit get`, `foreahc`, `regsbu`), right page in the first 3 | 7 of 7 (the engine alone: 6 of 7, no result for `lappn`) | |
-| Names and words (`tests/quality/`), top 1 with the model | 96%, as with no model | 96%, as with no model |
-| Questions in plain words, top 1 / top 3, weight 0.5 | 10% / 20%, as with no model | 31% / 36% (no model: 31% / 57%) |
-
-The mix by meaning does not help yet, so its default weight is 0.
+| Build that trains | 178 s (training 156 s), 1.5 GB at most | training 57 s for the pages, after the token vectors |
+| Build with the model in the cache | 20 s | |
+| Build after a change of one Markdown file (0.1% of the text new) | 23 s, the last model | |
+| `meaning.json` | 580,999 bytes, 345,897 with gzip | 575,931 bytes |
+| Held-out sentences with the right page first | 18% of 2,856 | 24% of 1,479 |
+| Typos (`lappn`, `lapend`, `lpapend`, `strng map`, `dcit get`, `foreahc`, `regsbu`, `lsrch`, `strng mp`), right page first | 9 of 9 (the engine alone: 7 of 9) | |
+| Names and words (`tests/quality/`), top 1 / top 3 | 36 / 36 of 37, as with no model | 28 / 29 of 29, as with no model |
+| Questions to tune, top 1 / top 3 | 13 / 20 of 40 (no model: 8 / 12) | 12 / 17 of 35 (no model: 10 / 15) |
+| Held-out questions, top 1 / top 3 | 6 / 7 of 20 (no model: 2 / 4) | 10 / 13 of 19 (no model: 6 / 11) |
+| Slowest key of the held-out questions, native | 122 ms | 35 ms |
 
 `tools/meaning-quality.tcl` runs the queries of a file with no model and then with the model, and prints both counts:
 
 ```sh
-ztcl --allow file,channels,clock --tclsh tools/meaning-quality.tcl _site/search.json _site/search.txt _site/meaning.json tests/quality/ztcl-meaning.txt -weight 0.5
+ztcl --allow file,channels,clock --tclsh tools/meaning-quality.tcl _site/search.json _site/search.txt _site/meaning.json tests/quality/ztcl-meaning.txt -weight 0.6
 ```
 
 To turn the model off, write `meaning 0` in the site file.
