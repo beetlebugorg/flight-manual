@@ -581,7 +581,8 @@ proc fm::build::meaning {site done index io} {
 # panel, web/panel.tcl fills the list #fm-list and the pane #fm-pane. The
 # page has the place of each part before the script runs, so the first
 # paint does not move: the status line, the line "Did you mean", the
-# answer card of a question, and the columns of the list and the pane.
+# answer card of a question, the strip of an extension, and the columns
+# of the list and the pane.
 proc fm::build::searchpage {page {panel 0}} {
     set root [fm::url::rel $page ""]
     set form "<h1 id=\"search\">Search</h1>
@@ -601,6 +602,7 @@ proc fm::build::searchpage {page {panel 0}} {
 <div id=\"fm-page\" class=\"fm-page\">
 <p id=\"fm-did\" class=\"fm-did fm-hidden\"></p>
 <section id=\"fm-answer\" class=\"fm-answer fm-hidden\" aria-label=\"Answer\"></section>
+<div id=\"fm-strip\" class=\"fm-strip fm-hidden\"></div>
 <p id=\"fm-none\" class=\"fm-none fm-hidden\"></p>
 <div class=\"fm-cols\"><div id=\"fm-list\" role=\"listbox\" aria-label=\"Search results\"></div><div id=\"fm-pane\" class=\"fm-pane fm-hidden\" role=\"region\" aria-label=\"Preview\"></div></div>
 </div>

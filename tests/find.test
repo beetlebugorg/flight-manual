@@ -104,3 +104,11 @@ test find-14 {no answer card with no model of the ranking by meaning} -body {
     findIndex
     fm::panel::bestAnswer "how do I sort a list"
 } -result {}
+
+test find-15 {onShow keeps each proc of an extension one time} -body {
+    set fm::panel::onShow {}
+    fm::panel::onShow a::strip
+    fm::panel::onShow b::cards
+    fm::panel::onShow a::strip
+    set fm::panel::onShow
+} -result {a::strip b::cards}

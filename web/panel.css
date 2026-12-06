@@ -185,6 +185,10 @@ form.fm-search .fm-panel.fm-empty, form.search .fm-panel.fm-empty { height: auto
 .fm-answer-part .fm-go { display: none; }
 .fm-page p.fm-answer-why { flex: none; margin: 6px 0 0; font: 12px/1.4 var(--mono, ui-monospace, monospace); color: var(--text-2, var(--muted, GrayText)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 720px) { .fm-page .fm-answer { height: 260px; padding: 12px 14px 10px; } }
+/* The strip of an extension (fm::panel::strip): one row of cells of a
+   fixed size, which scrolls to the side. */
+.fm-page .fm-strip { display: flex; gap: 8px; margin: 0 0 16px; padding: 2px 2px 8px; overflow-x: auto; scrollbar-width: thin; }
+.fm-page .fm-strip > * { flex: none; }
 .fm-page .fm-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: start; }
 .fm-page #fm-list { overflow: visible; padding: 0; }
 .fm-page .fm-group { margin-bottom: 8px; }

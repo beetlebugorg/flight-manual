@@ -81,6 +81,35 @@ namespace eval fm::panel {
     # the page whose part it waits for (-1 for none).
     variable card {}
     variable cardPage -1
+    # The procs that run after each query of the search page (`onShow`).
+    variable onShow {}
+}
+
+# Adds PROC to the procs that run after each query of the search page,
+# with the query and the shown results (the dicts of `find`, in the
+# order of the list: result I is the option fm-oI). An extension of a
+# site draws more parts of the page with it, such as a row of pictures
+# in the strip (`strip`).
+proc fm::panel::onShow {proc} {
+    variable onShow
+    if {$proc ni $onShow} { lappend onShow $proc }
+}
+
+# The strip of the search page: an empty row above the list for an
+# extension (#fm-strip, hidden until the extension shows it), or "".
+proc fm::panel::strip {} {
+    variable el
+    expr {[dict exists $el strip] ? [dict get $el strip] : ""}
+}
+
+# Selects the result I of the search page and draws its pane, as a key
+# does: for a part of the page that an extension draws, such as a cell
+# of the strip.
+proc fm::panel::pick {i} {
+    variable shown
+    if {$i < 0 || $i >= [llength $shown]} { return }
+    select $i
+    pane
 }
 
 # Sets the preview proc of the results of KIND.
@@ -290,6 +319,7 @@ proc fm::panel::show {q} {
     select -1
     variable page
     variable narrow
+    variable onShow
     set list [dict get $el list]
     set gi 0
     set oi 0
@@ -354,6 +384,9 @@ proc fm::panel::show {q} {
     # With no result, the panel has the height of its text.
     dom class [dict get $el panel] [expr {$oi == 0 ? "add" : "remove"}] fm-empty
     if {$page} {
+        foreach p $onShow {
+            if {[catch {$p $q $shown} msg]} { puts stderr "onShow $p: $msg" }
+        }
         set n [llength [lsearch -all -not -exact [lmap r $shown { dict get $r group }] "Did you mean"]]
         dom text [dict get $el status] [expr {$empty ? "" : $n == 0 ? "No results for “$t”" : $n == 1 ? "1 result for “$t”" : "$n results for “$t”"}]
         # On a narrow screen the first result is not open: the list stays
@@ -997,6 +1030,7 @@ proc fm::panel::searchPage {query} {
         set box [el panel div {id fm-page class fm-page}]
         dom append $box [el did p {id fm-did class "fm-did fm-hidden"}]
         dom append $box [el answer section {id fm-answer class "fm-answer fm-hidden" aria-label "Answer"}]
+        dom append $box [el strip div {id fm-strip class "fm-strip fm-hidden"}]
         dom append $box [el none p {id fm-none class "fm-none fm-hidden"}]
         set cols [el cols div {class fm-cols}]
         dom append $cols [el list div {id fm-list role listbox aria-label "Search results"}]
@@ -1005,7 +1039,7 @@ proc fm::panel::searchPage {query} {
         dom append [dom query main] $box
         if {$old ne ""} { hide $old 1 }
     }
-    foreach {k sel} {panel #fm-page did #fm-did answer #fm-answer none #fm-none list #fm-list pane #fm-pane status #search-status} {
+    foreach {k sel} {panel #fm-page did #fm-did answer #fm-answer strip #fm-strip none #fm-none list #fm-list pane #fm-pane status #search-status} {
         set e [dom query $sel]
         if {$e ne ""} { dict set el $k $e }
     }
