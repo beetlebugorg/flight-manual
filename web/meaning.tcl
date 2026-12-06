@@ -47,6 +47,10 @@ namespace eval fm::meaning {
     variable cache {}
     variable fixes {}
     variable v 2
+    variable enc 0
+    variable busy 0
+    variable gramsof {}
+    variable qwords {}
     # The count of entries by meaning that join the results.
     variable extra 12
     # The constant K of the reciprocal rank fusion.
@@ -165,6 +169,55 @@ proc fm::meaning::weight {w} {
 # The tokens of the model for the word W of a query, with their weights:
 # the forms of `expand` of the engine with the best weight, and their
 # stems.
+# 1 when the engine has the word W, or its stem, in its text.
+proc fm::meaning::known {w} {
+    if {[dict exists [titlewords] $w]} { return 1 }
+    expr {[dict exists $::fm::find::words $w] || [dict exists $::fm::find::words [fm::find::stem $w]]}
+}
+
+# The words and the names with "::" of the titles of the index, as a
+# dict, made at the first call.
+proc fm::meaning::titlewords {} {
+    variable titlewords
+    if {![info exists titlewords]} {
+        set titlewords {}
+        foreach e $::fm::find::entries {
+            foreach w [regexp -all -inline {[a-z_][a-z0-9_]*(?:::[a-z0-9_]+)*} [string tolower [lindex $e 3]]] {
+                dict set titlewords $w 1
+            }
+        }
+    }
+    return $titlewords
+}
+
+# The name of the index for a name with "::" whose last part has a typo
+# ("ztcl::rcypto" for ztcl::crypto): the one title of a command with the
+# same first parts and a last part at two edits or less, or "".
+proc fm::meaning::nstypo {w} {
+    variable nsnames
+    if {![info exists nsnames]} {
+        set nsnames {}
+        foreach e $::fm::find::entries {
+            set t [string tolower [lindex $e 3]]
+            if {[lindex $e 0] in {command subcommand} && [string first :: $t] >= 0 && [llength $t] == 1} { dict set nsnames $t 1 }
+        }
+        set nsnames [dict keys $nsnames]
+    }
+    set at [string last :: $w]
+    if {$at < 0} { return "" }
+    set ns [string range $w 0 $at+1]
+    set tail [string range $w $at+2 end]
+    set best {}
+    set bd 3
+    foreach t $nsnames {
+        if {[string first $ns $t] != 0 || [string first :: $t [string length $ns]] >= 0} { continue }
+        set d [fm::find::distance $tail [string range $t [string length $ns] end] 2]
+        if {$d < $bd} { set bd $d; set best [list $t] } elseif {$d == $bd} { lappend best $t }
+    }
+    if {$bd > 2 || [llength $best] != 1} { return "" }
+    lindex $best 0
+}
+
 # 1 when the letters of A are in B in order, or the letters of B in A.
 proc fm::meaning::inorder {a b} {
     if {[string length $a] > [string length $b]} { lassign [list $b $a] a b }
@@ -206,6 +259,7 @@ proc fm::meaning::forms {w open} {
             }
         }
     }
+
     if {![dict size $out]} { return [prefer $w [typos $w]] }
     set out [prefer $w $out]
     # The best forms only: a prefix of a word as the reader types it has
@@ -268,7 +322,7 @@ proc fm::meaning::terms {query} {
             set forms [forms $w [expr {$open && $i == $n - 1}]]
             # A word that is not a token, and whose best form is not a
             # longer word or its stem, is a typo.
-            if {![dict exists $ids $w] && [dict size $forms]} {
+            if {![dict exists $ids $w] && [dict size $forms] && ![known $w]} {
                 set t [lindex [lsort -real -decreasing -stride 2 -index 1 $forms] 0]
                 if {[string first $w $t] != 0 && $t ne [fm::find::stem $w]} {
                     variable fixes
@@ -303,7 +357,6 @@ proc fm::meaning::vectors {d} {
     variable pents
     variable page
     variable pagescale
-    set words [llength [dict get $d words]]
     binary scan [binary decode base64 [dict get $d entries]] su* pents
     set n [llength $pents]
     variable entrow {}
@@ -313,6 +366,26 @@ proc fm::meaning::vectors {d} {
     set pb [binary decode base64 [dict get $d page]]
     binary scan [binary decode base64 [dict get $d tokscale]] f* tokscale
     binary scan [binary decode base64 [dict get $d pagescale]] f* pagescale
+    set words [llength $tokscale]
+    # The encoder of format 4: the subword rows, M, and the layer.
+    variable enc [expr {[dict exists $d enc] ? [dict get $d enc] : 0}]
+    variable layer {}
+    if {$enc} {
+        variable buckets [dict get $d grams]
+        variable beta [dict get $d beta]
+        variable vtok [llength [dict get $d words]]
+        foreach k {M W1 b1 W2} {
+            binary scan [binary decode base64 [dict get $d $k]] f* x
+            dict set layer $k $x
+        }
+        if {$tensor} {
+            set T ::ztcl::tensor
+            dict set layer M [$T of [dict get $layer M] -shape [list $dims $dims]]
+            dict set layer W1 [$T of [dict get $layer W1] -shape [list $dims $enc]]
+            dict set layer b1 [$T of [dict get $layer b1] -shape [list 1 $enc]]
+            dict set layer W2 [$T of [dict get $layer W2] -shape [list $enc $dims]]
+        }
+    }
     if {$tensor} {
         set T ::ztcl::tensor
         set tok [$T mul [$T sub [$T frombytes $tb [list $words $dims]] 128.0] [$T of $tokscale -shape [list $words 1]]]
@@ -326,13 +399,13 @@ proc fm::meaning::vectors {d} {
 # The score of each entry for the terms of format 3: q·P, with q the sum
 # of the token vectors times their weights over the sum of the weights.
 # Gives a dict of the entry number and its score.
-proc fm::meaning::dot {terms} {
+proc fm::meaning::dot {terms {words {}}} {
     variable dims
     variable tensor
     variable pents
     variable page
     variable pagescale
-    set q [query $terms]
+    set q [query $terms $words]
     if {$tensor} {
         set sum [::ztcl::tensor flat [::ztcl::tensor linear $q $page]]
     } else {
@@ -352,27 +425,90 @@ proc fm::meaning::dot {terms} {
     return $out
 }
 
-# The query vector of TERMS (a dict of the token number and its weight):
-# a tensor {1 dims}, or a list without ztcl::tensor.
-proc fm::meaning::query {terms} {
+# The query vector of TERMS (a dict of the token number and its weight)
+# and of WORDS, the words of the query for the subword rows of format 4:
+# a tensor {1 dims}, or a list without ztcl::tensor. The weights are as
+# in `feats` of lib/meaning.tcl.
+proc fm::meaning::query {terms {words {}}} {
     variable dims
     variable tensor
     variable tok
     variable tokscale
+    variable enc
     set total 0.0
     dict for {r a} $terms { set total [expr {$total + $a}] }
-    set rs [dict keys $terms]
-    set as [lmap a [dict values $terms] { expr {$a / $total} }]
+    set feats {}
+    set share 0.0
+    if {$enc && [llength $words]} {
+        variable beta
+        variable buckets
+        variable vtok
+        set share [expr {$total > 0 ? $beta : 1.0}]
+        set each [expr {$share / [llength $words]}]
+        foreach w $words {
+            set rs [grams $w $vtok $buckets]
+            foreach r $rs { dict set feats $r [expr {([dict exists $feats $r] ? [dict get $feats $r] : 0.0) + $each / [llength $rs]}] }
+        }
+    }
+    dict for {r a} $terms {
+        dict set feats $r [expr {([dict exists $feats $r] ? [dict get $feats $r] : 0.0) + (1.0 - $share) * $a / $total}]
+    }
+    set rs [dict keys $feats]
+    set as [dict values $feats]
     if {$tensor} {
         set T ::ztcl::tensor
-        return [$T matmul [$T of $as -shape [list 1 [llength $as]]] [$T gather $tok $rs]]
+        set x [$T matmul [$T of $as -shape [list 1 [llength $as]]] [$T gather $tok $rs]]
+        if {!$enc} { return $x }
+        variable layer
+        set h [$T relu [$T add [$T matmul $x [dict get $layer W1]] [dict get $layer b1]]]
+        return [$T add [$T matmul $x [dict get $layer M]] [$T matmul $h [dict get $layer W2]]]
     }
-    set q [lrepeat $dims 0.0]
+    set x [lrepeat $dims 0.0]
     foreach r $rs a $as {
         set f [expr {$a * [lindex $tokscale $r]}]
-        set q [lmap x $q b [lrange $tok [expr {$r * $dims}] [expr {($r + 1) * $dims - 1}]] { expr {$x + $f * ($b - 128)} }]
+        set x [lmap v $x b [lrange $tok [expr {$r * $dims}] [expr {($r + 1) * $dims - 1}]] { expr {$v + $f * ($b - 128)} }]
     }
-    return $q
+    if {!$enc} { return $x }
+    variable layer
+    set h [lmap v [vm $x [dict get $layer W1] $enc] b [dict get $layer b1] { expr {max(0.0, $v + $b)} }]
+    lmap a [vm $x [dict get $layer M] $dims] b [vm $h [dict get $layer W2] $dims] { expr {$a + $b} }
+}
+
+# The product x·W of the list X and the matrix W (a flat list, a row
+# after a row) with COLS columns.
+proc fm::meaning::vm {x W cols} {
+    set out [lrepeat $cols 0.0]
+    set at 0
+    foreach xi $x {
+        if {$xi != 0} {
+            set out [lmap o $out w [lrange $W $at [expr {$at + $cols - 1}]] { expr {$o + $xi * $w} }]
+        }
+        incr at $cols
+    }
+    return $out
+}
+
+# The hash FNV-1a of 32 bits of the text S, as in lib/meaning.tcl.
+proc fm::meaning::fnv {s} {
+    set h 2166136261
+    foreach c [split $s ""] {
+        set h [expr {(($h ^ [scan $c %c]) * 16777619) & 0xFFFFFFFF}]
+    }
+    return $h
+}
+
+# The subword rows of the word W, as in lib/meaning.tcl.
+proc fm::meaning::grams {w V H} {
+    variable gramsof
+    if {[dict exists $gramsof $w]} { return [dict get $gramsof $w] }
+    set t "<$w>"
+    set out {}
+    for {set i 0} {$i + 3 <= [string length $t]} {incr i} {
+        set r [expr {$V + [fnv [string range $t $i $i+2]] % $H}]
+        if {$r ni $out} { lappend out $r }
+    }
+    dict set gramsof $w $out
+    return $out
 }
 
 # The part of each term of TERMS in the score of the entry E of format 3:
@@ -411,7 +547,8 @@ proc fm::meaning::scores {terms {whyvar ""}} {
             upvar 1 $whyvar why
             set why {}
         }
-        return [dot $terms]
+        variable qwords
+        return [dot $terms $qwords]
     }
     variable top
     variable near
@@ -441,8 +578,14 @@ proc fm::meaning::scores {terms {whyvar ""}} {
 proc fm::meaning::hits {query k} {
     variable fixes {}
     variable ids
+    variable enc
+    # The words of the query for the subword rows of the encoder.
+    variable qwords {}
+    foreach w [regexp -all -inline {[a-z_][a-z0-9_]*} [string tolower $query]] {
+        if {[string length $w] >= 3 && $w ni $::fm::find::stop && $w ni $qwords} { lappend qwords $w }
+    }
     set terms [terms $query]
-    if {![dict size $terms]} { return {} }
+    if {![dict size $terms] && !($enc && [llength $qwords])} { return {} }
     set cos [scores $terms why]
     if {![dict size $cos]} { return {} }
     # The order: the score, then the number of the entry.
@@ -511,6 +654,39 @@ proc fm::meaning::rank {query results} {
     variable extra
     variable strong
     variable rrf
+    variable busy
+    if {$busy} { return $results }
+    # A query with a typo that the model corrects ("lsarch -regexp"): the
+    # engine runs again on the corrected query, and its results replace
+    # the results of the engine.
+    if {[dict exists $cache $query]} {
+        set hits [dict get $cache $query]
+    } else {
+        set hits [hits $query 50]
+        if {[dict size $cache] > 32} { set cache {} }
+        dict set cache $query $hits
+    }
+    variable fixes
+    # A name with "::" and a typo in its last part ("ztcl::rcypto").
+    foreach w [regexp -all -inline {[a-z_][a-z0-9_]*(?:::[a-z0-9_]+)+} [string tolower $query]] {
+        if {[known $w]} { continue }
+        set t [nstypo $w]
+        if {$t ne ""} { dict set fixes $w $t }
+    }
+    if {[dict size $fixes]} {
+        set cq [string tolower $query]
+        dict for {a b} $fixes {
+            set re [regsub -all {[][{}()*+?.\\^$|]} $a {\\&}]
+            regsub -all "(^|\\s)${re}(?=\\s|\$)" $cq "\\1$b" cq
+        }
+        if {$cq ne [string tolower $query]} {
+            set busy 1
+            set alt [fm::find::find $cq 20]
+            set busy 0
+            # The results of the corrected query come from the model.
+            if {[llength $alt]} { set results [lmap r $alt { dict set r model 1 }] }
+        }
+    }
     set nq [llength [lmap w [fm::find::words $query] { if {$w in $::fm::find::stop} continue; set w }]]
     set best 0.0
     foreach r $results { if {[dict get $r score] > $best} { set best [dict get $r score] } }
@@ -523,13 +699,6 @@ proc fm::meaning::rank {query results} {
     set w [expr {$nq >= 3 ? $weight : 0.0}]
     if {$few} { set w [expr {max($w, 0.5)}] }
     if {$w <= 0} { return $results }
-    if {[dict exists $cache $query]} {
-        set hits [dict get $cache $query]
-    } else {
-        set hits [hits $query 50]
-        if {[dict size $cache] > 32} { set cache {} }
-        dict set cache $query $hits
-    }
     if {![llength $hits]} { return $results }
     # The rank of each page by meaning, from 1.
     set mrank {}
