@@ -37,8 +37,9 @@
 # In the pane, Tab moves through its parts, and Left or Escape goes back
 # to the field. The loader gives the services that the sandbox does not
 # have: Ctrl+Enter or Cmd+Enter opens the selected result in a new tab,
-# and the button Copy, the key "c" in the pane, or Ctrl+C in the field
-# with no selected text, copies the example of the pane.
+# and the button Copy, or Ctrl+C in the field with no selected text,
+# copies the example of the pane. No key of a single letter has a
+# binding: a letter always goes to the field that has the focus.
 #
 # The previews. A preview proc of a kind fills the pane:
 # `preview KIND PROC` sets it, and PROC gets the element of the pane, the
@@ -165,13 +166,13 @@ proc fm::panel::start {json url first {query ""} {ms 0}} {
     set body [dom query body]
     if {$first eq "page"} {
         searchPage $query
-        dom on $body keydown {fm::panel::pageKey %key %mods} -prevent {/ Ctrl+k Meta+k}
+        dom on $body keydown {fm::panel::pageKey %key %mods %target} -prevent {/ Ctrl+k Meta+k}
         return
     }
     set field [dom query #site-q]
     if {$field ne ""} {
         setup
-        dom on $body keydown {fm::panel::pageKey %key %mods} -prevent {/ Ctrl+k Meta+k}
+        dom on $body keydown {fm::panel::pageKey %key %mods %target} -prevent {/ Ctrl+k Meta+k}
         dom on $body focusin {fm::panel::away %target}
         dom on $body click {fm::panel::away %target}
         if {$first eq "focus"} { show [dom value $field] }
@@ -1127,18 +1128,24 @@ proc fm::panel::paneKey {key mods} {
     if {$key in {ArrowLeft Escape} && $mods eq ""} { dom focus $field }
 }
 
-# A key of the page outside a text field.
-proc fm::panel::pageKey {key mods} {
+# A key of the page: "/" outside a text field, or Ctrl+K (Cmd+K), puts
+# the focus in the search field. No other key of the page has a binding,
+# so a letter that the reader types in a field stays in the field.
+proc fm::panel::pageKey {key mods target} {
     variable field
     variable page
-    if {$page && ($key eq "/" || [string tolower $key] eq "k")} {
-        dom focus $field
-        return
-    }
-    if {$key eq "/" || [string tolower $key] eq "k"} {
-        dom class [dom query form.search] add fm-open
-        dom focus $field
-    }
+    set ck [expr {[string tolower $key] eq "k" && $mods in {ctrl meta}}]
+    set slash [expr {$key eq "/" && $mods eq "" && ![typing $target]}]
+    if {!$ck && !$slash} { return }
+    if {!$page} { dom class [dom query form.search] add fm-open }
+    dom focus $field
+}
+
+# 1 when the element E takes text: an input, a text area, a select, or
+# an element with contenteditable.
+proc fm::panel::typing {e} {
+    if {$e eq ""} { return 0 }
+    expr {$e in [dom queryAll [dom query body] "input, textarea, select, \[contenteditable\]"]}
 }
 
 # The focus or a click went to the element E: outside the field and the

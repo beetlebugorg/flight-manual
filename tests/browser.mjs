@@ -37,6 +37,12 @@
 // - "j" and "/" in the field type the character;
 // - on the phone, a tap on the first result opens it.
 //
+// With -typing PATH, it opens BASE + PATH and types a request with "k",
+// "j", and "/" in it, one key at a time with pauses, in each text field
+// of the page (.t2u-q, a box "Make a widget") and in the search field.
+// After each key, the field must have the focus and the full text: no
+// key of a single letter has a binding on a page.
+//
 // It prints the time from the first key to the panel, and the bytes of
 // the first search, at the desktop size with no CPU throttling and with
 // a CPU 4 times slower. The script talks to Chromium with the
@@ -58,6 +64,7 @@ const opt = (name) => {
   return v;
 };
 const word = opt("-search");
+const typing = opt("-typing");
 const shots = opt("-shots");
 const needPdf = args.includes("-pdf");
 if (needPdf) args.splice(args.indexOf("-pdf"), 1);
@@ -444,6 +451,34 @@ if (panel) {
     check(`panel ${v.name}: no console error and no failed request`, faults.length === 0, faults.join("; "));
   }
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+}
+
+if (typing) {
+  await send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 900, deviceScaleFactor: 1, mobile: false });
+  await open(base + typing);
+  await pause(1500);
+  const text = "a black link bar with a jacket / ok";
+  for (const sel of [".t2u-q", "#site-q"]) {
+    if (!(await js(`!!document.querySelector(${JSON.stringify(sel)})`))) continue;
+    await js(`(() => { const f = document.querySelector(${JSON.stringify(sel)}); f.focus(); f.value = ""; f.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    let typed = "";
+    let lost = "";
+    for (const c of text) {
+      const code = c === " " ? "Space" : c === "/" ? "Slash" : "Key" + c.toUpperCase();
+      const vk = c === " " ? 32 : c === "/" ? 191 : c.toUpperCase().charCodeAt(0);
+      await key(c, code, vk, c);
+      typed += c;
+      await pause(60 + (typed.length % 4) * 60);
+      const got = await js(`(() => { const a = document.activeElement; return a && a.matches(${JSON.stringify(sel)}) ? a.value : "focus on " + (a ? a.tagName + "#" + a.id + "." + a.className : "none"); })()`);
+      if (got !== typed) { lost = `after ${JSON.stringify(typed)}: ${got}`; break; }
+    }
+    if (!lost) {
+      await pause(1500);
+      const got = await js(`document.activeElement && document.activeElement.matches(${JSON.stringify(sel)}) ? document.activeElement.value : "focus moved"`);
+      if (got !== typed) lost = `after the pane: ${got}`;
+    }
+    check(`typing ${typing} ${sel}: the field keeps the focus and each key`, !lost, lost);
+  }
 }
 
 console.log(failed ? `browser: ${failed} faults` : "browser: all checks passed");

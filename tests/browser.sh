@@ -44,6 +44,9 @@ sleep 1
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" \
     "" install/ first-site/ examples/ reference/site-file/ reference/templates/ search/ -pdf -search site \
     -panel "http://127.0.0.1:$port/geo/" -command distance -word point
+# The keys of a page: a request typed in the box "Make a widget" and in
+# the search field keeps the focus and each key.
+node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -typing guides/make-widget/
 for s in $styles; do
     node tests/browser.mjs "$browser" "http://127.0.0.1:$port/gallery/$s/" "" guide/count/ reference/commands/ -search words
 done

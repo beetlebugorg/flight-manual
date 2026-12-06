@@ -1,6 +1,6 @@
 # Make a widget
 
-This page turns a request in English into the code of a ztk widget, and draws the widget. Type a request in the field, such as "a red button that says Stop" or "a slider called Volume with a label Loud above it". Press Enter to light the widget.
+This page turns a request in English into the code of a ztk widget, and draws the widget. Type a request in the field, such as "a red button that says Stop" or "a slider called Volume with a label Loud above it". Press Enter, or click the widget, to light it. After the first light, each new widget of the page is lit. A widget with no text gets the name of its kind, such as "Button".
 
 ```make-widget
 make me a blue button with the word Action and the words foobar underneath

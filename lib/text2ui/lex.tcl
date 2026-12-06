@@ -304,6 +304,11 @@ proc t2u::code {prog} {
         dict with w {}
         set opts {}
         set after {}
+        # A widget with no text gets the name of its kind, so it does not
+        # draw as an empty box.
+        if {$text eq ""} {
+            set text [dict get {button Button label Label checkbutton Check radiobutton Option entry "" scale ""} $kind]
+        }
         if {$text ne ""} {
             switch -- $kind {
                 entry {set after "$name insert 0 [list $text]"}

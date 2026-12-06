@@ -14,3 +14,8 @@
 .t2u-page { margin: 1rem 0; padding: 1rem; border: 1px solid #8884; border-radius: 8px; }
 .t2u-page label { display: flex; gap: .6rem; align-items: center; font-weight: 600; margin-bottom: .8rem; }
 .t2u-q { flex: 1; font: inherit; font-weight: 400; padding: .4rem .6rem; border-radius: 6px; border: 1px solid #8886; background: transparent; color: inherit; }
+.t2u-hint { margin: .5rem 0 0; font-size: .9em; opacity: .8; }
+.t2u-live[data-t2u-lamp="dark"] { cursor: pointer; }
+.t2u-page, .t2u-page * { box-sizing: border-box; }
+.t2u-page { max-width: 100%; }
+.t2u-q, .t2u-make > * { min-width: 0; }
