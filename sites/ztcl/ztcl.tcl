@@ -249,7 +249,10 @@ proc z::reference {known} {
         dict set p body "[pdfhead [dict get $p body] $root]<nav class=\"pager\" aria-label=\"Pages\">$pager</nav>[course $at "" {}]"
         lset out $i $p
     }
-    set refIndex "<p class=\"ref-search\"><label>Find a command <input type=\"search\" id=\"ref-q\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"lsort, dict get, socket\"></label></p><p class=\"ref-none\" hidden>No command matches.</p>$sections<script>{const q=document.getElementById(\"ref-q\"),none=document.querySelector(\".ref-none\");q.addEventListener(\"input\",()=>{const t=q.value.trim().toLowerCase();let n=0;document.querySelectorAll(\".ref-list li\").forEach(li=>{const on=!t||li.dataset.name.includes(t)||li.textContent.toLowerCase().includes(t);li.hidden=!on;if(on)n++;});document.querySelectorAll(\".ref-area\").forEach(s=>{s.hidden=!s.querySelector(\"li:not(\[hidden\])\");});none.hidden=n>0;});}</script>"
+    # The field of the index is a field of the search panel with the
+    # filter command: (web/panel.tcl, addLocal): the same engine, and it
+    # hides the rows of the list that are not results.
+    set refIndex "<form class=\"search fm-search fm-local\" role=\"search\" action=\"../search/\" method=\"get\"><label class=\"visually-hidden\" for=\"ref-q\">Find a command</label><input id=\"ref-q\" type=\"search\" name=\"q\" placeholder=\"Find a command: lsort, dict, socket\" autocomplete=\"off\" spellcheck=\"false\" data-fm-pills=\"command:\" data-fm-filter=\".ref-list li\" data-fm-group=\".ref-area\" data-fm-none=\".ref-none\"></form><p class=\"ref-none\" hidden>No command matches.</p>$sections"
     return $out
 }
 
