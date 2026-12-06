@@ -75,7 +75,9 @@ function start(first) {
       Promise.all(tclFiles.map(text)),
     ]);
     const tcl = await Interp.create(new URL("ztcl-host.wasm", wasm), {
-      allow: ["dom", "dom-html", "event"], domRoot: document.documentElement, computeLimit: 4_000_000_000,
+      // The search page runs the examples of "Run it here" in safe child
+      // interpreters of this one.
+      allow: page ? ["dom", "dom-html", "event", "interp"] : ["dom", "dom-html", "event"], domRoot: document.documentElement, computeLimit: 4_000_000_000,
       onEvents: (r) => { if (!r.ok) console.error("panel.tcl: " + r.result); },
     });
     run = (s) => { const r = tcl.eval(s); if (!r.ok) console.error("panel.tcl: " + r.result); return r; };

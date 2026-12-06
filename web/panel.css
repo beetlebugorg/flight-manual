@@ -189,6 +189,14 @@ form.fm-search .fm-panel.fm-empty, form.search .fm-panel.fm-empty { height: auto
    fixed size, which scrolls to the side. */
 .fm-page .fm-strip { display: flex; gap: 8px; margin: 0 0 16px; padding: 2px 2px 8px; overflow-x: auto; scrollbar-width: thin; }
 .fm-page .fm-strip > * { flex: none; }
+/* The box "Run it here" of the pane of a command on the search page. */
+.fm-run { margin: 4px 0 16px; border: 1px solid var(--line, GrayText); border-radius: 8px; overflow: hidden; background: #15181c; }
+.fm-run-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 12px; font: 600 12px/1.4 var(--sans, system-ui, sans-serif); letter-spacing: .06em; text-transform: uppercase; color: #aab4c0; }
+.fm-run-bar button { font: 600 13px/1 var(--sans, system-ui, sans-serif); text-transform: none; letter-spacing: 0; padding: 6px 14px; border: 0; border-radius: 6px; color: #15181c; background: #7fd17f; cursor: pointer; }
+.fm-run textarea { display: block; box-sizing: border-box; width: 100%; margin: 0; padding: 8px 12px; resize: vertical; border: 0; border-top: 1px solid #2a2f36; font: 14px/1.5 var(--mono, ui-monospace, monospace); color: #e6e6e6; background: #1c2026; }
+.fm-run textarea:focus { outline: 2px solid var(--accent, Highlight); outline-offset: -2px; }
+.fm-page .fm-run pre.fm-run-out { box-sizing: border-box; height: 6.5em; margin: 0; padding: 8px 12px; overflow: auto; border-top: 1px solid #2a2f36; font: 14px/1.5 var(--mono, ui-monospace, monospace); white-space: pre-wrap; overflow-wrap: anywhere; color: #aab4c0; background: #15181c; border-radius: 0; border-left: 0; }
+.fm-page .fm-run pre.fm-run-error { color: #ff9b8f; }
 .fm-page .fm-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: start; }
 .fm-page #fm-list { overflow: visible; padding: 0; }
 .fm-page .fm-group { margin-bottom: 8px; }

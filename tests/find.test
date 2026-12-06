@@ -112,3 +112,11 @@ test find-15 {onShow keeps each proc of an extension one time} -body {
     fm::panel::onShow a::strip
     set fm::panel::onShow
 } -result {a::strip b::cards}
+
+test find-16 {the puts of "Run it here" puts the text in the output of the box} -body {
+    set fm::panel::runOut ""
+    fm::panel::runPuts a
+    fm::panel::runPuts -nonewline stdout b
+    fm::panel::runPuts stdout c
+    list [string map {\n \\n} $fm::panel::runOut] [catch {fm::panel::runPuts} m] $m
+} -result {{a\nbc\n} 1 {wrong # args: should be "puts ?-nonewline? ?channelId? string"}}
