@@ -20,6 +20,7 @@
 #   placeholders of a heading, the charts with a dark form, the shell of
 #   the course, the icon of the PDF, and the index of the reference;
 # - nav: the commands of the reference in the menu;
+# - files: also pdf-pages.txt, the pages of the book ztcl.pdf;
 # - head: the scripts of a page;
 # - files: the redirects of old page paths.
 #
@@ -64,6 +65,7 @@ namespace eval z {
     variable refNames {}
     variable refIndex ""
     variable refTops {}
+    variable book {}
     variable entries {}
     variable pg {}
 }
@@ -153,6 +155,8 @@ proc z::pages {list} {
         lappend out $p
         if {[dict get $p src] eq "docs/i18n.md"} { lappend out {*}$advanced }
     }
+    variable book
+    set book [lmap p $out { dict get $p src }]
     set known [dict create]
     foreach p $out { dict set known [dict get $p page] 1 }
     lappend out {*}[reference $known]
@@ -785,6 +789,11 @@ proc z::files {} {
     set json [strings $table]
     lappend out learn/index.html "<!doctype html><meta charset=\"utf-8\"><title>Learn Tcl</title><link rel=\"canonical\" href=\"$site$first\"><script>const t = $json; location.replace(t\[location.hash.slice(1)\] || \"$f\");</script><meta http-equiv=\"refresh\" content=\"0; url=$f\"><a href=\"$f\">The course starts here.</a>\n"
     lappend out .nojekyll "" reference/api.json [api]
+    # The Markdown files of the book ztcl.pdf, in the order of the menu.
+    # tools/site.tcl of ztcl sets the book with tools/site-pdf.tcl and
+    # removes this list.
+    variable book
+    lappend out pdf-pages.txt [join $book \n]\n
     return $out
 }
 
