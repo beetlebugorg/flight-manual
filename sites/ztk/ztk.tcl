@@ -19,6 +19,8 @@
 # - html: the HTML of the markers, the tabs and the folded sections, the
 #   window around a shot of an example, the placeholders of a heading,
 #   and the list "On this page" of a platform page;
+# - nav: the rail of the reference: each command in its area, after the
+#   link All commands;
 # - head: the scripts of a page;
 # - files: the landing page with its live examples, and the redirects of
 #   old page paths.
@@ -199,7 +201,116 @@ proc z::pages {list} {
             title [dict get $p title] description [dict get $p description] \
             head [dict get $p head] body [looks [sheet [dict get $p title] $new $at] $at] menu 0 open 1]
     }
+    # The pages of docs/commands/ go in the rail of the reference, not in
+    # a group of their own (build-docs.py nav, ztk#1214).
+    set extra {}
+    set out [lmap p $out {
+        set g [expr {[dict exists $p group] ? [dict get $p group] : ""}]
+        if {$g eq "Commands" || [string match Commands/* $g]} {
+            dict set p menu 0
+            if {[string match Commands/* $g]} { lappend extra [dict get $p label] [dict get $p page] [string range $g 9 end] }
+        }
+        set p
+    }]
+    rail $ref $extra
     return $out
+}
+
+# The areas of the reference, in the order of `setting areas` of
+# docs/reference/_settings.tcl, with their titles (build-docs.py
+# REF_AREAS).
+namespace eval z {
+    variable refAreas {
+        windows "Windows and toplevels" widgets Widgets ttk "Themed widgets"
+        geometry "Geometry managers" canvas Canvas text Text images Images
+        events "Events and bindings" styles "Fonts, options, and styles"
+        dialogs Dialogs system "Platform and system" ztk "The ztk module"
+    }
+    # The rail of the reference: a list of the area, the title, and the
+    # page of each command, in the order of the rail.
+    variable rail {}
+}
+
+# The rail of the reference (build-docs.py nav): each top page of the
+# widget reference REF in its area, then the commands of docs/commands/
+# (EXTRA: the label, the page, and the section of pages.fm). flex goes in
+# the area of the geometry managers and the commands of the ztk module in
+# theirs; the commands of one platform go in the list "Platform commands",
+# area "platform". Each area is sorted by name.
+proc z::rail {ref extra} {
+    variable refAreas
+    variable rail
+    set keys [dict keys $refAreas]
+    set setting ""
+    regexp -line {^setting areas \{([^\}]*)\}} [fm::read docs/reference/_settings.tcl] -> setting
+    if {$setting ne $keys} { error "docs/reference/_settings.tcl: the setting areas must be: $keys" }
+    set areaOf {}
+    foreach f [fm::files docs/reference] {
+        if {![string match *.tcl $f] || [string match */_settings.tcl $f]} { continue }
+        set text [fm::read $f]
+        if {[regexp -line {^\w+ (\S+) \{$} $text -> name] && [regexp -line {^    area (\S+)$} $text -> area]} {
+            dict set areaOf $name $area
+        }
+    }
+    set items {}
+    set have {}
+    foreach p $ref {
+        set page [dict get $p page]
+        if {![regexp {^reference/[^/]+/$} $page]} { continue }
+        set title [dict get $p title]
+        if {![dict exists $areaOf $title]} { error "reference: no area for $title" }
+        lappend items [list [lsearch $keys [dict get $areaOf $title]] [string tolower $title] $title $page]
+        lappend have $title
+    }
+    set platform {}
+    foreach {label page section} $extra {
+        if {$label in $have} { continue }
+        switch -- $section {
+            "Geometry managers" { lappend items [list [lsearch $keys geometry] [string tolower $label] $label $page] }
+            "The ztk module" { lappend items [list [lsearch $keys ztk] [string tolower $label] $label $page] }
+            default { lappend platform [list [string tolower $label] $label $page] }
+        }
+    }
+    set rail {}
+    foreach i [lsort -integer -index 0 [lsort -index 1 $items]] {
+        lassign $i n - title page
+        lappend rail [lindex $keys $n] $title $page
+    }
+    foreach i [lsort -index 0 $platform] {
+        lassign $i - title page
+        lappend rail platform $title $page
+    }
+}
+
+# The menu of a page: the rail of the reference after the link to
+# reference/ (All commands), one folding group for each area, open on a
+# page of the area. The current command is marked.
+proc z::nav {page nav} {
+    variable rail
+    variable refAreas
+    set p [dict get $page page]
+    set titles [dict merge $refAreas {platform "Platform commands"}]
+    set out ""
+    set last ""
+    set open ""
+    foreach {area title top} $rail {
+        if {$top eq $p || [string match $top* $p]} { set open $area }
+    }
+    foreach {area title top} $rail {
+        if {$area ne $last} {
+            if {$last ne ""} { append out "</ul></details></li>\n" }
+            append out "<li><details class=\"cmd-area\"[expr {$area eq $open ? " open" : ""}]><summary>[esc [dict get $titles $area]]</summary><ul>\n"
+            set last $area
+        }
+        set mark [expr {$top eq $p ? { aria-current="page"} : [string match $top* $p] ? { aria-current="true"} : ""}]
+        append out "<li><a class=\"cmd\" href=\"[rel $p $top]\"$mark>[esc $title]</a></li>\n"
+    }
+    if {$last ne ""} { append out "</ul></details></li>\n" }
+    set link ">All commands</a></li>\n"
+    set at [string first $link $nav]
+    if {$at < 0} { return $nav }
+    incr at [string length $link]
+    return [string range $nav 0 [expr {$at - 1}]]$out[string range $nav $at end]
 }
 
 # The href of a link of a page of the widget reference (build-docs.py
@@ -992,4 +1103,5 @@ proc source {page text} { z::source $page $text }
 proc fence {page info text} { z::fence $page $info $text }
 proc html {page body} { z::html $page $body }
 proc head {page} { z::head $page }
+proc nav {page nav} { z::nav $page $nav }
 proc files {} { z::files }
