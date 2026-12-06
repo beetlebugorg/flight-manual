@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 #
 # The model of text to UI: a tagger of tokens and a classifier of the
-# relation, in ztcl::tensor, with a hand-written backward pass.
+# relation, in ztcl::tensor. The forward pass records its ops on a tape
+# of ztcl::tensor, and the tape gives the gradients (reverse-mode
+# autograd). Training needs ztcl 1.0.0-beta.12 or later.
 #
 #   X0  the sum of the K feature embeddings of each token (V by d, hashed)
 #   H1  relu of a convolution of width 5 over X0 (d to h)
@@ -15,10 +17,14 @@
 # between two requests. A width of 5 reads 2 rows on each side, and the
 # rows between requests are zero after each layer, so no request reads
 # another. The receptive field of a token is 9 tokens, and C gives each
-# token the whole request.
+# token the whole request. A convolution is one matmul: `window` puts the
+# 5 shifted copies of its input side by side in the columns, and W has
+# the 5 blocks of rows of the shifts.
 #
-# The embedding is a list of row tensors. A step reads only the rows of
-# the features of its batch, and its Adam update writes only them.
+# The embedding is one tensor of V rows. A step gathers the rows of the
+# features of its batch (Eu), and the tape gives the gradient of Eu. Adam
+# steps Eu and its moments, and `scatter` writes the rows back, so a step
+# reads and writes only the rows of its batch.
 #
 # The tags give the slots: K T C S B are the kind, text, color, size,
 # and bold words, and RB RA RL RR the words of a place with the relation
@@ -39,26 +45,23 @@ namespace eval t2u::model {
 # A model dict with random weights. sizes: V d h.
 proc t2u::model::init {V d h seed} {
     set NT [llength $::t2u::tags]
-    set m [dict create V $V d $d h $h K $::t2u::K NT $NT step 0]
+    set m [dict create V $V d $d h $h K $::t2u::K NT $NT]
     set e [randn [list $V $d] -seed $seed -std 0.1]
-    set rows [rowbytes $e]
-    lset rows 0 [zeros $d]
-    dict set m emb $rows
-    dict set m embM [lrepeat $V [zeros $d]]
-    dict set m embV [lrepeat $V [zeros $d]]
+    dict set m emb [scatter $e {0} [zeros [list 1 $d]]]
     set s 0
-    foreach {name shape fan} [list \
-        W1 [list [expr {5*$d}] $h] [expr {5*$d}] \
-        W2 [list [expr {5*$h}] $h] [expr {5*$h}] \
-        Ug [list $h $h] $h Wo [list $h $NT] $h Wb [list $h 2] $h] {
-        dict set m p $name [mul [randn $shape -seed [expr {$seed + [incr s]}]] [expr {sqrt(2.0 / $fan)}]]
+    foreach {name shape} [list W1 [list [expr {5*$d}] $h] W2 [list [expr {5*$h}] $h] \
+        Ug [list $h $h] Wo [list $h $NT] Wb [list $h 2]] {
+        dict set m p $name [ztcl::tensor::init he $shape -seed [expr {$seed + [incr s]}]]
     }
     foreach {name n} [list b1 $h b2 $h bo $NT bb 2] {dict set m p $name [zeros $n]}
-    dict for {k v} [dict get $m p] {
-        dict set m m $k [zeros [shape $v]]
-        dict set m v $k [zeros [shape $v]]
-    }
     return $m
+}
+
+# The state of training of a model: the optimizer of the weights, and
+# the moments of the rows of the embedding.
+proc t2u::model::trainer {m lr} {
+    set E [dict get $m emb]
+    dict create opt [optimizer adam -lr $lr] embM [zeros [shape $E]] embV [zeros [shape $E]] step 0
 }
 
 # The batch of a list of examples {features tags starts}: the layout, the
@@ -115,148 +118,83 @@ proc t2u::model::batch {m exs} {
     }]
     dict create L $L B $b uniq [dict keys $uniq] idx $idx \
         mask [reshape [of $mask] [list $L 1]] ys $ys ss $ss \
-        Pn [of [::concat {*}$pn] -shape [list $b $L]] Pm [of [::concat {*}$pm] -shape [list $L $b]] nreal [llength [lsearch -all -exact $mask 1]]
+        Pn [of [::concat {*}$pn] -shape [list $b $L]] Pm [of [::concat {*}$pm] -shape [list $L $b]]
 }
 
-# The rows k..k+L-1 of X with 2 zero rows on each side.
-proc t2u::model::pad2 {X} {
-    set w [lindex [shape $X] 1]
-    concat [zeros [list 2 $w]] $X [zeros [list 2 $w]]
+# A convolution of width 5 on tape t: the rows of X (L by in) with 2 zero
+# rows on each side, the 5 shifts side by side (`window`, L by 5 in),
+# times W.
+proc t2u::model::conv {t X W L} {
+    set in [lindex [shape [$t value $X]] 1]
+    set z [$t const [zeros [list 2 $in]]]
+    $t matmul [$t window [$t concat $z $X $z] 5] $W
 }
 
-# A convolution of width 5: the sum of the 5 shifted products.
-proc t2u::model::conv {Xp W L} {
-    set in [lindex [shape $Xp] 1]
-    set out {}
-    for {set k 0} {$k < 5} {incr k} {
-        set Wk [rows $W [expr {$k*$in}] [expr {$k*$in + $in - 1}]]
-        set y [matmul [rows $Xp $k [expr {$k + $L - 1}]] $Wk]
-        set out [expr {$k == 0 ? $y : [add $out $y]}]
-    }
-    return $out
-}
-
-# The forward pass. Gives a dict of the values the backward pass needs.
-proc t2u::model::forward {m bt} {
-    set p [dict get $m p]
+# The forward pass on tape t, with the node Eu of the rows of the
+# embedding of the batch and the dict p of the weight nodes. Gives the
+# nodes {Z Y}.
+proc t2u::model::forward {t bt Eu p} {
     set L [dict get $bt L]
-    set rowsE [lmap id [dict get $bt uniq] {lindex [dict get $m emb] $id}]
-    set Eu [fromrows f32 [dict get $m d] $rowsE]
-    set X0 {}
+    set X0 ""
     foreach ix [dict get $bt idx] {
-        set g [gather $Eu $ix]
-        set X0 [expr {$X0 eq "" ? $g : [add $X0 $g]}]
+        set g [$t gather $Eu $ix]
+        set X0 [expr {$X0 eq "" ? $g : [$t add $X0 $g]}]
     }
-    set mask [dict get $bt mask]
-    set X0 [mul $X0 $mask]
-    set X0p [pad2 $X0]
-    set A1 [add [conv $X0p [dict get $p W1] $L] [dict get $p b1]]
-    set H1 [mul [relu $A1] $mask]
-    set G [matmul [dict get $bt Pn] $H1]
-    set C [matmul $G [dict get $p Ug]]
-    set H1p [pad2 $H1]
-    set A2 [add [add [conv $H1p [dict get $p W2] $L] [dict get $p b2]] [matmul [dict get $bt Pm] $C]]
-    set H2 [mul [relu $A2] $mask]
-    set Z [add [matmul $H2 [dict get $p Wo]] [dict get $p bo]]
-    set Y [add [matmul $H2 [dict get $p Wb]] [dict get $p bb]]
-    dict create Eu $Eu X0p $X0p A1 $A1 H1 $H1 H1p $H1p G $G A2 $A2 H2 $H2 Z $Z Y $Y
+    set mask [$t const [dict get $bt mask]]
+    set X0 [$t mul $X0 $mask]
+    set H1 [$t mul [$t relu [$t add [conv $t $X0 [dict get $p W1] $L] [dict get $p b1]]] $mask]
+    set G [$t matmul [$t const [dict get $bt Pn]] $H1]
+    set C [$t matmul $G [dict get $p Ug]]
+    set A2 [$t add [$t add [conv $t $H1 [dict get $p W2] $L] [dict get $p b2]] \
+        [$t matmul [$t const [dict get $bt Pm]] $C]]
+    set H2 [$t mul [$t relu $A2] $mask]
+    set Z [$t add [$t matmul $H2 [dict get $p Wo]] [dict get $p bo]]
+    set Y [$t add [$t matmul $H2 [dict get $p Wb]] [dict get $p bb]]
+    list $Z $Y
 }
 
-# The shifted sum of the backward pass of a convolution: the gradient of
-# the unpadded input from the gradient of the output.
-proc t2u::model::convBack {dA W in L} {
-    set acc {}
-    for {set k 0} {$k < 5} {incr k} {
-        set Wk [rows $W [expr {$k*$in}] [expr {$k*$in + $in - 1}]]
-        set d [linear $dA $Wk]
-        # Row r of d goes to the padded row r + k, the unpadded row r + k - 2.
-        set parts {}
-        if {$k > 0} {lappend parts [zeros [list $k $in]]}
-        lappend parts $d
-        if {$k < 4} {lappend parts [zeros [list [expr {4 - $k}] $in]]}
-        set s [concat {*}$parts]
-        set acc [expr {$acc eq "" ? $s : [add $acc $s]}]
-    }
-    rows $acc 2 [expr {$L + 1}]
+# The loss of a batch on tape t: the mean cross-entropy of the tags and
+# of the starts over the real tokens. Gives {loss Eu p}, with the nodes
+# of the rows of the embedding and of the weights.
+proc t2u::model::loss {t m bt} {
+    set Eu [$t param [gather [dict get $m emb] [dict get $bt uniq]]]
+    set p [$t params [dict get $m p]]
+    lassign [forward $t $bt $Eu $p] Z Y
+    set w [dict get $bt mask]
+    set l [$t add [$t xent $Z [dict get $bt ys] -weights $w] [$t xent $Y [dict get $bt ss] -weights $w]]
+    list $l $Eu $p
 }
 
-proc t2u::model::convGradW {Xp dA L} {
-    set gs {}
-    for {set k 0} {$k < 5} {incr k} {
-        lappend gs [matmul [transpose [rows $Xp $k [expr {$k + $L - 1}]]] $dA]
-    }
-    concat {*}$gs
-}
-
-# One step of training on a batch. Gives {model loss}.
-proc t2u::model::trainStep {m bt lr} {
-    set f [forward $m $bt]
-    set p [dict get $m p]
-    set L [dict get $bt L]; set B [dict get $bt B]
-    set d [dict get $m d]; set h [dict get $m h]; set NT [dict get $m NT]
-    set mask [dict get $bt mask]
-    set nreal [dict get $bt nreal]
-    # The tag loss and its gradient.
-    set Z [dict get $f Z]
-    set lsm [logsoftmax $Z]
-    set ys [dict get $bt ys]
-    set lt [expr {-[item [sum [mul [reshape [pick $lsm $ys] [list $L 1]] $mask]]] / $nreal}]
-    set dZ [div [mul [sub [softmax $Z] [onehot $ys $NT]] $mask] $nreal]
-    set Y [dict get $f Y]
-    set ss [dict get $bt ss]
-    set lr_ [expr {-[item [sum [mul [reshape [pick [logsoftmax $Y] $ss] [list $L 1]] $mask]]] / $nreal}]
-    set dY [div [mul [sub [softmax $Y] [onehot $ss 2]] $mask] $nreal]
-    set g [dict create]
-    set H2 [dict get $f H2]
-    dict set g Wo [matmul [transpose $H2] $dZ]
-    dict set g bo [sum $dZ -axis 0]
-    dict set g Wb [matmul [transpose $H2] $dY]
-    dict set g bb [sum $dY -axis 0]
-    set dH2 [add [linear $dZ [dict get $p Wo]] [linear $dY [dict get $p Wb]]]
-    set dA2 [mul [mul $dH2 [step [dict get $f A2]]] $mask]
-    dict set g W2 [convGradW [dict get $f H1p] $dA2 $L]
-    dict set g b2 [sum $dA2 -axis 0]
-    set dC [matmul [transpose [dict get $bt Pm]] $dA2]
-    dict set g Ug [matmul [transpose [dict get $f G]] $dC]
-    set dG [linear $dC [dict get $p Ug]]
-    set dH1 [add [convBack $dA2 [dict get $p W2] $h $L] [matmul [transpose [dict get $bt Pn]] $dG]]
-    set dA1 [mul [mul $dH1 [step [dict get $f A1]]] $mask]
-    dict set g W1 [convGradW [dict get $f X0p] $dA1 $L]
-    dict set g b1 [sum $dA1 -axis 0]
-    set dX0 [mul [convBack $dA1 [dict get $p W1] $d $L] $mask]
-    # The gradient of the rows of the embedding of this batch.
-    set U [llength [dict get $bt uniq]]
-    set dEu {}
-    foreach ix [dict get $bt idx] {
-        set s [matmul [transpose [onehot $ix $U]] $dX0]
-        set dEu [expr {$dEu eq "" ? $s : [add $dEu $s]}]
-    }
-    # Adam.
-    dict incr m step
-    set t [dict get $m step]
-    set b1 0.9; set b2 0.999; set eps 1e-8
-    set lrt [expr {$lr * sqrt(1 - pow($b2, $t)) / (1 - pow($b1, $t))}]
-    dict for {k gk} $g {
-        set mk [axpby $b1 [dict get $m m $k] [expr {1 - $b1}] $gk]
-        set vk [axpby $b2 [dict get $m v $k] [expr {1 - $b2}] [mul $gk $gk]]
-        dict set m m $k $mk
-        dict set m v $k $vk
-        dict set m p $k [sub [dict get $m p $k] [mul [div $mk [add [sqrt $vk] $eps]] $lrt]]
-    }
+# One step of training on a batch. Gives {model state loss}.
+proc t2u::model::trainStep {m st bt} {
+    set t [tape]
+    lassign [loss $t $m $bt] l Eu p
+    $t backward $l
+    set lv [item [$t value $l]]
+    lassign [update [dict get $st opt] [dict get $m p] [$t grads $p]] opt ps
+    dict set m p $ps
+    dict set st opt $opt
+    # Adam on the rows of the batch, with the same step and options as
+    # the weights.
+    set o [dict get $opt opts]
     set ids [dict get $bt uniq]
-    set Mu [fromrows f32 $d [lmap id $ids {lindex [dict get $m embM] $id}]]
-    set Vu [fromrows f32 $d [lmap id $ids {lindex [dict get $m embV] $id}]]
-    set Mu [axpby $b1 $Mu [expr {1 - $b1}] $dEu]
-    set Vu [axpby $b2 $Vu [expr {1 - $b2}] [mul $dEu $dEu]]
-    set Eu [sub [dict get $f Eu] [mul [div $Mu [add [sqrt $Vu] $eps]] $lrt]]
-    set emb [dict get $m emb]; set em [dict get $m embM]; set ev [dict get $m embV]
-    dict unset m emb; dict unset m embM; dict unset m embV
-    foreach id $ids r [rowbytes $Eu] rm [rowbytes $Mu] rv [rowbytes $Vu] {
-        if {$id == 0} continue
-        lset emb $id $r; lset em $id $rm; lset ev $id $rv
+    lassign [adam [$t value $Eu] [$t grad $Eu] [gather [dict get $st embM] $ids] \
+        [gather [dict get $st embV] $ids] [dict get $opt step] -lr [dict get $o -lr]] Eu2 Mu Vu
+    $t destroy
+    dict set m emb [scatter [dict get $m emb] $ids $Eu2]
+    dict set st embM [scatter [dict get $st embM] $ids $Mu]
+    dict set st embV [scatter [dict get $st embV] $ids $Vu]
+    list $m $st $lv
+}
+
+# The tape of a run with no training: each op is the tensor command of
+# the same name on the values, and a node is its value. So a request
+# runs `forward` with no record and no extra cost.
+proc t2u::model::eager {method args} {
+    switch -- $method {
+        const - value { lindex $args 0 }
+        default { ::ztcl::tensor::$method {*}$args }
     }
-    dict set m emb $emb; dict set m embM $em; dict set m embV $ev
-    list $m [expr {$lt + $lr_}]
 }
 
 # The tag probabilities and relation probabilities of one request.
@@ -264,8 +202,9 @@ proc t2u::model::run {m toks} {
     set feats [t2u::features $toks [dict get $m V]]
     set tags [lrepeat [llength $toks] O]
     set bt [batch $m [list [list $feats $tags [lrepeat [llength $toks] 0]]]]
-    set f [forward $m $bt]
-    list [tolist [softmax [dict get $f Z]]] [tolist [softmax [dict get $f Y]]] $feats
+    set Eu [gather [dict get $m emb] [dict get $bt uniq]]
+    lassign [forward t2u::model::eager $bt $Eu [dict get $m p]] Z Y
+    list [tolist [softmax $Z]] [tolist [softmax $Y]] $feats
 }
 
 # The raw program of a request from the model: {program conf unknown}.
@@ -365,8 +304,7 @@ proc t2u::model::save {m} {
     set hdr [dict create V [dict get $m V] d [dict get $m d] h [dict get $m h] \
         K [dict get $m K] NT [dict get $m NT] parts {}]
     set body ""
-    set E [fromrows f32 [dict get $m d] [dict get $m emb]]
-    set tensors [list emb $E]
+    set tensors [list emb [dict get $m emb]]
     dict for {k v} [dict get $m p] {lappend tensors $k $v}
     foreach {k v} $tensors {
         set sh [shape $v]
@@ -417,7 +355,7 @@ proc t2u::model::load {data} {
             incr pos $n
             set v [mul [sub $q 128.0] $s]
         }
-        if {$k eq "emb"} {dict set m emb [rowbytes $v]} else {dict set m p $k $v}
+        if {$k eq "emb"} {dict set m emb $v} else {dict set m p $k $v}
     }
     set V [dict get $m V]
     binary scan [string range $data $pos end] cu* bits
