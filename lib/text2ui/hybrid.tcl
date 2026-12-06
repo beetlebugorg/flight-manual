@@ -74,7 +74,7 @@ proc t2u::make {text} {
     if {$model eq ""} {
         set parse {apply {{t} {list [t2u::rules::parse $t] 1.0 {} {}}}}
     } else {
-        set parse [list search::parse $model]
+        set parse [list t2u::search::parse $model]
     }
     lassign [scope::parse $parse $text] p conf unknown alts message
     if {$p eq ""} {
