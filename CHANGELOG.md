@@ -69,4 +69,4 @@ The first release: a docs site and a PDF book from a folder of Markdown files an
 
 ### The release
 
-- An archive for each platform (`x86_64-linux`, `aarch64-linux`, `x86_64-macos`, `aarch64-macos`) with the program, the licenses of Flight Manual and of ztcl, and `SHA256SUMS`. A tag `vVERSION` runs `.github/workflows/release.yml`.
+- An archive for each platform (`x86_64-linux`, `aarch64-linux`, `x86_64-macos`, `aarch64-macos`) with the program, the licenses of Flight Manual and of ztcl, and `SHA256SUMS`. A tag `vVERSION` runs `.github/workflows/release.yml`, which also writes the formula of the Homebrew tap: `brew install beetlebugorg/tap/flight-manual`.

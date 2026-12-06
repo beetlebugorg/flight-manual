@@ -36,7 +36,7 @@ flight-manual version
 
 ## Install
 
-The current version is 1.0.0-alpha.1, an alpha. Download the archive of your platform (Linux or macOS, on x86_64 or arm64) from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.1), and run the program `flight-manual` in it: one file with the Tcl runtime in it. [Install](docs/install.md) has the steps.
+The current version is 1.0.0-alpha.1, an alpha. Install it with `brew install beetlebugorg/tap/flight-manual`, or download the archive of your platform (Linux or macOS, on x86_64 or arm64) from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.1), and run the program `flight-manual` in it: one file with the Tcl runtime in it. [Install](docs/install.md) has the steps.
 
 ## Work on Flight Manual
 
