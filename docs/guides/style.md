@@ -1,14 +1,24 @@
 # Give a site its look
 
-This guide gives a site its look: the built-in style, a style sheet of your own, or a full style folder.
+This guide gives a site its look: a built-in style, a style sheet of your own, or a full style folder.
 
-## The built-in style
+## The built-in styles
 
-With no key `style`, a site has the built-in style `modern`: a menu at the left, the table of contents at the right, a light and a dark theme, and one column on a phone.
+With no key `style`, a site has the built-in style `modern`: a menu at the left, the table of contents at the right, a light and a dark theme, and one column on a phone. Three more built-in styles have a look of their own:
 
-## The style beetlebug
+```
+style  manual
+```
 
-`style beetlebug` gives the look of the docs sites of ztcl and ztk. It has no table of contents at the right, and a button in the header for the theme.
+- `manual`: a technical reference manual of the 1950s, with numbered sections and notes in the margin.
+- `swiss`: the International Typographic Style, with heavy rules and one red accent.
+- `book`: a serif on ivory paper, for long reading.
+
+[The style gallery](gallery.md) shows each style on the same sample site. To try a style with no change of the site file, give it on the command line:
+
+```sh
+flight-manual serve -style book
+```
 
 ## Add a style sheet
 
@@ -39,8 +49,16 @@ Add `page.html` to the folder to change the markup of each page. A template has 
 
 Add `head.html` for more lines in the `<head>` of each page, such as a font or a script.
 
+## A style of another folder
+
+A style folder can be outside the folder of the site, so that several sites use one style. Name it with a relative path, which can start with `..`, or with an absolute path:
+
+```
+style  ../shared-style/look
+```
+
 ## The icon
 
 Put `favicon.svg`, `favicon.png`, or `favicon.ico` in the folder. Each page links to it.
 
-Next: [Search](search.md).
+Next: [The style gallery](gallery.md).

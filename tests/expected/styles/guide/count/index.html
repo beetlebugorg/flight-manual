@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Count the words of a file · Tally</title>
+<meta name="description" content="This guide counts the words of a file, then the records of a log.">
+<link rel="canonical" href="https://example.com/tally/guide/count/">
+<link rel="icon" href="../../assets/favicon.svg">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="top"><a class="logo" href="../../">Tally</a><form class="search" role="search" action="../../search/" method="get"><label class="visually-hidden" for="site-q">Search the pages</label><input id="site-q" type="search" name="q" placeholder="Search"></form></header>
+<div class="docs">
+<nav class="menu" aria-label="Pages">
+<details><summary>Start</summary>
+<ul>
+<li><a href="../../">Tally</a></li>
+</ul>
+</details>
+<details open><summary>Guides</summary>
+<ul>
+<li><a href="./" aria-current="page">Count the words of a file</a></li>
+</ul>
+</details>
+<details><summary>Reference</summary>
+<ul>
+<li><a href="../../reference/commands/">Commands</a></li>
+</ul>
+</details>
+</nav>
+<main id="content">
+<h1 id="count-the-words-of-a-file">Count the words of a file</h1>
+<p>This guide counts the words of a file, then the records of a log.</p>
+<h2 id="count-the-words">Count the words<a class="anchor" href="#count-the-words" aria-label="Link to the section Count the words">#</a></h2>
+<p>Give the file and the unit:</p>
+<pre><code class="language-sh">tally -by words notes.txt
+</code></pre>
+<p>The result is one line for each file, and a total:</p>
+<pre><code class="language-text">notes.txt      1,204
+total          1,204
+</code></pre>
+<h2 id="count-the-records">Count the records<a class="anchor" href="#count-the-records" aria-label="Link to the section Count the records">#</a></h2>
+<p>A record starts with a date. Give the pattern of the start of a record:</p>
+<pre><code class="language-sh">tally -by records -start <span class="tok-s">'^\d{4}-\d{2}-\d{2}'</span> app.log
+</code></pre>
+<blockquote class="alert warning">
+<p class="alert-title">Warning</p>
+<p>A pattern that matches no line gives one record: the whole file.</p>
+</blockquote>
+<h3 id="count-in-a-script">Count in a script<a class="anchor" href="#count-in-a-script" aria-label="Link to the section Count in a script">#</a></h3>
+<p>The library has the same counts. In Tcl:</p>
+<pre><code class="language-tcl"><span class="tok-k">package</span> require tally
+<span class="tok-k">set</span> n [tally::count words notes.txt]
+<span class="tok-k">puts</span> <span class="tok-s">"notes.txt has $n words"</span>   <span class="tok-c">;# notes.txt has 1204 words</span>
+</code></pre>
+<h3 id="read-the-json">Read the JSON<a class="anchor" href="#read-the-json" aria-label="Link to the section Read the JSON">#</a></h3>
+<p>With <code>-json</code>, the result is one object:</p>
+<pre><code class="language-json">{<span class="tok-p">"file"</span>: <span class="tok-s">"notes.txt"</span>, <span class="tok-p">"unit"</span>: <span class="tok-s">"words"</span>, <span class="tok-p">"count"</span>: <span class="tok-n">1204</span>}
+</code></pre>
+<p>Next: <a href="../../reference/commands/">Commands</a>.</p>
+<nav class="pager" aria-label="Previous and next page">
+<a class="prev" rel="prev" href="../../"><span>Previous</span> Tally</a>
+<a class="next" rel="next" href="../../reference/commands/"><span>Next</span> Commands</a>
+</nav>
+</main>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#count-the-words">Count the words</a></li>
+<li><a href="#count-the-records">Count the records</a>
+<ul>
+<li><a href="#count-in-a-script">Count in a script</a></li>
+<li><a href="#read-the-json">Read the JSON</a></li>
+</ul>
+</li>
+</ul>
+</nav>
+</div>
+
+</body></html>

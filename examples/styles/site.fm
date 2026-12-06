@@ -1,0 +1,19 @@
+# The sample site of the style gallery: the same pages in each built-in
+# style. The docs workflow builds it once for each style:
+#
+#   flight-manual build -strict -site examples/styles/site.fm -style manual OUT
+format  1
+title   Tally
+url     https://example.com/tally/
+description {Tally counts the lines, the words, and the records of text files.}
+repo    https://example.com/tally/source
+assets  {docs/images images}
+groups  {Guides Reference}
+pages {
+    group Start
+    docs/README.md            ""   "Tally"
+    group Guides
+    docs/guide/count.md
+    group Reference
+    docs/reference/commands.md
+}

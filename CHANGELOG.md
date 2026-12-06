@@ -4,6 +4,10 @@
 
 The first version: a docs site from a folder of Markdown files.
 
+- Three new built-in styles: `manual` (a technical reference manual of the 1950s, with numbered sections, form tables, and notes in the margin), `swiss` (the International Typographic Style), and `book` (a serif for long reading). The style `modern` has a new look: a top bar that stays in view, a tint for the current page, and a color for each kind of admonition. The page "The style gallery" shows each style on the sample site `examples/styles`, and the docs site uses `manual`.
+- The style `beetlebug` is no longer a built-in style. A site that used it keeps a copy of the style folder, and names the folder with the key `style`.
+- A style folder can be outside the folder of the site file: a relative path can start with `..`, and an absolute path stays as it is. The option `-style` of `build`, `serve`, and `check` replaces the key `style` of the site file.
+
 - The ztk site: a contact sheet on each page of the widget reference, right below the name, with the sample of the widget in each look of ztk (Linux, a phone, Windows, macOS) and its states. Each picture links to its full size. `sites/ztk/prepare.sh` draws the samples with `tools/samples.tcl` of ztk, and `tests/ztk-sheet.tcl` checks that the sheet is in the first screen at 1280 by 800 and at 390 by 844.
 - A heading h2 to h4 with an id has a link to its own anchor, at the end of the text. It shows when the pointer is over the heading or the link has the focus, and always on a screen with no hover. The build adds its rules to the end of the style sheet of the page, so there is no other request. The search index, the table of contents, and the PDF do not have it.
 

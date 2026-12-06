@@ -1,11 +1,15 @@
 # Styles and templates
 
-A style gives the look of a site. The key `style` of the site file names a built-in style or a folder of the site. Flight Manual has two built-in styles:
+A style gives the look of a site. The key `style` of the site file names a built-in style or a style folder. Flight Manual has four built-in styles. [The style gallery](../guides/gallery.md) shows each of them:
 
 | Style | The look |
 |---|---|
-| `modern` | The default: a menu at the left, the table of contents at the right, and a light and a dark theme that follow the system. |
-| `beetlebug` | The look of the docs sites of ztcl and ztk: warm paper, ink, and one accent color, with a button for the theme (Auto, Light, or Dark) and the menu of the beetlebug projects. The fonts are Inter and IBM Plex Mono when the system has them. |
+| `modern` | The default: a menu at the left, the table of contents at the right, a top bar that stays in view, and the fonts of the system. |
+| `manual` | A technical reference manual of the 1950s: typewriter text (Courier Prime), headings in a grotesque (Libre Franklin), numbered sections, tables ruled like a form, the labels "Table N." and "Figure N.", and notes in the margin. |
+| `swiss` | The International Typographic Style: one grotesque (Inter), heavy black rules, numbered groups in the menu, hanging headings of level 3, and one red accent. |
+| `book` | A calm page for long reading: a serif (Source Serif 4) on ivory paper, one narrow column, and headings in small capitals. |
+
+Each built-in style has a light and a dark theme that follow the system. The fonts of a style are in its folder `fonts/`, with their licenses (SIL Open Font License 1.1).
 
 A style folder has:
 
@@ -15,6 +19,19 @@ A style folder has:
 - `favicon.svg`, `favicon.png`, or `favicon.ico`: the icon of the site. Each page gets a `<link rel="icon">` to the first of them in the order of the names. The key `icons` of the site file replaces it. With no icon, a browser asks the server for `/favicon.ico`.
 
 A template that the style does not have comes from the style `modern`.
+
+A style folder can be outside the folder of the site, for example a style that several sites share: `style ../shared/look`, or an absolute path.
+
+## The fonts of the built-in styles
+
+Each font is under the SIL Open Font License 1.1. A style has a subset of each font for the Latin-1 characters, in the format WOFF2, and the license next to it.
+
+| Style | Font | Source |
+|---|---|---|
+| `manual` | Courier Prime, copyright 2015 The Courier Prime Project Authors | [github.com/quoteunquoteapps/CourierPrime](https://github.com/quoteunquoteapps/CourierPrime) |
+| `manual` | Libre Franklin, copyright 2020 The Libre Franklin Project Authors | [github.com/googlefonts/Libre-Franklin](https://github.com/googlefonts/Libre-Franklin) |
+| `swiss` | Inter, copyright 2020 The Inter Project Authors | [github.com/rsms/inter](https://github.com/rsms/inter) |
+| `book` | Source Serif 4, copyright 2014 The Source Serif 4 Project Authors | [github.com/adobe-fonts/source-serif](https://github.com/adobe-fonts/source-serif) |
 
 ## The page
 

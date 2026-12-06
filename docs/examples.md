@@ -1,6 +1,6 @@
 # Examples
 
-This page shows six complete sites of the folder `examples/`, each with its files and a picture of its start page. CI builds each one with `-strict` and compares the output with `tests/expected/`, so each example on this page works with this version.
+This page shows seven complete sites of the folder `examples/`, each with its files and a picture of its start page. CI builds each one with `-strict` and compares the output with `tests/expected/`, so each example on this page works with this version.
 
 Build an example with:
 
@@ -113,5 +113,15 @@ look/
 ```
 
 ![The start page of the example style, with a dark blue bar at the top and the bottom](images/examples/style.png)
+
+## styles: one site in each built-in style
+
+[examples/styles](https://github.com/beetlebugorg/flight-manual/tree/main/examples/styles) is the sample site of [The style gallery](guides/gallery.md): a start page with a list, a picture, a note, and a table, a guide with code in three languages, and a command reference. Build it in a built-in style with the option `-style`:
+
+```sh
+flight-manual build -site examples/styles/site.fm -style manual out
+```
+
+![The start page of the example styles, in the style modern](images/examples/styles.png)
 
 Next: [Write the pages](guides/write.md).

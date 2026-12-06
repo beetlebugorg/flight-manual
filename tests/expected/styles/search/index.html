@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Search · Tally</title>
+<meta name="description" content="Search the pages of Tally.">
+<link rel="canonical" href="https://example.com/tally/search/">
+<link rel="icon" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="module" src="../assets/search.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="top"><a class="logo" href="../">Tally</a><form class="search" role="search" action="../search/" method="get"><label class="visually-hidden" for="site-q">Search the pages</label><input id="site-q" type="search" name="q" placeholder="Search"></form></header>
+<div class="docs">
+<nav class="menu" aria-label="Pages">
+<details><summary>Start</summary>
+<ul>
+<li><a href="../">Tally</a></li>
+</ul>
+</details>
+<details><summary>Guides</summary>
+<ul>
+<li><a href="../guide/count/">Count the words of a file</a></li>
+</ul>
+</details>
+<details><summary>Reference</summary>
+<ul>
+<li><a href="../reference/commands/">Commands</a></li>
+</ul>
+</details>
+</nav>
+<main id="content">
+<h1 id="search">Search</h1>
+<form class="search-page" role="search" action="./" method="get">
+<label for="search-q">Words to find</label>
+<input id="search-q" type="search" name="q" autocomplete="off" spellcheck="false">
+<button type="submit">Search</button>
+</form>
+<p id="search-status" role="status"></p>
+<ol id="search-results" data-index="../search.json" data-root="../"></ol>
+<noscript><p>The search needs JavaScript. The menu has each page.</p></noscript>
+</main>
+</div>
+
+</body></html>

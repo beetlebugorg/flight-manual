@@ -8,7 +8,7 @@ test cli-1 {the version and the help} -body {
 test cli-2 {the commands of later stages give an error that says so} -body {
     list [fm::cli::parse check] [fm::cli::parse {check -strict -site d/s.fm -root ..}] \
         [dict get [fm::cli::parse {check out}] text] [dict get [fm::cli::parse {pdf out.pdf}] text]
-} -result {{do check site site.fm root {} strict 0} {do check site d/s.fm root .. strict 1} {usage: flight-manual check ?-site FILE? ?-root DIR? ?-strict?} {unknown command "pdf": run flight-manual help}}
+} -result {{do check site site.fm root {} style {} strict 0} {do check site d/s.fm root .. style {} strict 1} {usage: flight-manual check ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict?} {unknown command "pdf": run flight-manual help}}
 
 test cli-7 {each command of the help text works: none is a placeholder} -body {
     set out {}
@@ -27,17 +27,24 @@ test cli-3 {each bad command line is an error} -body {
 
 test cli-4 {build reads the site file of -site, or site.fm, and the sources of -root} -body {
     list [fm::cli::parse {build out}] [fm::cli::parse {build -site docs/site.fm -root ../src out}]
-} -result {{do build site site.fm root {} strict 0 watch 0 out out} {do build site docs/site.fm root ../src strict 0 watch 0 out out}}
+} -result {{do build site site.fm root {} style {} strict 0 watch 0 out out} {do build site docs/site.fm root ../src style {} strict 0 watch 0 out out}}
 
 test cli-5 {build -strict} -body {
     fm::cli::parse {build -strict -site s.fm out}
-} -result {do build site s.fm root {} strict 1 watch 0 out out}
+} -result {do build site s.fm root {} style {} strict 1 watch 0 out out}
+
+test cli-8 {-style replaces the key style of the site file} -body {
+    list [dict get [fm::cli::parse {build -style manual out}] style] \
+        [dict get [fm::cli::parse {serve -style book}] style] \
+        [dict get [fm::cli::parse {check -style ../kit/look}] style] \
+        [dict get [fm::cli::parse {build -style}] text]
+} -result {manual book ../kit/look {build: -style needs a value}}
 
 test cli-6 {serve: the site, the root, the port, and -no-watch} -body {
     list [fm::cli::parse serve] [fm::cli::parse {serve -site d/s.fm -root .. -port 0 -no-watch}] \
         [dict get [fm::cli::parse {serve -port 70000}] text] [dict get [fm::cli::parse {serve out}] text] \
         [fm::cli::parse {build -watch out}]
-} -result {{do serve site site.fm root {} port 8000 watch 1} {do serve site d/s.fm root .. port 0 watch 0} {serve: the port must be a number from 0 to 65535} {usage: flight-manual serve ?-site FILE? ?-root DIR? ?-port N? ?-no-watch?} {do build site site.fm root {} strict 0 watch 1 out out}}
+} -result {{do serve site site.fm root {} style {} port 8000 watch 1} {do serve site d/s.fm root .. style {} port 0 watch 0} {serve: the port must be a number from 0 to 65535} {usage: flight-manual serve ?-site FILE? ?-root DIR? ?-style STYLE? ?-port N? ?-no-watch?} {do build site site.fm root {} style {} strict 0 watch 1 out out}}
 
 test cli-7 {search: the mode, the count, the weight, the folder, and the query} -body {
     list [fm::cli::parse {search _site "sort a list"}] [fm::cli::parse {search -meaning -k 3 -weight 0.5 _site lsrch}] \
