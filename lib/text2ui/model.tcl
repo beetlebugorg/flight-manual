@@ -64,13 +64,33 @@ proc t2u::model::trainer {m lr} {
     dict create opt [optimizer adam -lr $lr] embM [zeros [shape $E]] embV [zeros [shape $E]] step 0
 }
 
+# The distinct ids of the list IDS in the order of their first place,
+# and the place of each id of IDS in that list, as {list tensor}. The
+# sort is stable, so the first element of each run of equal ids in the
+# sorted order has its first place.
+proc t2u::model::unique {ids} {
+    set x [of $ids -dtype i32]
+    set n [size $x]
+    set o [argsort $x]
+    set s [gather $x $o]
+    # 1 at the start of each run of equal ids in the sorted order.
+    set st [concat [of 1 -dtype i32 -shape 1] [sub 1 [eq [slice $s {1 end}] [slice $s {0 end-1}]]]]
+    set starts [where $st]
+    # The first place of each run, and the order of the runs by it.
+    set rank [argsort [argsort [gather $o $starts]]]
+    set uniq [flat [gather $s [gather $starts [argsort [gather $o $starts]]]]]
+    # The run of each sorted element, its rank, and back to the order of IDS.
+    set run [sub [cumsum $st] 1]
+    list $uniq [gather [gather $rank $run] [argsort $o]]
+}
+
 # The batch of a list of examples {features tags starts}: the layout, the
 # index lists of the features, the masks, and the gold.
 proc t2u::model::batch {m exs} {
     variable gap
     set K [dict get $m K]
-    set uniq [dict create 0 0]
-    set idx [lrepeat $K {}]
+    set zrow [lrepeat $K 0]
+    set all {}
     set mask {}
     set ys {}
     set member {}
@@ -81,18 +101,14 @@ proc t2u::model::batch {m exs} {
         lassign $ex feats tags starts
         if {$b > 0} {
             for {set g 0} {$g < $gap} {incr g} {
-                for {set k 0} {$k < $K} {incr k} {lset idx $k end+1 0}
+                lappend all {*}$zrow
                 lappend mask 0; lappend ys 0; lappend ss 0; lappend member -1
                 incr L
             }
         }
         foreach f $feats t $tags st $starts {
             lappend ss $st
-            for {set k 0} {$k < $K} {incr k} {
-                set id [lindex $f $k]
-                if {![dict exists $uniq $id]} {dict set uniq $id [dict size $uniq]}
-                lset idx $k end+1 [dict get $uniq $id]
-            }
+            lappend all {*}$f
             lappend mask 1
             lappend ys [lsearch -exact $::t2u::tags $t]
             lappend member $b
@@ -100,25 +116,23 @@ proc t2u::model::batch {m exs} {
         }
         incr b
     }
+    lassign [unique [::concat 0 $all]] uniq code
+    # idx: for each of the K features, its row of `uniq` for each row.
+    set idx [tolist [transpose [reshape [slice $code {1 end}] [list $L $K]]]]
     # Pn: B by L, 1/T for the rows of each request. Pm: L by B, 0 or 1.
     if {$b == 1} {
-        return [dict create L $L B 1 uniq [dict keys $uniq] idx $idx \
+        return [dict create L $L B 1 uniq $uniq idx $idx \
             mask [ones [list $L 1]] ys $ys ss $ss \
             Pn [full [list 1 $L] [expr {1.0 / $L}]] Pm [ones [list $L 1]] nreal $L]
     }
-    set pn {}
-    for {set i 0} {$i < $b} {incr i} {
-        set cnt [llength [lsearch -all -exact $member $i]]
-        lappend pn [lmap x $member {expr {$x == $i ? 1.0 / $cnt : 0.0}}]
-    }
-    set pm [lmap x $member {
-        set r [lrepeat $b 0.0]
-        if {$x >= 0} {lset r $x 1.0}
-        set r
-    }]
-    dict create L $L B $b uniq [dict keys $uniq] idx $idx \
-        mask [reshape [of $mask] [list $L 1]] ys $ys ss $ss \
-        Pn [of [::concat {*}$pn] -shape [list $b $L]] Pm [of [::concat {*}$pm] -shape [list $L $b]]
+    # Pm is the onehot of the request of each row, times the mask, so a
+    # gap row is 0. Pn is its transpose over the count of rows of each
+    # request.
+    set mk [reshape [of $mask] [list $L 1]]
+    set Pm [mul [onehot [lmap x $member {expr {max($x, 0)}}] $b f32] [cast $mk f32]]
+    set Pn [div [transpose $Pm] [reshape [sum $Pm -axis 0] [list $b 1]]]
+    dict create L $L B $b uniq $uniq idx $idx \
+        mask $mk ys $ys ss $ss Pn $Pn Pm $Pm
 }
 
 # A convolution of width 5 on tape t: the rows of X (L by in) with 2 zero
