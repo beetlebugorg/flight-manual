@@ -27,13 +27,13 @@ Each build checks each link and each anchor. A dead link stops the build. A pict
 
 ## What it does not do
 
-These limits are true for version 0.1.0:
+These limits are true for version 1.0.0-alpha.1:
 
 - It has four built-in styles: `modern`, `manual`, `swiss`, and `book`. A site can give its own style folder.
 - It builds a site in one language.
 - Raw HTML in Markdown shows as text, and so does an HTML comment, except with `html keep` in the site file. A plugin can write HTML.
 - Front matter (a block of YAML between `---` lines) is not part of CommonMark. It shows as text.
 - The highlight knows four languages: Tcl, the shell, Zig, and JSON.
-- The release has a program for Linux on x86_64 only. On macOS and Windows, build it from source.
+- The release has a program for Linux and macOS, on x86_64 and arm64. It has no program for Windows yet.
 
 Next: [Install](install.md).

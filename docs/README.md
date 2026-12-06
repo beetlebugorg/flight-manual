@@ -8,12 +8,23 @@ flight-manual build -strict _site
 
 This command reads `site.fm` and the Markdown files of `docs/`, checks each link, and writes a static site to `_site/`: the pages, a menu, a search, and `sitemap.xml`.
 
+## Get the alpha
+
+The current version is 1.0.0-alpha.1, the first release. It is an alpha: the keys of the site file, the slots of a template, and the hooks of a plugin can change before 1.0.0. Download the archive of your platform from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.1), and run the program in it:
+
+```sh title="Shell"
+curl -fsSL https://github.com/beetlebugorg/flight-manual/releases/download/v1.0.0-alpha.1/flight-manual-1.0.0-alpha.1-x86_64-linux.tar.gz | tar xz
+./flight-manual-1.0.0-alpha.1-x86_64-linux/flight-manual version
+```
+
+The archives are for Linux and macOS, on x86_64 and arm64. [Install](install.md) has the name of each archive and the check of its SHA-256.
+
 ## Start
 
 Do these pages in order. After them, you have a site on your own machine.
 
 1. [What Flight Manual is](what-it-is.md): what it makes, and what it does not do.
-2. [Install](install.md): the program for Linux, or the build from source.
+2. [Install](install.md): the program for Linux or macOS, from a release.
 3. [A first site](first-site.md): a site file, two pages, and a build.
 4. [Examples](examples.md): seven complete sites, from a README site to a style of its own.
 

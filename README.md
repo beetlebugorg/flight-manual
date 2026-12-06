@@ -4,7 +4,7 @@ Flight Manual makes a docs site from one folder of Markdown files. It is a progr
 
 ## What it makes
 
-Version 0.1.0 makes a static site:
+Version 1.0.0-alpha.1 makes a static site:
 
 - a page for each Markdown file, with a menu in groups, a table of contents, and the links to the previous and the next page;
 - the highlight of code in Tcl, the shell, Zig, and JSON, the admonitions of GitHub, and tables;
@@ -14,7 +14,7 @@ Version 0.1.0 makes a static site:
 
 A site has one style: a built-in style (`modern`, `manual`, `swiss`, or `book`), or a folder of its own with its templates and style sheets. A site can add plugins: Tcl files that run in a sandbox and change the pages. Flight Manual builds the docs site of ztcl with a plugin ([docs/dev/sites/ztcl.md](docs/dev/sites/ztcl.md)).
 
-The design has more for later versions: a check of the built pages in a browser, more built-in styles, and a tagged PDF book of the site. The design is [docs/dev/markdown.md](https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/markdown.md) of ztcl.
+It also makes a PDF book of the site and a PDF of each page, and a search panel that runs Tcl in the browser. The design is [docs/dev/markdown.md](https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/markdown.md) of ztcl.
 
 ## Use
 
@@ -36,11 +36,11 @@ flight-manual version
 
 ## Install
 
-Download the program for Linux on x86_64 from the [releases](https://github.com/beetlebugorg/flight-manual/releases): one file with the Tcl runtime in it. [Install](docs/install.md) has the steps and the build from source.
+The current version is 1.0.0-alpha.1, an alpha. Download the archive of your platform (Linux or macOS, on x86_64 or arm64) from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.1), and run the program `flight-manual` in it: one file with the Tcl runtime in it. [Install](docs/install.md) has the steps.
 
-## Build from source
+## Work on Flight Manual
 
-Flight Manual needs a ztcl with the module `ztcl::markdown` on the PATH. No release of ztcl has the module yet, so build ztcl from its main branch at the commit of `.github/actions/setup-ztcl/action.yml`.
+The tests and the build use the ztcl of `.github/actions/setup-ztcl/action.yml` on the PATH, as CI does.
 
 ```sh
 ztcl test                       # the tests of tests/

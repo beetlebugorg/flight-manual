@@ -18,6 +18,12 @@ inputs:
   sha256:
     description: The SHA-256 of the archive for x86_64 Linux
     default: 250c30835ee95a10c37ac0e689ac73c4ef05786dfd32281f9313c44e9ba2117d
+  runtimes:
+    description: >-
+      With "true" and a commit, it also builds the runtime of each target
+      of `ztcl build --target` (`zig build runtimes`), and sets
+      ZTCL_RUNTIME_DIR_ALL to their folder. The release uses them.
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -26,7 +32,7 @@ runs:
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ${{ runner.temp }}/ztcl-bin
-        key: ztcl-baseline-${{ runner.os }}-${{ inputs.commit }}
+        key: ztcl-baseline-v2-${{ runner.os }}-${{ inputs.commit }}
     - if: inputs.commit != '' && steps.cache.outputs.cache-hit != 'true'
       uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
       with:
@@ -44,9 +50,41 @@ runs:
         zig build -Doptimize=ReleaseSafe -Dcpu=baseline
         mkdir -p "$RUNNER_TEMP/ztcl-bin"
         cp zig-out/bin/ztcl "$RUNNER_TEMP/ztcl-bin/"
+        # The licenses of ztcl and of its parts, for the release archive.
+        mkdir -p "$RUNNER_TEMP/ztcl-bin/licenses"
+        cp LICENSE "$RUNNER_TEMP/ztcl-bin/licenses/ztcl-BSD-2-Clause.txt"
+        cp licenses/* "$RUNNER_TEMP/ztcl-bin/licenses/"
     - if: inputs.commit != ''
       shell: bash
       run: echo "$RUNNER_TEMP/ztcl-bin" >> "$GITHUB_PATH"
+    - if: inputs.commit != '' && inputs.runtimes == 'true'
+      id: rtcache
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ runner.temp }}/ztcl-runtime
+        key: ztcl-runtimes-${{ runner.os }}-${{ inputs.commit }}
+    - if: inputs.commit != '' && inputs.runtimes == 'true' && steps.rtcache.outputs.cache-hit != 'true'
+      uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+      with:
+        version: 0.17.0
+        use-cache: false
+    - if: inputs.commit != '' && inputs.runtimes == 'true' && steps.rtcache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        COMMIT: ${{ inputs.commit }}
+      run: |
+        if [ ! -d "$RUNNER_TEMP/ztcl-src" ]; then
+          git init -q "$RUNNER_TEMP/ztcl-src"
+          git -C "$RUNNER_TEMP/ztcl-src" fetch -q --depth 1 https://github.com/beetlebugorg/ztcl "$COMMIT"
+          git -C "$RUNNER_TEMP/ztcl-src" checkout -q FETCH_HEAD
+        fi
+        cd "$RUNNER_TEMP/ztcl-src"
+        zig build runtimes
+        mkdir -p "$RUNNER_TEMP/ztcl-runtime"
+        cp -r zig-out/lib/ztcl/runtime/. "$RUNNER_TEMP/ztcl-runtime/"
+    - if: inputs.commit != '' && inputs.runtimes == 'true'
+      shell: bash
+      run: echo "ZTCL_RUNTIME_DIR_ALL=$RUNNER_TEMP/ztcl-runtime" >> "$GITHUB_ENV"
     - if: inputs.commit == ''
       shell: bash
       env:

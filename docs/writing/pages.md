@@ -45,7 +45,7 @@ Show each command with its output, in a code block with a language. Use `console
 
 ```console title="Shell"
 $ flight-manual version
-flight-manual 0.1.0
+flight-manual 1.0.0-alpha.1
 ```
 
 ## Limits
