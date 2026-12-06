@@ -390,6 +390,8 @@ proc fm::build::panelhead {site root} {
     if {![dict get $site panel]} { return "" }
     set head ""
     set wasm [dict get $site wasm]
+    set ztk [dict get $site ztk]
+    if {$ztk ne ""} { append head "<meta name=\"fm-ztk\" content=\"[esc $root[string trimright $ztk /]/]\">\n" }
     if {$wasm ne ""} { append head "<meta name=\"fm-wasm\" content=\"[esc $root[string trimright $wasm /]/]\">\n" }
     set sext [dict get $st sext]
     if {[llength [dict get $sext tcl]] || [llength [dict get $sext data]]} {
@@ -414,10 +416,7 @@ proc fm::build::searchparts {root} {
     if {![dict get $site search]} { return {form "" head ""} }
     set head ""
     if {[dict get $site panel]} {
-        set w [dict get $site wasm]
-        set dir [expr {$w eq "" ? "assets/" : "[string trimright $w /]/"}]
-        append head [fm::build::preloadlink ${root}${dir}ztcl.mjs 1]
-        append head [fm::build::preloadlink ${root}${dir}ztcl-host.wasm 1]
+        foreach f [panelmodule $site] { append head [fm::build::preloadlink $root$f 1] }
         append head [fm::build::preloadlink ${root}search.json 1]
     }
     append head [fm::build::panelhead $site $root]
@@ -438,13 +437,24 @@ proc fm::build::preloads {site root} {
         lappend links [preloadlink $root$f 0]
     }
     if {[dict get $site panel]} {
-        set w [dict get $site wasm]
-        set dir [expr {$w eq "" ? "assets/" : "[string trimright $w /]/"}]
-        lappend links [preloadlink ${root}${dir}ztcl.mjs 1]
-        lappend links [preloadlink ${root}${dir}ztcl-host.wasm 1]
+        foreach f [panelmodule $site] { lappend links [preloadlink $root$f 1] }
         lappend links [preloadlink ${root}search.json 1]
     }
     return [join $links ""]
+}
+
+# The files of the module of the panel, from the top of the site: with
+# the key ztk, ztk.js, ztk.wasm, and the regular font of ztk in its
+# folder; else ztcl.mjs and ztcl-host.wasm of the key wasm, or of assets/.
+proc fm::build::panelmodule {site} {
+    set z [dict get $site ztk]
+    if {$z ne ""} {
+        set d [string trimright $z /]/
+        return [list ${d}ztk.js ${d}ztk.wasm ${d}fonts/InterVariable.ttf]
+    }
+    set w [dict get $site wasm]
+    set dir [expr {$w eq "" ? "assets/" : "[string trimright $w /]/"}]
+    list ${dir}ztcl.mjs ${dir}ztcl-host.wasm
 }
 
 # One preload link for the file HREF. The type comes from the extension.
@@ -464,12 +474,12 @@ proc fm::build::preloadlink {href low} {
 
 # The files of the panel of the search field: a dict of the source and
 # the output. The key ztcl of the site file names a folder of the source
-# with a newer ztcl-host.wasm and ztcl.mjs. With the key wasm, the site
-# serves them itself, and the build copies no ztcl file.
+# with a newer ztcl-host.wasm and ztcl.mjs. With the key wasm or ztk, the
+# site serves the module itself, and the build copies no ztcl file.
 proc fm::build::panelfiles {site} {
     set out [dict create fm:web/panel.js assets/panel.js fm:web/panel.tcl assets/panel.tcl \
         fm:web/find.tcl assets/find.tcl fm:web/panel.css assets/panel.css]
-    if {[dict get $site wasm] ne ""} { return $out }
+    if {[dict get $site wasm] ne "" || [dict get $site ztk] ne ""} { return $out }
     set z [dict get $site ztcl]
     set z [expr {$z eq "" ? "fm:web/ztcl" : [string trimright $z /]}]
     return [dict merge $out [dict create $z/ztcl.mjs assets/ztcl.mjs $z/ztcl-host.wasm assets/ztcl-host.wasm]]

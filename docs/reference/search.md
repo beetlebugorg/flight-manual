@@ -67,6 +67,18 @@ On a site of 20 pages or more, a word of more than half of the pages is a common
 
 The field and the panel follow the combobox pattern of ARIA: `role="combobox"`, `aria-expanded`, and `aria-activedescendant` on the field, a listbox with a `role="group"` for each group, and a status line with the count of results. Each result is a link, so a click or a tap opens it. The pane is a `role="region"` with the label "Preview". [Search](../guides/search.md#what-the-reader-gets) has the keys.
 
+## Live widgets
+
+With the site key `ztk`, the loader runs the same Tcl in `ztk.wasm` of that folder, with the grants `dom` and `dom-html`, and sets `fm::panel::live` to 1 before it runs the files. The site then loads one WebAssembly module for the panel and for its live examples. An extension of the site draws ztk widgets with these procs:
+
+| Command | Description |
+|---|---|
+| `fm::panel::liveBox CODE W H ?DONE?` | Gives a new element of W by H CSS pixels. The loader puts a canvas in it with a live window of CODE, in a new instance of the module with a limit of 50,000,000 compute units and 64 MB. It calls DONE with ok (1 or 0), the result or the error, and the output of `puts`. The instance ends when the element leaves the page. Gives "" with no `ztk`. |
+| `fm::panel::onLive PROC` | Adds PROC to the procs that run when the fonts of ztk come and when the color scheme of the page changes, such as a strip of pictures of `ztk::snapshot`. |
+| `fm::panel::runWindow` | A variable: a proc that gets a result and gives 1 when its example draws a window. "Run it here" then shows the live window of the run. With "", each run shows it. |
+
+With `ztk`, "Run it here" runs the example in a live window in place of a safe interpreter. The panel interpreter has `after` of ztk, a limit of 4,000,000,000 compute units, and a limit of 256 MB.
+
 ## Speed
 
 Measured on 2026-12-06 with a headless Chromium on Linux x86_64, the cache empty, on the ztcl docs site (1,059 pages):
