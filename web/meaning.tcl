@@ -175,6 +175,15 @@ proc fm::meaning::known {w} {
     expr {[dict exists $::fm::find::words $w] || [dict exists $::fm::find::words [fm::find::stem $w]]}
 }
 
+# 1 when the word W starts a word of a title of the index.
+proc fm::meaning::started {w} {
+    variable sortedwords
+    if {![info exists sortedwords]} { set sortedwords [lsort [dict keys [titlewords]]] }
+    set i [lsearch -sorted -bisect $sortedwords $w]
+    set next [lindex $sortedwords [expr {$i + 1}]]
+    expr {[lindex $sortedwords $i] eq $w || [string first $w $next] == 0}
+}
+
 # The words and the names with "::" of the titles of the index, as a
 # dict, made at the first call.
 proc fm::meaning::titlewords {} {
@@ -673,9 +682,13 @@ proc fm::meaning::rank {query results} {
         set t [nstypo $w]
         if {$t ne ""} { dict set fixes $w $t }
     }
-    if {[dict size $fixes]} {
+    # A word that starts a word of a title is a word as the reader types
+    # it ("ztk::photo resiz"), not a typo: the engine keeps it.
+    set fixed {}
+    dict for {a b} $fixes { if {![started $a]} { dict set fixed $a $b } }
+    if {[dict size $fixed]} {
         set cq [string tolower $query]
-        dict for {a b} $fixes {
+        dict for {a b} $fixed {
             set re [regsub -all {[][{}()*+?.\\^$|]} $a {\\&}]
             regsub -all "(^|\\s)${re}(?=\\s|\$)" $cq "\\1$b" cq
         }
@@ -687,7 +700,9 @@ proc fm::meaning::rank {query results} {
             if {[llength $alt]} { set results [lmap r $alt { dict set r model 1 }] }
         }
     }
-    set nq [llength [lmap w [fm::find::words $query] { if {$w in $::fm::find::stop} continue; set w }]]
+    # The count of words as the reader types them: "ztk::photo resize"
+    # has two.
+    set nq [llength [lmap w [regexp -all -inline {\S+} [string tolower $query]] { if {$w in $::fm::find::stop} continue; set w }]]
     set best 0.0
     foreach r $results { if {[dict get $r score] > $best} { set best [dict get $r score] } }
     if {$nq < 2 && [llength $results] >= 5 && $best >= 40} { return $results }
