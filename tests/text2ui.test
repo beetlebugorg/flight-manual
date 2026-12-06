@@ -31,8 +31,21 @@ test text2ui-6 {the JSON of a result} -body {
 } -result {{"program":{"layout":"single","widgets":[{"kind":"label","text":"say \"hi\"","color":"","size":"normal","weight":"normal"}]},"code":"label .w1 -text {say \"hi\"}\npack .w1 -side top -padx 8 -pady 4","confidence":0.500,"unknown_words":["zork"]}}
 
 test text2ui-7 {make gives the JSON of the rules when no model is loaded} -setup {
-    source [file join [file dirname [info script]] .. lib text2ui hybrid.tcl]
+    foreach f {model search hybrid} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
 } -body {
     string match {*"kind":"button","text":"Delete","color":"red"*"confidence":1.000*} \
         [t2u::make {a red button that says Delete}]
 } -result 1
+
+test text2ui-8 {the English of a program parses back to the program} -body {
+    set out {}
+    foreach p [list \
+        [t2u::canon [t2u::widget kind button text Action color blue] [t2u::widget text foobar] below] \
+        [t2u::canon [t2u::widget kind checkbutton text {Remember me} size small] "" none] \
+        [t2u::canon [t2u::widget kind entry] [t2u::widget kind button text Go weight bold] right]] {
+        lappend out [expr {[t2u::progString [t2u::rules::parse [t2u::search::describe $p]]] eq [t2u::progString $p]}]
+    }
+    set out
+} -setup {
+    foreach f {model search} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
+} -result {1 1 1}

@@ -1,0 +1,312 @@
+# SPDX-License-Identifier: MIT
+#
+# The search decoder of text to UI. The program space is small, so the
+# decoder does not take the best tag of each token. It searches the
+# assignments of the tokens to the slots of one or two widgets, and it
+# keeps only an assignment that explains every token:
+#
+# - Each token gets exactly one label: F (a filler word), K (a word of a
+#   kind), T (a word of a text), C (a color), S (a size), B (bold), or R
+#   (a word of a place). A label of a slot goes to the current widget.
+# - The lists of lex.tcl allow a label: K only on a word of a kind phrase,
+#   C only on a color, S only on a size, B only on a weight word, all with
+#   one edit allowed. T and F are allowed on each word.
+# - Each widget has at most one run of K words, one run of T words, one C,
+#   one S, and one B. The slots of the first widget come before the slots
+#   of the second. The words of a place are one run, and they need a
+#   second widget.
+# - The words between two quote marks are one text, and the quote marks
+#   are fillers.
+# - Each widget has a kind or a text, and its kind words name a kind.
+#
+# The score of an assignment is the sum of the log probabilities of its
+# labels from the tagger (model.tcl), divided by a temperature, plus the
+# log probability of the start of the second widget from the start head
+# at its first token, and of no start at the other tokens. A beam of
+# assignments goes from the first token to the last. At the end, the
+# assignments that give the same program join, and the best two programs
+# with their probabilities are the result. When the second program is
+# close, a page shows both.
+#
+# The relation is the relation tag with the largest sum of probabilities
+# over the R words. The tagger learned the two forms: "a label above a
+# button" (the button is below) and "a button with a label above it".
+
+namespace eval t2u::search {
+    variable beam 12
+    variable temp 2.0
+    variable floor 1e-6
+    variable kindToks {}
+    variable norel -4.6
+    # A label of a token more than this below the best label of the token
+    # is not tried: most tokens keep one or two labels.
+    variable prune 6
+    # The table of prior.tcl: token kind -> {label logp ...}.
+    variable prior {}
+}
+
+proc t2u::search::prior {t i qi} {
+    variable prior
+    if {$qi == 2} {set key mark} else {set key [tokenKey $t $i [expr {$qi == 1}]]}
+    if {[dict exists $prior $key]} {return [dict get $prior $key]}
+    return {F -1.95 K -1.95 T -1.95 C -1.95 S -1.95 B -1.95 R -1.95}
+}
+
+# The kind of a token for the table of the search: the class of the
+# word, its case (first, cap, low), and q when it is inside quotes.
+proc t2u::search::tokenKey {w i inq} {
+    if {$w eq "\""} {return mark}
+    set c [t2u::lexClass $w]
+    if {$c eq "none" && [regexp {^[^[:alnum:]]+$} $w]} {set c punct}
+    set case [expr {$i == 0 ? "first" : ([string is upper [string index $w 0]] && [string is alpha [string index $w 0]] ? "cap" : "low")}]
+    return $c/$case/[expr {$inq ? "q" : ""}]
+}
+
+proc t2u::search::content {w} {
+    set l [string tolower $w]
+    if {[t2u::colorOf $l] ne "" || [t2u::sizeOf $l] ne "" || [t2u::weightOf $l] ne ""} {return 1}
+    expr {$l in {button btn pushbutton checkbox checkbutton radiobutton slider scale entry textbox}}
+}
+
+proc t2u::search::kindToken {w} {
+    variable kindToks
+    if {$kindToks eq ""} {
+        foreach {k ws} $::t2u::kindWords {
+            foreach p $ws {foreach x [split $p " "] {dict set kindToks $x 1}}
+        }
+    }
+    set l [string tolower $w]
+    if {[dict exists $kindToks $l]} {return 1}
+    expr {[t2u::lexClass $l] eq "kind"}
+}
+
+# The kind of a run of kind words: a phrase of two words of the list,
+# or the first word that names a kind.
+proc t2u::search::kindOfRun {ks} {
+    for {set j 0} {$j < [llength $ks]} {incr j} {
+        set two [string tolower [join [lrange $ks $j $j+1]]]
+        if {[llength [lrange $ks $j $j+1]] == 2} {
+            foreach {kind kws} $::t2u::kindWords {if {$two in $kws} {return $kind}}
+            set k [t2u::lookup $::t2u::kindWords $two]
+            if {$k ne "" && [t2u::kindOf [lindex $ks $j+1]] eq ""} {return $k}
+        }
+        set k [t2u::kindOf [lindex $ks $j]]
+        if {$k ne ""} {return $k}
+    }
+    return ""
+}
+
+# The search. P: the tag probabilities of each token (in the order of
+# t2u::tags), Sp: the start probabilities {no yes} of each token.
+# Gives a list of {score program labels} for each program, best first.
+proc t2u::search::run {toks P Sp} {
+    variable beam; variable temp; variable floor; variable norel; variable prune
+    set tags $::t2u::tags
+    set ix [lmap k {O K T C S B} {lsearch -exact $tags $k}]
+    set rx [lmap r {RB RA RL RR} {lsearch -exact $tags $r}]
+    set n [llength $toks]
+    # The quotes: q is 1 inside quotes, and the marks are fillers.
+    set q {}
+    set inq 0
+    foreach t $toks {
+        if {$t eq "\""} {set inq [expr {!$inq}]; lappend q 2} else {lappend q $inq}
+    }
+    # The allowed labels and their scores for each token.
+    set opts {}
+    set i 0
+    foreach t $toks probs $P qi $q {
+        set lp [lmap p $probs {expr {log(max($p, $floor)) / $temp}}]
+        # The table of the token kind, with the same weight.
+        set pr [prior $t $i $qi]
+        incr i
+        set lp [lmap k {F K T C S B} j $ix {
+            expr {[lindex $lp $j] + [dict get $pr $k]}
+        }]
+        lappend lp {*}[lmap j $rx {lindex $probs $j}]
+        set o {}
+        if {$qi == 2} {
+            lappend o F 0.0
+        } elseif {$qi == 1} {
+            lappend o T 0.0
+        } else {
+            # Explain all: a color, size, or weight word, or a kind word
+            # with one meaning, is a slot or a text, never a filler.
+            if {![content $t]} {lappend o F [lindex $lp 0]}
+            lappend o T [lindex $lp 2]
+            if {[kindToken $t]} {lappend o K [lindex $lp 1]}
+            if {[t2u::colorOf $t] ne ""} {lappend o C [lindex $lp 3]}
+            if {[t2u::sizeOf $t] ne ""} {lappend o S [lindex $lp 4]}
+            if {[t2u::weightOf $t] ne ""} {lappend o B [lindex $lp 5]}
+            set rp 0.0
+            foreach x [lrange $lp 6 9] {set rp [expr {$rp + $x}]}
+            lappend o R [expr {log(max($rp, $floor)) / $temp + [dict get $pr R]}]
+            set top [::tcl::mathfunc::max {*}[dict values $o]]
+            set o [dict filter $o script {l v} {expr {$v >= $top - $prune}}]
+        }
+        lappend opts $o
+    }
+    # A hypothesis: {score w used1 used2 last labels}. used is the string
+    # of the slots of a widget that are done or open; last is the label
+    # of the token before, with its widget (T1, K2, R, F).
+    set hyps [list [list 0.0 1 "" "" "" {} 0]]
+    for {set i 0} {$i < $n} {incr i} {
+        lassign [lindex $Sp $i] pno pyes
+        set lyes [expr {log(max($pyes, $floor)) / $temp}]
+        set lno [expr {log(max($pno, $floor)) / $temp}]
+        set next {}
+        foreach h $hyps {
+            lassign $h sc w u1 u2 last labels rdone
+            # The widget of this token: stay, or start the second widget.
+            set ways [list [list $w $sc $last]]
+            if {$w == 1 && $u1 ne "" && $i > 0} {
+                lset ways 0 1 [expr {$sc + $lno}]
+                # A quote mark inside a text does not start a widget.
+                if {[lindex $q $i] != 1} {lappend ways [list 2 [expr {$sc + $lyes}] ""]}
+            }
+            foreach way $ways {
+                lassign $way ww s0 lst
+                set u [expr {$ww == 1 ? $u1 : $u2}]
+                foreach {lab ls} [lindex $opts $i] {
+                    set rd $rdone
+                    if {$lab eq "F"} {
+                        set nu $u
+                        set nl F
+                    } elseif {$lab eq "R"} {
+                        # One run of words of a place.
+                        if {$rd == 2 || ($rd == 1 && $lst ne "R")} continue
+                        set rd 1
+                        set nu $u
+                        set nl R
+                    } else {
+                        # A run of K or T goes on; a new slot needs a free slot.
+                        if {[string first $lab $u] >= 0 && $lst ne "$lab$ww"} continue
+                        set nu [expr {[string first $lab $u] >= 0 ? $u : "$u$lab"}]
+                        set nl $lab$ww
+                    }
+                    if {$rd == 1 && $nl ne "R"} {set rd 2}
+                    set ns [expr {$s0 + $ls}]
+                    if {$ww == 1} {
+                        lappend next [list $ns 1 $nu $u2 $nl [linsert $labels end $nl] $rd]
+                    } else {
+                        lappend next [list $ns 2 $u1 $nu $nl [linsert $labels end $nl] $rd]
+                    }
+                }
+            }
+        }
+        set hyps [lrange [lsort -real -decreasing -index 0 $next] 0 [expr {$beam - 1}]]
+    }
+    # The programs of the complete hypotheses.
+    set best [dict create]
+    foreach h $hyps {
+        lassign $h sc w u1 u2 last labels rd
+        if {$rd > 0 && $w != 2} continue
+        # Two widgets with no word of a place are rare in the grammar.
+        if {$w == 2 && $rd == 0} {set sc [expr {$sc + $norel}]}
+        set prog [program $toks $labels $P]
+        if {$prog eq ""} continue
+        set key [t2u::progString $prog]
+        if {![dict exists $best $key] || [lindex [dict get $best $key] 0] < $sc} {
+            dict set best $key [list $sc $prog $labels]
+        }
+    }
+    lsort -real -decreasing -index 0 [dict values $best]
+}
+
+# The program of the labels, or "" when a widget has no kind and no text,
+# or kind words that name no kind.
+proc t2u::search::program {toks labels P} {
+    set slots [dict create]
+    set relp [dict create RB 0.0 RA 0.0 RL 0.0 RR 0.0]
+    foreach t $toks l $labels probs $P {
+        if {$l eq "F"} continue
+        if {$l eq "R"} {
+            foreach r {RB RA RL RR} {
+                dict set relp $r [expr {[dict get $relp $r] + [lindex $probs [lsearch -exact $::t2u::tags $r]]}]
+            }
+            continue
+        }
+        dict lappend slots $l $t
+    }
+    set ws {}
+    foreach n {1 2} {
+        set has 0
+        foreach s {K T C S B} {if {[dict exists $slots $s$n]} {set has 1}}
+        if {!$has} {lappend ws ""; continue}
+        if {![dict exists $slots K$n] && ![dict exists $slots T$n]} {return ""}
+        set w [t2u::widget]
+        if {[dict exists $slots K$n]} {
+            set k [kindOfRun [dict get $slots K$n]]
+            if {$k eq ""} {return ""}
+            dict set w kind $k
+        }
+        if {[dict exists $slots T$n]} {dict set w text [t2u::joinText [dict get $slots T$n]]}
+        if {[dict exists $slots C$n]} {dict set w color [t2u::colorOf [lindex [dict get $slots C$n] 0]]}
+        if {[dict exists $slots S$n]} {dict set w size [t2u::sizeOf [lindex [dict get $slots S$n] 0]]}
+        if {[dict exists $slots B$n]} {dict set w weight bold}
+        lappend ws $w
+    }
+    lassign $ws w1 w2
+    if {$w1 eq ""} {return ""}
+    set rel none
+    if {$w2 ne ""} {
+        set rel below
+        set bp 0.0
+        foreach r {RB RA RL RR} name {below above left right} {
+            if {[dict get $relp $r] > $bp} {set bp [dict get $relp $r]; set rel $name}
+        }
+    }
+    t2u::canon $w1 $w2 $rel
+}
+
+# The English of a program, for a chip and for the round trip: "a blue
+# button 'Action', and below it a label 'foobar'".
+proc t2u::search::describe {prog} {
+    lassign $prog layout ws
+    set parts {}
+    foreach w $ws {
+        dict with w {}
+        set a {}
+        if {$size ne "normal"} {lappend a $size}
+        if {$weight eq "bold"} {lappend a bold}
+        if {$color ne ""} {lappend a $color}
+        lappend a [dict get {button button label label entry {text field} checkbutton checkbox radiobutton {radio button} scale slider} $kind]
+        set s [join $a]
+        if {$text ne ""} {append s " '$text'"}
+        lappend parts $s
+    }
+    if {[llength $parts] == 1} {return [lindex $parts 0]}
+    set rel [dict get {col {and below it} row {and to its right}} $layout]
+    return "[lindex $parts 0], $rel [lindex $parts 1]"
+}
+
+# The parse of a request: {program confidence unknown alternatives}.
+# alternatives has the second program when its probability is at least
+# a quarter of the best: {program probability description}.
+proc t2u::search::parse {m text} {
+    set toks [t2u::tokens $text]
+    if {![llength $toks]} {return [list [t2u::canon [t2u::widget] "" none] 0.0 {} {}]}
+    lassign [t2u::model::run $m $toks] P Sp feats
+    set res [run $toks $P $Sp]
+    if {![llength $res]} {
+        return [list [t2u::rules::parse $text] 0.0 {} {}]
+    }
+    # The probabilities of the programs: a softmax of their scores.
+    set top [lindex $res 0 0]
+    set z 0.0
+    foreach r $res {set z [expr {$z + exp([lindex $r 0] - $top)}]}
+    set conf [expr {1.0 / $z}]
+    set alts {}
+    if {[llength $res] > 1} {
+        set p2 [expr {exp([lindex $res 1 0] - $top) / $z}]
+        if {$p2 >= $conf / 4.0} {
+            set alts [list [list [lindex $res 1 1] $p2 [describe [lindex $res 1 1]]]]
+        }
+    }
+    set unknown {}
+    set labels [lindex $res 0 2]
+    foreach t $toks f $feats l $labels {
+        if {$l eq "F" && [dict exists $m seen] && ![dict exists [dict get $m seen] [lindex $f 0]] &&
+            [string is alpha -strict $t]} {lappend unknown $t}
+    }
+    list [lindex $res 0 1] $conf $unknown $alts
+}

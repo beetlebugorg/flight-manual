@@ -105,7 +105,16 @@ proc t2u::tokens {text} {
     set text [string map {“ \" ” \" ‘ ' ’ '} $text]
     regsub -all {(^|\s)'} $text {\1" } text
     regsub -all {'($|\s|[.,;:!?])} $text { "\1} text
-    regexp -all -inline {"|[^\s".,;:]+|[.,;:]} $text
+    # A mark inside a word stays: "v1.2", "Wi-Fi", "$20".
+    set out {}
+    foreach chunk [regexp -all -inline {"|[^\s"]+} $text] {
+        if {$chunk eq "\""} {lappend out $chunk; continue}
+        set tail {}
+        while {[regexp {^(.*[^.,;:])([.,;:])$} $chunk -> chunk m]} {set tail [linsert $tail 0 $m]}
+        if {[regexp {^[.,;:]+$} $chunk]} {lappend out {*}[split $chunk ""]} else {lappend out $chunk}
+        lappend out {*}$tail
+    }
+    return $out
 }
 
 # FNV-1a of a string, in 31 bits.
@@ -130,13 +139,21 @@ proc t2u::skeleton {w} {
 # prefixes, two suffixes, the skeleton, the shape, whether the token is
 # inside quotes, and the class of the word in the closed lists.
 variable t2u::K 9
+namespace eval t2u {variable featMemo {}}
 proc t2u::features {toks V} {
     set out {}
     set inq 0
     set i 0
+    variable featMemo
     foreach t $toks {
         set lw [string tolower $t]
         if {$t eq "\""} {set inq [expr {!$inq}]}
+        set mk "$t\x00[expr {$i == 0}]\x00$inq\x00$V"
+        if {[dict exists $featMemo $mk]} {
+            lappend out [dict get $featMemo $mk]
+            incr i
+            continue
+        }
         set shape [expr {[string is upper -strict [string index $t 0]] ? "C" : "c"}]
         if {[string is upper -strict $t]} {set shape U}
         if {[regexp {[0-9]} $t]} {append shape 9}
@@ -147,10 +164,16 @@ proc t2u::features {toks V} {
             k:[skeleton $lw] h:$shape q:$inq c:[lexClass $lw]]
         set ids {}
         foreach f $fs {lappend ids [expr {[hash $f] % ($V - 1) + 1}]}
+        dict set featMemo $mk $ids
         lappend out $ids
         incr i
     }
     return $out
+}
+
+# The text of a run of tokens: a mark . , ; : sticks to the word before.
+proc t2u::joinText {toks} {
+    regsub -all { ([.,;:])} [join $toks " "] {\1}
 }
 
 # The edit distance of two short strings.
@@ -201,14 +224,26 @@ proc t2u::lookup {table phrase {flat 0}} {
     return ""
 }
 
-proc t2u::kindOf {phrase} {variable kindWords; lookup $kindWords $phrase}
-proc t2u::colorOf {phrase} {
-    variable colors; variable colorSyn
-    set c [lookup [concat [dict map {k v} $colors {set k}] $colorSyn] $phrase 1]
-    return $c
+# The lookups keep their answers, because a fuzzy match costs an edit
+# distance for each word of a list.
+namespace eval t2u {variable memo {}}
+proc t2u::memo {kind phrase script} {
+    variable memo
+    if {[dict exists $memo $kind $phrase]} {return [dict get $memo $kind $phrase]}
+    set v [uplevel 1 $script]
+    dict set memo $kind $phrase $v
+    return $v
 }
-proc t2u::sizeOf {phrase} {variable sizeWords; lookup $sizeWords $phrase 1}
-proc t2u::weightOf {phrase} {variable weightWords; lookup $weightWords $phrase 1}
+proc t2u::kindOf {phrase} {
+    memo kind $phrase {lookup $::t2u::kindWords $phrase}
+}
+proc t2u::colorOf {phrase} {
+    memo color $phrase {
+        lookup [concat [dict map {k v} $::t2u::colors {set k}] $::t2u::colorSyn] $phrase 1
+    }
+}
+proc t2u::sizeOf {phrase} {memo size $phrase {lookup $::t2u::sizeWords $phrase 1}}
+proc t2u::weightOf {phrase} {memo weight $phrase {lookup $::t2u::weightWords $phrase 1}}
 
 # A widget dict with the default slots.
 proc t2u::widget {args} {

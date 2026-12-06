@@ -3,10 +3,11 @@
 # The command line of text to UI.
 #
 #   text2ui.tcl train -size S|M|L -n N -epochs E -out FILE
-#   text2ui.tcl eval ?-model FILE? ?-parser rules|model|hybrid? ?-set held|fresh|dev?
+#   text2ui.tcl eval ?-model FILE? ?-parser rules|model|hybrid|search? ?-set held|fresh|dev|fuzz? ?-n N -seed S?
 #   text2ui.tcl query ?-model FILE? ?-rules? TEXT
 #   text2ui.tcl gradcheck
 #   text2ui.tcl heldout             (the 200 requests and their gold)
+#   text2ui.tcl export MODEL OUT    (the base64 of a model, for a site)
 #
 # train generates N train requests, trains, and writes the int8 model.
 # eval runs the 200 held-out requests: 148 generated with held-out
@@ -19,9 +20,12 @@ source [file join $root lib text2ui lex.tcl]
 source [file join $root lib text2ui rules.tcl]
 source [file join $root lib text2ui model.tcl]
 source [file join $root lib text2ui hybrid.tcl]
+source [file join $root lib text2ui search.tcl]
+source [file join $root lib text2ui prior.tcl]
 source [file join $dir gen.tcl]
 source [file join $dir handset.tcl]
 source [file join $dir freshset.tcl]
+source [file join $dir genset.tcl]
 
 set sizes {S {1024 16 32} M {4096 32 64} L {16384 48 128}}
 
@@ -58,14 +62,11 @@ proc trainData {n V seed} {
     list $out $seen
 }
 
-# The 200 held-out requests: {text gold source}.
+# The 200 held-out requests: {text gold source}: the 148 frozen
+# generated requests of genset.tcl and the 52 of handset.tcl.
 proc heldOut {} {
-    set gen::seed 424242
     set out {}
-    for {set i 0} {$i < 148} {incr i} {
-        set e [gen::example test]
-        lappend out [list [gen::text [lindex $e 0]] [t2u::progString [lindex $e 3]] gen]
-    }
+    foreach {t g} $::genset {lappend out [list $t $g gen]}
     foreach {t g} $::handset {lappend out [list $t $g hand]}
     return $out
 }
@@ -183,17 +184,25 @@ switch -- [lindex $argv 0] {
         puts "size [opt -size S]: V=$V d=$d h=$h params=$np file=[file size $out] bytes; data ${tgen} ms; train ${ttrain} ms"
     }
     eval {
-        # -parser rules|model|hybrid, -set held|fresh|dev. The failures
+        # -parser rules|model|hybrid|search, -set held|fresh|dev|fuzz. The failures
         # of the fresh set print only with -fails fresh: each look at them
         # makes the set less fresh.
         set mf [opt -model ""]
         if {$mf ne ""} {set m [readModel $mf]}
         set t2u::bar [opt -bar $t2u::bar]
+        set t2u::search::temp [opt -temp $t2u::search::temp]
+        set t2u::search::beam [opt -beam $t2u::search::beam]
+        set t2u::search::norel [opt -norel $t2u::search::norel]
         set parser [opt -parser [expr {$mf eq "" ? "rules" : "model"}]]
         set which [opt -set held]
         switch -- $which {
             held {set set [heldOut]}
             dev {set set [devSet]}
+            fuzz {
+                set gen::seed [opt -seed 777]
+                set set {}
+                for {set i 0} {$i < [opt -n 500]} {incr i} {lappend set [list {*}[gen::fuzz] fuzz]}
+            }
             fresh {set set {}; foreach {t g} $::freshset {lappend set [list $t $g fresh]}}
         }
         set ok [dict create]
@@ -206,6 +215,7 @@ switch -- [lindex $argv 0] {
                 rules {set p [t2u::rules::parse $text]}
                 model {set p [lindex [t2u::model::predict $m $text] 0]}
                 hybrid {set p [lindex [t2u::hybrid $m $text] 0]}
+                search {set p [lindex [t2u::search::parse $m $text] 0]}
             }
             set got [t2u::progString $p]
             dict incr cnt $src
@@ -246,9 +256,54 @@ switch -- [lindex $argv 0] {
             close $f
         }
     }
+    prior {
+        # The table of the search: the log probability of each label for
+        # each kind of token, counted on N train requests with add-one
+        # smoothing. It goes to lib/text2ui/prior.tcl.
+        set gen::seed 23
+        set counts [dict create]
+        for {set i 0} {$i < [opt -n 20000]} {incr i} {
+            lassign [gen::example train] words tags
+            set inq 0
+            set j 0
+            foreach w $words t $tags {
+                set key [t2u::search::tokenKey $w $j $inq]
+                if {$w eq "\""} {set inq [expr {!$inq}]}
+                set l [string index $t 0]
+                if {$l eq "O"} {set l F}
+                dict incr counts $key,$l
+                incr j
+            }
+        }
+        set keys [lsort -unique [lmap k [dict keys $counts] {lindex [split $k ,] 0}]]
+        set out "# SPDX-License-Identifier: MIT\n#\n# The table of the search decoder, made by \"text2ui.tcl prior\": for each\n# kind of token (the class of the word, its case, inside quotes), the\n# log probability of each label in the train data, with add-one\n# smoothing.\n\nset t2u::search::prior \{\n"
+        foreach k $keys {
+            set tot 0
+            foreach l {F K T C S B R} {incr tot [expr {[dict exists $counts $k,$l] ? [dict get $counts $k,$l] : 0}] }
+            set row {}
+            foreach l {F K T C S B R} {
+                set c [expr {[dict exists $counts $k,$l] ? [dict get $counts $k,$l] : 0}]
+                lappend row $l [format %.3f [expr {log(($c + 1.0) / ($tot + 7.0))}]]
+            }
+            append out "    [list $k] [list $row]\n"
+        }
+        append out "\}\n"
+        set f [open [file join $root lib text2ui prior.tcl] w]
+        puts -nonewline $f $out
+        close $f
+        puts "[llength $keys] kinds of token"
+    }
+    export {
+        # The base64 of a model file, for a site of the plugin
+        # web/text2ui/plugin.tcl: text2ui-model.b64 next to its site file.
+        lassign [lrange $argv 1 end] in out
+        set f [open $in rb]; set b [read $f]; close $f
+        set f [open $out w]; puts -nonewline $f [binary encode base64 $b]; close $f
+        puts "[string length $b] bytes -> $out"
+    }
     heldout {
         # The held-out requests, one on each line: the text, a tab, the gold.
         foreach e [heldOut] {puts "[lindex $e 0]\t[lindex $e 1]"}
     }
-    default {puts stderr "usage: text2ui.tcl train|eval|query|gradcheck ..."; exit 2}
+    default {puts stderr "usage: text2ui.tcl train|eval|query|prior|export|heldout|gradcheck ..."; exit 2}
 }
