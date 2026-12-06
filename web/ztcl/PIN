@@ -2,17 +2,15 @@
 # build copies them into a site with "panel 1". tests/pin.sh checks the
 # SHA-256 of each file.
 #
-# No release of ztcl has the commands that the panel needs yet: ztcl PR
-# 1260 (dom -prevent, %mods, go, location, scroll) and PR 1263 (a key in
-# a text field stays in the field). These files come from a build of the
-# branch fm-1262-prevent-fields at the commit below:
+# These files come from a build of ztcl main at the commit below. It has
+# the tensor commands in the WebAssembly build (ztcl PR 1807), for the
+# ranking by meaning, and the grant "interp" (ztcl PR 1814):
 #
 #   zig build wasm-host      (Zig 0.17.0)
 #   cp zig-out/lib/ztcl-host.wasm web/ztcl.mjs web/ztcl/
 #
-# Replace them with the files of the first release that has both PRs.
-version  1.0.0-beta.7+170173d5 (main after beta.7, with PRs 1260 and 1263)
-commit   170173d5838a7dbab77cdd571368b407d55ba6d1
-source   https://github.com/beetlebugorg/ztcl/tree/170173d5838a7dbab77cdd571368b407d55ba6d1
-sha256   cefb5a37a294aadc16c840b4cdb36e4e8bf8da317ceebe95c96181176e05fd5f  ztcl-host.wasm
-sha256   f745d5e89851cad25ec9fc35ac34f030d4ddb8e91e427565989cdb214d2e0e7d  ztcl.mjs
+version  1.0.0-beta.11+efbcdef5 (main)
+commit   efbcdef51ca3639b39188d0f4a41763ec1793764
+source   https://github.com/beetlebugorg/ztcl/tree/efbcdef51ca3639b39188d0f4a41763ec1793764
+sha256   8da6f4f870914d382f2cb5d77e7f008ebfb309736d887ae4ecde320d7b47ca42  ztcl-host.wasm
+sha256   55fcfc560380d84f2bf1dabbfd260b685debc76c6f3877c17450be4d2a4b6a3b  ztcl.mjs
