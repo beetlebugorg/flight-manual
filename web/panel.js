@@ -1,37 +1,64 @@
 // SPDX-License-Identifier: MIT
 //
-// The loader of the panel of the search field. The panel and its keys
-// are a Tcl script, assets/panel.tcl, that runs in the WebAssembly build
-// of ztcl with the capabilities "dom" and "event" only. This file loads
-// it on the first use: the first focus of the search field, the key "/",
-// Ctrl+K, or Cmd+K. On the search page, it loads at once. With no
-// JavaScript or no WebAssembly, the field stays a form that goes to the
-// search page.
+// The loader of the panel of the search field. It only starts the
+// WebAssembly build of ztcl and gives it the files. The search, the
+// ranking, the panel, its keys, and the previews are Tcl (web/find.tcl,
+// web/panel.tcl, and the extensions of the site), in ztcl with the
+// capabilities "dom" and "event" only.
+//
+// It starts on the first use: the first focus of the search field, the
+// key "/", Ctrl+K, Cmd+K, or the search button of a narrow screen, which
+// also shows the field. On the search page, it starts at once. The
+// module comes from <meta name="fm-wasm"> when the site serves its own
+// ztcl (the key wasm of the site file), else from assets/.
+//
+// <meta name="fm-search-ext"> lists the extensions of the site (the hook
+// searchext of a plugin) as JSON: "tcl", the Tcl files to run after
+// web/find.tcl and web/panel.tcl, and "data", pairs of a file and a proc
+// that gets its text before the first query. The loader fetches all the
+// files at the same time. With no JavaScript or no WebAssembly, the
+// field stays a form that goes to the search page.
 
 const assets = new URL(".", import.meta.url);
 const root = new URL("..", assets).href;
+const metaOf = (n) => document.querySelector(`meta[name="${n}"]`)?.content;
+const wasm = metaOf("fm-wasm") ? new URL(metaOf("fm-wasm"), location.href) : assets;
+const ext = JSON.parse(metaOf("fm-search-ext") || "{}");
 const field = document.getElementById("site-q");
 const page = document.getElementById("search-results");
-// A text as one Tcl word in double quotes.
 const word = (s) => '"' + s.replace(/[\\$\[\]"{}]/g, "\\$&") + '"';
+const text = (u) => fetch(new URL(u, root)).then((r) => (r.ok ? r.text() : ""));
 const typing = (e) => e.matches?.("input, textarea, select, [contenteditable], [contenteditable] *");
 let started = null;
 
 function start(first) {
   started ??= (async () => {
-    const [{ Interp }, index, script] = await Promise.all([
-      import(new URL("ztcl.mjs", assets)),
-      fetch(new URL("search.json", root)).then((r) => r.text()),
-      fetch(new URL("panel.tcl", assets)).then((r) => r.text()),
+    const t0 = performance.now();
+    const tclFiles = ["assets/find.tcl", "assets/panel.tcl", ...(ext.tcl || [])];
+    const data = ext.data || [];
+    const [{ Interp }, index, scripts, texts] = await Promise.all([
+      import(new URL("ztcl.mjs", wasm)),
+      text("search.json"),
+      Promise.all(tclFiles.map(text)),
+      Promise.all(data.map(([f]) => text(f))),
     ]);
-    const tcl = await Interp.create(new URL("ztcl-host.wasm", assets), {
-      allow: ["dom", "event"], domRoot: document.documentElement, computeLimit: 200_000_000,
+    const tcl = await Interp.create(new URL("ztcl-host.wasm", wasm), {
+      allow: ["dom", "event"], domRoot: document.documentElement, computeLimit: 4_000_000_000,
       onEvents: (r) => { if (!r.ok) console.error("panel.tcl: " + r.result); },
     });
-    const r = tcl.eval(`${script}\nfm::panel::start ${word(index)} ${word(root)} ${word(first)} ${word(new URLSearchParams(location.search).get("q") ?? "")}`);
-    if (!r.ok) console.error("panel.tcl: " + r.result);
+    const run = (s) => { const r = tcl.eval(s); if (!r.ok) console.error("panel.tcl: " + r.result); return r; };
+    scripts.forEach((s) => run(`namespace eval :: ${word(s)}`));
+    data.forEach(([, proc], i) => run(`${proc} ${word(texts[i])}`));
+    run(`fm::panel::start ${word(index)} ${word(root)} ${word(first)} ${word(new URLSearchParams(location.search).get("q") ?? "")} ${Math.round(performance.now() - t0)}`);
     removeEventListener("keydown", onKey, true);
+    // The text of the pages, for the snippets, after the first results.
+    text("search.txt").then((t) => run(`fm::panel::text ${word(t)}`));
   })();
+}
+
+function open() {
+  field.form?.classList.add("fm-open");
+  field.focus();
 }
 
 function onKey(e) {
@@ -40,11 +67,12 @@ function onKey(e) {
   const ctrlK = k === "k" && (e.ctrlKey || e.metaKey) && !e.altKey;
   if (!field || !(slash || ctrlK)) return;
   e.preventDefault();
-  field.focus();
+  open();
 }
 
 if (field) {
   field.addEventListener("focus", () => start("focus"), { once: true });
   addEventListener("keydown", onKey, true);
+  document.querySelector(".fm-find")?.addEventListener("click", open);
 }
 if (page) start("page");

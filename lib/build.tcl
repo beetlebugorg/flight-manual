@@ -344,30 +344,27 @@ proc fm::build::finish {body} {
 }
 
 # The form of the search in the header of each page, for the slot
-# {{search}}. It sends the query to the search page. With the drop-down
-# of `panel js`, the form has the key hint, and a button after it opens
-# the field on a narrow screen.
-proc fm::build::searchform {root {kind ""}} {
-    if {$kind eq "js"} {
+# {{search}}. It sends the query to the search page. With the panel, the
+# form has the key hint, and a button after it opens the field on a
+# narrow screen.
+proc fm::build::searchform {root {panel 0}} {
+    if {$panel} {
         return "<form class=\"search fm-search\" role=\"search\" action=\"${root}search/\" method=\"get\"><label class=\"visually-hidden\" for=\"site-q\">Search the pages</label><input id=\"site-q\" type=\"search\" name=\"q\" placeholder=\"Search\" autocomplete=\"off\" spellcheck=\"false\"><kbd class=\"fm-hint\" aria-hidden=\"true\">/</kbd></form><button class=\"fm-find\" type=\"button\" aria-label=\"Search\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-4-4\"/></svg></button>"
     }
     return "<form class=\"search\" role=\"search\" action=\"${root}search/\" method=\"get\"><label class=\"visually-hidden\" for=\"site-q\">Search the pages</label><input id=\"site-q\" type=\"search\" name=\"q\" placeholder=\"Search\"></form>"
 }
 
-# The files of the drop-down of `panel js`: a dict of the source and the
-# output. The drop-down uses web/search.js for the words of the text.
-proc fm::build::dropfiles {} {
-    return [dict create fm:web/drop.js assets/drop.js fm:web/drop.css assets/drop.css fm:web/search.js assets/search.js]
-}
-
 # The files of the panel of the search field: a dict of the source and
 # the output. The key ztcl of the site file names a folder of the source
-# with a newer ztcl-host.wasm and ztcl.mjs.
+# with a newer ztcl-host.wasm and ztcl.mjs. With the key wasm, the site
+# serves them itself, and the build copies no ztcl file.
 proc fm::build::panelfiles {site} {
+    set out [dict create fm:web/panel.js assets/panel.js fm:web/panel.tcl assets/panel.tcl \
+        fm:web/find.tcl assets/find.tcl fm:web/panel.css assets/panel.css]
+    if {[dict get $site wasm] ne ""} { return $out }
     set z [dict get $site ztcl]
     set z [expr {$z eq "" ? "fm:web/ztcl" : [string trimright $z /]}]
-    return [dict create fm:web/panel.js assets/panel.js fm:web/panel.tcl assets/panel.tcl \
-        fm:web/panel.css assets/panel.css $z/ztcl.mjs assets/ztcl.mjs $z/ztcl-host.wasm assets/ztcl-host.wasm]
+    return [dict merge $out [dict create $z/ztcl.mjs assets/ztcl.mjs $z/ztcl-host.wasm assets/ztcl-host.wasm]]
 }
 
 # The content of the search page. web/search.js fills the list.
@@ -405,6 +402,7 @@ proc fm::build::iconlink {root file} {
 # templates of the style. TPL has the templates and the style sheets.
 # The result is "" after a fault of a template.
 proc fm::build::document {site tpl p nav pager script} {
+    variable st
     set page [dict get $p page]
     set root [fm::url::rel $page ""]
     if {$root eq "./"} { set root "" }
@@ -445,10 +443,15 @@ proc fm::build::document {site tpl p nav pager script} {
     }
     # The panel of the search field: its style sheet, and the loader that
     # runs web/panel.tcl on the first use.
-    if {[dict get $site panel] eq "js"} {
-        append head "<link rel=\"stylesheet\" href=\"${root}assets/drop.css\">\n"
-        append head "<script type=\"module\" src=\"${root}assets/drop.js\"></script>\n"
-    } elseif {[dict get $site panel]} {
+    if {[dict get $site panel]} {
+        set wasm [dict get $site wasm]
+        if {$wasm ne ""} { append head "<meta name=\"fm-wasm\" content=\"[esc $root[string trimright $wasm /]/]\">\n" }
+        set sext [dict get $st sext]
+        if {[llength [dict get $sext tcl]] || [llength [dict get $sext data]]} {
+            set tl [lmap f [dict get $sext tcl] { fm::search::str $f }]
+            set dl [lmap pr [dict get $sext data] { string cat "\[" [fm::search::str [lindex $pr 0]] , [fm::search::str [lindex $pr 1]] "\]" }]
+            append head "<meta name=\"fm-search-ext\" content=\"[esc "{\"tcl\":\[[join $tl ,]\],\"data\":\[[join $dl ,]\]}"]\">\n"
+        }
         append head "<link rel=\"stylesheet\" href=\"${root}assets/panel.css\">\n"
         append head "<script type=\"module\" src=\"${root}assets/panel.js\"></script>\n"
     }
@@ -694,7 +697,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     set url [dict get $site url]
     set list [pages $site $io]
     set style [styledir $site $io]
-    set st [dict create site $site io $io errors {} warnings {} srcs {} paths {} copies {} outputs {} anchors {} ids {} cur {}]
+    set st [dict create sext {script "" tcl {} data {} copy {}} site $site io $io errors {} warnings {} srcs {} paths {} copies {} outputs {} anchors {} ids {} cur {}]
     set names [lmap n [dict get $site plugins] { string cat site: [fm::url::norm $n] }]
     foreach n $names {
         if {[{*}$io kind $n] ne "file"} {
@@ -702,6 +705,15 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         }
     }
     fm::plugin::load $names $io [dict get $site allow]
+    # The extensions of the panel of the search (the hook searchext).
+    set sext [dict create script "" tcl {} data {} copy {}]
+    if {[dict get $site panel] && [fm::plugin::has searchext]} {
+        if {[catch {fm::plugin::call searchext} sext]} {
+            return -code error -errorcode {FM SITE} $sext
+        }
+    }
+    if {[dict get $sext script] ne ""} { dict set sext tcl [linsert [dict get $sext tcl] 0 assets/search-ext.tcl] }
+    dict set st sext $sext
     set list [lmap p [fm::plugin::call pages $list] {
         dict merge {src "" page "" group "" label ""} $p
     }]
@@ -774,9 +786,9 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
 
     # The files of the build and of the plugins, so a link to one of them
     # works.
-    foreach name {sitemap.xml llms.txt llms-full.txt search.json} {
+    foreach name {sitemap.xml llms.txt llms-full.txt search.json search.txt} {
         if {$name in {llms.txt llms-full.txt} && [dict get $site summary] eq ""} { continue }
-        if {$name eq "search.json" && ![dict get $site search]} { continue }
+        if {$name in {search.json search.txt} && ![dict get $site search]} { continue }
         if {[dict exists $st outputs $name]} { fault "$where: two files go to $name: the build and [dict get $st outputs $name]" }
         dict set st outputs $name build
     }
@@ -884,7 +896,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         if {[dict exists $st paths search/]} {
             fault "$where: the page path search/ is the page of the search: give the page another path"
         }
-        set pf [switch -- [dict get $site panel] { js { dict values [dropfiles] } 1 { dict values [panelfiles $site] } default { list } }]
+        set pf [expr {[dict get $site panel] ? [concat [dict values [panelfiles $site]] assets/search-ext.tcl] : ""}]
         foreach f [lsort -unique [concat assets/search.js $pf]] {
             if {[dict exists $st outputs $f]} { fault "$where: two files go to $f: the search and [dict get $st outputs $f]" }
         }
@@ -947,10 +959,19 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         set script [expr {[dict get $site panel] eq "1" ? "" : "<script type=\"module\" src=\"../assets/search.js\"></script>\n"}]
         set html [document $site $tpl $p [nav $menu search/ [dict get $site parts]] "" $script]
         if {$html ne ""} { lappend write search/index.html $html }
-        lappend write search.json [fm::search::index $done [dict get $site groups] [references $site $io] [dict get $site kinds]]
-        if {[dict get $site panel] eq "js"} {
-            dict for {src out} [dropfiles] { lappend copy $src $out }
-        } elseif {[dict get $site panel]} {
+        set hook [expr {[fm::plugin::has search] ? {fm::plugin::call search} : ""}]
+        if {[catch {fm::search::index $done [dict get $site groups] [references $site $io] [dict get $site kinds] [dict get $site synonyms] $hook} index]} {
+            fault $index
+            set index ""
+        }
+        lappend write search.json $index search.txt [fm::search::plain $done]
+        if {[dict get $site panel]} {
+            set sext [dict get $st sext]
+            if {[dict get $sext script] ne ""} { lappend write assets/search-ext.tcl [dict get $sext script] }
+            foreach {src out} [dict get $sext copy] {
+                if {[{*}$io kind $src] ne "file"} { fault "$where: the file $src of searchext does not exist" }
+                lappend copy $src $out
+            }
             dict for {src out} [panelfiles $site] {
                 if {[{*}$io kind $src] ne "file"} { fault "$where: the file $src of the panel does not exist" }
                 lappend copy $src $out

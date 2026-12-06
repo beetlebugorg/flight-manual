@@ -27,6 +27,19 @@
 #                       gives the HTML
 #   files               more files of the output: a list of paths and
 #                       their text
+#   search INDEX        the entries of the search index (lib/search.tcl):
+#                       a dict with the keys entries, kinds, and synonyms;
+#                       gives the dict
+#   searchext           the extensions of the panel of the search: a dict
+#                       with the keys script (Tcl that runs in the browser
+#                       after web/find.tcl and web/panel.tcl), tcl (the
+#                       served paths of more Tcl files to run), data
+#                       (pairs of a served file and a proc that gets its
+#                       text before the first query), and copy (pairs of
+#                       a source, such as site:x.tcl or fm:web/x.tcl, and
+#                       its output). The hooks of the query, the ranking,
+#                       and the preview of each kind of result are in
+#                       these scripts.
 #
 # PAGE is the dict of the page: src, page, group, and label. An error of
 # a hook is an error of the build that names the plugin.
@@ -34,7 +47,7 @@
 namespace eval fm::plugin {
     # Each plugin: its name, its command prefix, and its hooks.
     variable all {}
-    variable hooks {pages source fence link html nav head page files}
+    variable hooks {pages source fence link html nav head page files search searchext}
 }
 
 proc fm::plugin::load {names io allow} {
@@ -71,10 +84,27 @@ proc fm::plugin::run {p hook args} {
 proc fm::plugin::call {hook args} {
     variable all
     switch -- $hook {
-        pages {
+        pages - search {
             set value [lindex $args 0]
-            foreach p $all { if {"pages" in [lindex $p 2]} { set value [run $p pages $value] } }
+            foreach p $all { if {$hook in [lindex $p 2]} { set value [run $p $hook $value] } }
             return $value
+        }
+        searchext {
+            # The dicts of the plugins in one: the scripts one after the
+            # other, and the lists one after the other.
+            set out [dict create script "" tcl {} data {} copy {}]
+            foreach p $all {
+                if {$hook ni [lindex $p 2]} { continue }
+                set r [run $p $hook]
+                dict for {k v} $r {
+                    switch -- $k {
+                        script { dict append out script "# [regsub {^site:} [lindex $p 0] ""]\n$v\n" }
+                        tcl - data - copy { dict lappend out $k {*}$v }
+                        default { return -code error -errorcode {FM PLUGIN} "[regsub {^site:} [lindex $p 0] ""]: searchext: unknown key \"$k\": must be script, tcl, data, or copy" }
+                    }
+                }
+            }
+            return $out
         }
         source - html - nav - page {
             lassign $args page value

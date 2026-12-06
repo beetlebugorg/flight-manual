@@ -11,7 +11,7 @@ test build-1 {each Markdown file of docs/ is a page when the site file has no li
     }
     set r [fake::build $site]
     list [dict keys [dict get $r write]] [dict get $r copy] [lmap p [dict get $r pages] { dict get $p page }]
-} -result {{guide/fuel/index.html index.html search/index.html search.json sitemap.xml} {fm:styles/modern/site.css assets/site.css fm:web/search.js assets/search.js} {guide/fuel/ {} search/}}
+} -result {{guide/fuel/index.html index.html search/index.html search.json search.txt sitemap.xml} {fm:styles/modern/site.css assets/site.css fm:web/search.js assets/search.js} {guide/fuel/ {} search/}}
 
 test build-2 {a page has lang, its title, the meta description, the canonical link, and the style sheet} -body {
     fake::site { docs/guide/fuel.md "# Fuel & oxygen\n\nThe *fuel* of the \"pad\".\n" }
@@ -497,15 +497,18 @@ test build-29 {a page out of the menu with open 1 opens its group} -body {
     lmap f {x/index.html y/index.html} { regexp -inline {<details[^>]*>} [fake::out $r $f] }
 } -result {{{<details open>}} <details>}
 
-test build-30 {panel 1: the files of the panel, the head of each page, and the key ztcl} -body {
-    set panel {fm:web/panel.js x fm:web/panel.tcl x fm:web/panel.css x fm:web/ztcl/ztcl.mjs x fm:web/ztcl/ztcl-host.wasm x}
+test build-30 {panel 1: the files of the panel, the head of each page, the key ztcl, and the key wasm} -body {
+    set panel {fm:web/panel.js x fm:web/panel.tcl x fm:web/find.tcl x fm:web/panel.css x fm:web/ztcl/ztcl.mjs x fm:web/ztcl/ztcl-host.wasm x}
     fake::site [concat {docs/index.md "# Pad\n" z/ztcl.mjs x z/ztcl-host.wasm x} $panel]
     set r [fake::build "$site\npanel 1"]
     set z [fake::build "$site\npanel 1\nztcl z/"]
+    set w [fake::build "$site\npanel 1\nwasm play/"]
     fake::site { docs/index.md "# Pad\n" }
-    list [lrange [dict get $r copy] 2 end] [regexp -all -inline {<(?:script|link rel="stylesheet" href="../assets/panel)[^>]*>} [fake::out $r search/index.html]] \
-        [lrange [dict get $z copy] end-3 end] [fake::build "$site\npanel 1"]
-} -result {{fm:web/panel.js assets/panel.js fm:web/panel.tcl assets/panel.tcl fm:web/panel.css assets/panel.css fm:web/ztcl/ztcl.mjs assets/ztcl.mjs fm:web/ztcl/ztcl-host.wasm assets/ztcl-host.wasm} {{<link rel="stylesheet" href="../assets/panel.css">} {<script type="module" src="../assets/panel.js">}} {z/ztcl.mjs assets/ztcl.mjs z/ztcl-host.wasm assets/ztcl-host.wasm} {error: site.fm: the file fm:web/panel.css of the panel does not exist
+    list [lrange [dict get $r copy] 2 end] [regexp -all -inline {<(?:script|meta name="fm|link rel="stylesheet" href="../assets/panel)[^>]*>} [fake::out $r search/index.html]] \
+        [lrange [dict get $z copy] end-3 end] [lrange [dict get $w copy] 2 end] \
+        [regexp -inline {<meta name="fm-wasm"[^>]*>} [fake::out $w search/index.html]] [fake::build "$site\npanel 1"]
+} -result {{fm:web/panel.js assets/panel.js fm:web/panel.tcl assets/panel.tcl fm:web/find.tcl assets/find.tcl fm:web/panel.css assets/panel.css fm:web/ztcl/ztcl.mjs assets/ztcl.mjs fm:web/ztcl/ztcl-host.wasm assets/ztcl-host.wasm} {{<link rel="stylesheet" href="../assets/panel.css">} {<script type="module" src="../assets/panel.js">}} {z/ztcl.mjs assets/ztcl.mjs z/ztcl-host.wasm assets/ztcl-host.wasm} {fm:web/panel.js assets/panel.js fm:web/panel.tcl assets/panel.tcl fm:web/find.tcl assets/find.tcl fm:web/panel.css assets/panel.css} {{<meta name="fm-wasm" content="../play/">}} {error: site.fm: the file fm:web/find.tcl of the panel does not exist
+site.fm: the file fm:web/panel.css of the panel does not exist
 site.fm: the file fm:web/panel.js of the panel does not exist
 site.fm: the file fm:web/panel.tcl of the panel does not exist
 site.fm: the file fm:web/ztcl/ztcl-host.wasm of the panel does not exist

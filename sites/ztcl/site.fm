@@ -15,7 +15,9 @@ image   assets/social.png
 style   style
 pages   pages.fm
 search  1
-panel   js
+panel   1
+wasm    playground
+synonyms {regex regexp}
 reference docs/reference
 plugins {ztcl.tcl}
 allow   {file}

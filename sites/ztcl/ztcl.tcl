@@ -22,7 +22,10 @@
 # - nav: the commands of the reference in the menu;
 # - files: also pdf-pages.txt, the pages of the book ztcl.pdf;
 # - head: the scripts of a page;
-# - files: the redirects of old page paths.
+# - files: the redirects of old page paths;
+# - search: a short example of each command as the data of its entry;
+# - searchext: the preview of a command, with its example and the
+#   result, and a query hook for the clock.
 #
 # It runs in a safe interpreter with the capability file of site.fm, so
 # it reads the files of the ztcl checkout with fm::read and fm::files.
@@ -872,3 +875,56 @@ proc nav {page nav} { z::nav $page $nav }
 proc head {page} { z::head $page }
 proc files {} { z::files }
 proc page {page html} { z::page $page $html }
+proc search {index} { z::search $index }
+proc searchext {} { z::searchext }
+
+# The hook search: the data of the entry of each command and subcommand
+# is a short example of the reference (`ex` of legacy.json) with its
+# result, as "CODE => RESULT", for the preview of the panel.
+proc z::search {index} {
+    variable entries
+    set examples [dict create]
+    foreach e $entries {
+        foreach x [expr {[dict exists $e ex] ? [dict get $e ex] : {}}] {
+            set code [string trim [lindex [regexp -inline {^(.*?)(?: => .*)?$} $x] 1]]
+            if {$code eq "" || [string length $x] > 80 || [string first \n $x] >= 0} { continue }
+            set name [lindex [regexp -inline {^[^\s;]+(?: [a-z]+)?} $code] 0]
+            foreach n [list $name [lindex $name 0]] {
+                if {![dict exists $examples $n]} { dict set examples $n $x }
+            }
+        }
+    }
+    set out {}
+    foreach en [dict get $index entries] {
+        if {[dict get $en kind] in {command subcommand} && [dict get $en data] eq "" && [dict exists $examples [dict get $en title]]} {
+            dict set en data [dict get $examples [dict get $en title]]
+        }
+        lappend out $en
+    }
+    dict set index entries $out
+    return $index
+}
+
+# The hook searchext: the preview of a command shows its example and the
+# result, and a query hook sends phrases of the clock to the command
+# clock.
+proc z::searchext {} {
+    return [dict create script {
+namespace eval ztcl::search {}
+proc ztcl::search::query {q} {
+    regsub -nocase {^(current|the) (time|date)$|^(now|today|date)$} [string trim $q] clock
+}
+fm::find::hook query ztcl::search::query
+
+proc ztcl::search::preview {el r query} {
+    set x [dict get $r data]
+    if {$x eq ""} { return }
+    regexp {^(.*?)(?: => (.*))?$} $x -> code out
+    set pre [dom create pre]
+    dom text $pre [expr {$out eq "" ? $code : "$code\n→ $out"}]
+    dom append $el $pre
+}
+fm::panel::preview command ztcl::search::preview
+fm::panel::preview subcommand ztcl::search::preview
+}]
+}

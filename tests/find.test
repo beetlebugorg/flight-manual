@@ -1,0 +1,82 @@
+# The search engine of the panel (web/find.tcl) on an index of
+# lib/search.tcl, and the parts of web/panel.tcl with no dom.
+source [file join [file dirname [info script]] helpers.tcl]
+source [file join [file dirname [info script]] .. web find.tcl]
+source [file join [file dirname [info script]] .. web panel.tcl]
+
+proc findIndex {{synonyms {}} {hook ""}} {
+    set pages {
+        {page "" title Pad description {The launch pad.} body {<p>Fuel and lox.</p>} group {}}
+        {page guide/lists/ title {Sort a list} description {How to sort.} body {<h2 id="lsort">Use lsort</h2><p>The lsort command sorts a list. Sorting is fast.</p>} group Guides}
+        {page ref/lsort/ title lsort description {Sorts a list.} body {<p>Sort the list.</p>} group Reference usage {lsort ?-option ...? list}}
+        {page ref/list/ title list description {Makes a list.} body {<p>A list of words.</p>} group Reference usage {list ?arg ...?}}
+        {page ref/lset/ title lset description {Sets an element.} body {<p>An element of a list.</p>} group Reference usage {lset var index value}}
+        {page ref/ttk-combobox/ title ttk::combobox description {A field with a list.} body {<p>A combobox.</p>} group Reference usage {ttk::combobox path ?option value ...?}}
+        {page ref/wm/title/ title {wm title} description {Sets the title of a window.} body {<p>The title of a toplevel.</p>} group Reference usage {wm title window ?title?}}
+        {page notes/ title {Notes on lists} description {Lists in depth.} body {<p>Each list.</p>} group Guides/More}
+    }
+    fm::find::load [fm::search::index $pages {Commands Guides} {} {} $synonyms $hook]
+    fm::find::text [fm::search::plain $pages]
+}
+proc first {q} { dict get [lindex [fm::find::flat $q] 0] page }
+
+test find-1 {an exact command name is the first result} -body {
+    findIndex
+    list [first list] [first lsort] [first "wm title"] [first ttk::combobox]
+} -result {ref/list/ ref/lsort/ ref/wm/title/ ref/ttk-combobox/}
+
+test find-2 {a prefix while the reader types, and a space ends the word} -body {
+    findIndex
+    list [first lso] [first ttk::co] [llength [fm::find::find "pa "]]
+} -result {ref/lsort/ ref/ttk-combobox/ 0}
+
+test find-3 {a typo of one edit, and a swap of two letters} -body {
+    findIndex
+    list [first lsrot] [first combobx] [first comobox]
+} -result {ref/lsort/ ref/ttk-combobox/ ref/ttk-combobox/}
+
+test find-4 {stems, the name after a namespace, a title with no common words, and words in a name} -body {
+    findIndex
+    list [first sorting] [first combobox] [first "sort list"] [lsearch [lmap r [fm::find::flat sort] { dict get $r page }] ref/lsort/]
+} -result {ref/lsort/ ref/ttk-combobox/ guide/lists/ 0}
+
+test find-5 {the groups: Commands first, then Guides, then the rest} -body {
+    findIndex
+    dict keys [fm::find::groups [fm::find::find list]]
+} -result {Commands Guides Text}
+
+test find-6 {the snippet of the text of the page, with the match} -body {
+    findIndex
+    fm::find::snippet [lindex [fm::find::find "toplevel"] 0]
+} -result {{The title of a } toplevel .}
+
+test find-7 {synonyms of the site file, and the hook search adds an entry with data} -body {
+    proc addEntry {d} {
+        dict lappend d entries [dict create kind command page ref/check/ anchor "" title checkbutton line {checkbutton path} data {checkbutton .c}]
+        return $d
+    }
+    findIndex {checkbox checkbutton} addEntry
+    set r [lindex [fm::find::flat checkbox] 0]
+    list [dict get $r page] [dict get $r data]
+} -result {ref/check/ {checkbutton .c}}
+
+test find-8 {a hook rank gets each result with its score, and sets a new order} -body {
+    findIndex
+    proc lastFirst {q results} {
+        lmap r $results { dict set r score [expr {[dict get $r page] eq "ref/lset/" ? 9999 : [dict get $r score]}] }
+    }
+    fm::find::hook rank lastFirst
+    set p [first list]
+    dict set fm::find::hooks rank {}
+    set p
+} -result {ref/lset/}
+
+test find-9 {the stems of the build and of the panel agree} -body {
+    lmap w {sorting sorted sorts running matches entries list glass is} {
+        expr {[fm::search::stem $w] eq [fm::find::stem $w] ? [fm::find::stem $w] : "differ:$w"}
+    }
+} -result {sort sort sort run match entry list glass is}
+
+test find-10 {the query in a URL: UTF-8 bytes as %XX} -body {
+    fm::panel::urlencode "dict get é→"
+} -result {dict%20get%20%C3%A9%E2%86%92}

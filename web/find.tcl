@@ -1,0 +1,584 @@
+# SPDX-License-Identifier: MIT
+#
+# The search engine of a site, in Tcl, with no access to the host. The
+# panel of the search field (web/panel.tcl) runs it in the WebAssembly
+# build of ztcl, and tools/search-quality.tcl runs it with the `ztcl`
+# program. Both run the same code.
+#
+# `load` reads search.json (the format is at the top of lib/search.tcl),
+# and `text` reads search.txt, the plain text of each page on one line.
+# `find` gives the results of a query, best first.
+#
+# The words of a query. A word is a run of letters, digits, and "_", in
+# lower case. A query of more than one word drops the common English
+# words ("a", "the", "to"), so "sort a list" is "sort list". Each word
+# matches the words of the index in these forms, each with a weight:
+#
+#   exact     the same word                                    1.0
+#   synonym   a word of the key `synonyms` of the index        0.8
+#   stem      the same stem: "sorting" and "sorts" are "sort"  0.9
+#   prefix    a word that starts with it (the last word only,
+#             while the reader types)                          0.7
+#   typo      for a word of 4 letters or more with no exact
+#             match: an edit distance of 1, or of 2 for a word
+#             of 7 letters or more. A swap of two letters is
+#             one edit ("lsrot" is "lsort").                   0.6
+#   part      a word of a command name that has it ("sort" in
+#             "lsort"), for a word of 3 letters or more        0.5
+#
+# The score of an entry. Each word of the query must match the title of
+# the entry, its line, or (for a page) the text of its page. The score
+# adds:
+#
+#   1000  the title is the query (an exact name, such as "wm title");
+#    300  the title is one word, and the query is a typo of it;
+#    100  the title has the query as a phrase;
+#     60  times the mean weight of the words of the query in the title,
+#         when the title has each word;
+#     15  times the part of the words of the query in the line;
+#     10  times the BM25 score of the page of the entry, over its text,
+#         divided by the best BM25 score of the query;
+#      5  for a command or a subcommand.
+#
+# An entry with no word of the query in its title or line, but with each
+# word in the text of its page, goes to the group Text.
+#
+# The groups. A result is in the group of its kind: Commands (command and
+# subcommand), Guides, Options, Sections (headings), and Text. The group
+# of the best result goes first, so an exact command name is the first
+# result. `hook` adds a proc of a site: a hook `query` gets the query and
+# gives the query, and a hook `rank` gets the query and the results and
+# gives the results.
+
+package require ztcl::json
+
+namespace eval fm::find {
+    # The index: the pages, their lengths in words, the entries, the
+    # words of the title of each entry, the entries of each word of a
+    # title, the words of the index with their pages, the sorted words,
+    # the stems, the synonyms, and the text of each page.
+    variable pages {}
+    variable lens {}
+    variable avglen 1
+    variable entries {}
+    variable tokens {}
+    variable byToken {}
+    variable nameTokens {}
+    # The sorted words of the titles of the entries.
+    variable tkeys {}
+    variable words {}
+    variable keys {}
+    variable stems {}
+    variable synonyms {}
+    variable text {}
+    variable pageOf {}
+    variable common {}
+    # The words of the line of each entry, and the entry of each page.
+    variable lineTokens {}
+    variable pageEntry {}
+    # The caches: the decoded pages of each word, the expansions of each
+    # word of a query, and the words of the index by their first letter.
+    variable decoded {}
+    variable expanded {}
+    variable buckets {}
+    # The hooks of the site.
+    variable hooks {query {} rank {}}
+    # The words of a request that a page rarely has: a query with more
+    # words does not need them, but they add to the score.
+    variable soft {make create new add build get set show use using want need write widget command function}
+    variable stop {a an the to of in on for and or with how do i is it my by from as at be can what which}
+    variable groupOf {command Commands subcommand Commands guide Guides option Options heading Sections text Text}
+    variable order {Commands Guides Options Sections Text}
+    variable caps {Commands 6 Guides 4 Options 3 Sections 4 Text 3}
+}
+
+# The words of a text.
+proc fm::find::words {text} {
+    regexp -all -inline {\w{1,32}} [string tolower $text]
+}
+
+# The stem of a word: a short form for the English endings, so that
+# "sorting", "sorted", and "sorts" are "sort". lib/search.tcl has the same
+# rules.
+proc fm::find::stem {w} {
+    set n [string length $w]
+    if {$n <= 3} { return $w }
+    if {[regexp {^(.+[^aeiou])ies$} $w -> b]} { return ${b}y }
+    if {$n > 5 && [regexp {^(.+?)(ing|ed)$} $w -> b]} {
+        # A double letter at the end: "running" is "run".
+        if {[regexp {^(.*)([bdgklmnprt])\2$} $b -> c d]} { return $c$d }
+        return $b
+    }
+    if {[regexp {^(.+(?:ss|sh|ch|x|z))es$} $w -> b]} { return $b }
+    if {[regexp {^(.+[^su])s$} $w -> b]} { return $b }
+    return $w
+}
+
+# Adds the proc NAME to the hooks of KIND: query or rank.
+proc fm::find::hook {kind name} {
+    variable hooks
+    dict lappend hooks $kind $name
+}
+
+# Reads the text of search.json. Gives the count of the pages.
+proc fm::find::load {json} {
+    variable pages
+    variable lens
+    variable avglen
+    variable entries
+    variable tokens
+    variable byToken
+    variable nameTokens
+    variable words
+    variable keys
+    variable stems
+    variable synonyms
+    variable pageOf
+    variable common
+    variable lineTokens
+    variable pageEntry
+    variable decoded {}
+    variable expanded {}
+    variable buckets {}
+    set d [ztcl::json parse $json]
+    set pages {}
+    set pageOf {}
+    set n 0
+    foreach p [dict get $d pages] {
+        lassign $p path title desc g usage
+        lappend pages [list $path $title $desc $usage]
+        dict set pageOf $path $n
+        incr n
+    }
+    set lens [expr {[dict exists $d lens] ? [dict get $d lens] : [lrepeat $n 100]}]
+    set sum 0
+    foreach l $lens { incr sum $l }
+    set avglen [expr {$n ? max(1.0, double($sum) / $n) : 1.0}]
+    set kinds [dict get $d kinds]
+    set entries {}
+    set tokens {}
+    set byToken {}
+    set nameTokens {}
+    set lineTokens {}
+    set pageEntry {}
+    set i 0
+    foreach e [dict get $d entries] {
+        lassign $e k path anchor title line data
+        set kind [lindex $kinds $k]
+        if {$kind eq ""} { set kind guide }
+        set tw [words $title]
+        lappend entries [list $kind $path $anchor $title $line $data [string tolower [string trim $title]]]
+        lappend tokens $tw
+        lappend lineTokens [words $line]
+        if {$anchor eq "" && $kind ne "heading" && ![dict exists $pageEntry $path]} { dict set pageEntry $path $i }
+        foreach t [lsort -unique $tw] {
+            dict lappend byToken $t $i
+            if {$kind in {command subcommand}} { dict set nameTokens $t 1 }
+        }
+        incr i
+    }
+    set nameTokens [dict keys $nameTokens]
+    variable tkeys [lsort [dict keys $byToken]]
+    set words [dict get $d words]
+    set keys [dict keys $words]
+    set stems [expr {[dict exists $d stems] ? [dict get $d stems] : {}}]
+    set synonyms [expr {[dict exists $d synonyms] ? [dict get $d synonyms] : {}}]
+    set common {}
+    foreach w [dict get $d common] { dict set common $w 1 }
+    return $n
+}
+
+# Reads search.txt: the plain text of each page, one page on each line.
+proc fm::find::text {data} {
+    variable text
+    set text [split $data \n]
+}
+
+# The pages of the word W of the index: a dict of the page number and
+# the count of the word on the page.
+proc fm::find::postings {w} {
+    variable words
+    variable decoded
+    if {[dict exists $decoded $w]} { return [dict get $decoded $w] }
+    set out {}
+    if {[dict exists $words $w]} {
+        lassign [split [dict get $words $w] ";"] steps tfs
+        set n 0
+        set i 0
+        foreach s [split $steps ,] {
+            incr n [b36 $s]
+            set tf [string index $tfs $i]
+            dict set out $n [expr {$tf eq "" ? 1 : [b36 $tf]}]
+            incr i
+        }
+    }
+    dict set decoded $w $out
+    return $out
+}
+
+# A number in base 36.
+proc fm::find::b36 {s} {
+    set v 0
+    foreach c [split $s ""] {
+        set v [expr {$v * 36 + [string first $c 0123456789abcdefghijklmnopqrstuvwxyz]}]
+    }
+    return $v
+}
+
+# The edit distance of A and B, with a swap of two letters as one edit,
+# or MAX + 1 when it is more than MAX.
+proc fm::find::distance {a b max} {
+    set la [string length $a]
+    set lb [string length $b]
+    if {abs($la - $lb) > $max} { return [expr {$max + 1}] }
+    set prev2 {}
+    set prev {}
+    for {set j 0} {$j <= $lb} {incr j} { lappend prev $j }
+    for {set i 1} {$i <= $la} {incr i} {
+        set cur [list $i]
+        set ca [string index $a [expr {$i - 1}]]
+        set low $i
+        for {set j 1} {$j <= $lb} {incr j} {
+            set cb [string index $b [expr {$j - 1}]]
+            set cost [expr {$ca eq $cb ? 0 : 1}]
+            set v [expr {min([lindex $prev $j] + 1, [lindex $cur end] + 1, [lindex $prev [expr {$j - 1}]] + $cost)}]
+            if {$i > 1 && $j > 1 && $ca eq [string index $b [expr {$j - 2}]] && [string index $a [expr {$i - 2}]] eq $cb} {
+                set v [expr {min($v, [lindex $prev2 [expr {$j - 2}]] + 1)}]
+            }
+            lappend cur $v
+            if {$v < $low} { set low $v }
+        }
+        if {$low > $max} { return [expr {$max + 1}] }
+        set prev2 $prev
+        set prev $cur
+    }
+    return [lindex $prev end]
+}
+
+# The words of the index for the word W of a query: a dict of each word
+# and its weight. OPEN is 1 when W is the last word and the reader still
+# types it.
+proc fm::find::expand {w open} {
+    variable words
+    variable keys
+    variable stems
+    variable synonyms
+    variable expanded
+    variable buckets
+    variable nameTokens
+    variable common
+    variable byToken
+    set key $w/$open
+    if {[dict exists $expanded $key]} { return [dict get $expanded $key] }
+    set out {}
+    set exact [expr {[dict exists $words $w] || [dict exists $common $w] || [dict exists $byToken $w]}]
+    if {$exact} { dict set out $w 1.0 }
+    if {[dict exists $synonyms $w]} {
+        foreach s [dict get $synonyms $w] { if {![dict exists $out $s]} { dict set out $s 0.8 } }
+    }
+    set st [stem $w]
+    if {$st ne $w && [dict exists $words $st] && ![dict exists $out $st]} { dict set out $st 0.9 }
+    if {[dict exists $stems $st]} {
+        foreach s [dict get $stems $st] { if {![dict exists $out $s]} { dict set out $s 0.9 } }
+    }
+    if {$open} {
+        # A word of one or two letters: the words of the titles only. A
+        # longer word: the 16 words of the index with the most pages.
+        variable tkeys
+        set from [expr {[string length $w] < 3 ? $tkeys : $keys}]
+        set i [lsearch -sorted -bisect $from $w]
+        if {$i < 0 || [lindex $from $i] ne $w} { incr i }
+        set found {}
+        for {set c 0} {$i < [llength $from] && $c < 400} {incr i; incr c} {
+            set k [lindex $from $i]
+            if {[string first $w $k] != 0} { break }
+            if {![dict exists $out $k]} {
+                lappend found [list $k [expr {[dict exists $words $k] ? [string length [dict get $words $k]] : 0}]]
+            }
+        }
+        foreach kc [lrange [lsort -integer -decreasing -index 1 $found] 0 15] { dict set out [lindex $kc 0] 0.7 }
+        # The words of the titles that start with W count too.
+        if {$from ne $tkeys} {
+            set i [lsearch -sorted -bisect $tkeys $w]
+            if {$i < 0 || [lindex $tkeys $i] ne $w} { incr i }
+            for {set c 0} {$i < [llength $tkeys] && $c < 16} {incr i; incr c} {
+                set k [lindex $tkeys $i]
+                if {[string first $w $k] != 0} { break }
+                if {![dict exists $out $k]} { dict set out $k 0.7 }
+            }
+        }
+    }
+    set n [string length $w]
+    if {!$exact && $n >= 4 && [dict size $out] < 3} {
+        set max [expr {$n >= 7 ? 2 : 1}]
+        # The typos of the words of the titles: the names that a reader
+        # types.
+        if {![dict size $buckets]} {
+            foreach k [dict keys $byToken] {
+                dict lappend buckets [string index $k 0] $k
+            }
+        }
+        # A typo is rarely in the first letter, or it is a swap of the
+        # first two letters.
+        set cands {}
+        foreach c [lsort -unique [list [string index $w 0] [string index $w 1]]] {
+            if {[dict exists $buckets $c]} { lappend cands {*}[dict get $buckets $c] }
+        }
+        foreach k $cands {
+            if {abs([string length $k] - $n) > $max || [dict exists $out $k]} { continue }
+            set d [distance $w $k $max]
+            if {$d <= $max} { dict set out $k [expr {$d == 1 ? 0.6 : 0.45}] }
+        }
+    }
+    if {$n >= 3} {
+        foreach part [lsort -unique [list $w $st]] {
+            if {[string length $part] < 3} { continue }
+            foreach t $nameTokens {
+                if {$t ne $part && [string first $part $t] >= 0 && ![dict exists $out $t]} { dict set out $t 0.5 }
+            }
+        }
+    }
+    dict set expanded $key $out
+    return $out
+}
+
+# The best weight of the words LIST in the expansions EXP, or 0.
+proc fm::find::best {list exp} {
+    set b 0
+    foreach t $list {
+        if {[dict exists $exp $t]} {
+            set v [dict get $exp $t]
+            if {$v > $b} { set b $v }
+        }
+    }
+    return $b
+}
+
+# The results of QUERY, best first: a list of dicts with the keys kind,
+# group, page, anchor, title, line, data, score, entry, and terms (the
+# words of the index that matched, for the snippet).
+proc fm::find::find {query {limit 20}} {
+    variable hooks
+    variable entries
+    variable tokens
+    variable byToken
+    variable pages
+    variable pageOf
+    variable lens
+    variable avglen
+    variable stop
+    variable soft
+    variable groupOf
+    variable lineTokens
+    variable pageEntry
+    foreach h [dict get $hooks query] { set query [$h $query] }
+    set q [string trim [regsub -all {\s+} [string tolower $query] " "]]
+    set qs [words $q]
+    if {![llength $qs] || [string length $q] < 2} { return {} }
+    set kept [lmap w $qs { expr {$w in $stop ? [continue] : $w} }]
+    if {[llength $kept]} { set qs $kept }
+    set open [expr {![regexp {\s$} $query]}]
+    set last [expr {[llength $qs] - 1}]
+    # The soft words of the query, when it has other words.
+    set opt [lmap w $qs { expr {$w in $soft ? 1 : 0} }]
+    if {[lsearch -exact $opt 0] < 0} { set opt [lrepeat [llength $qs] 0] }
+    set qn [join [lmap w $qs o $opt { expr {$o ? [continue] : $w} }] " "]
+    set glued [string map {" " ""} $qn]
+    # The expansions of each word, the BM25 score of each page for each
+    # word, and the pages that have each word.
+    variable common
+    set exps {}
+    set npages [llength $pages]
+    set bm {}
+    set i 0
+    foreach w $qs {
+        set exp [expand $w [expr {$open && $i == $last}]]
+        lappend exps $exp
+        set score {}
+        dict for {k wt} $exp {
+            set post [postings $k]
+            set df [dict size $post]
+            if {!$df} { continue }
+            set idf [expr {log(1.0 + ($npages - $df + 0.5) / ($df + 0.5))}]
+            dict for {n tf} $post {
+                set len [lindex $lens $n]
+                set s [expr {$wt * $idf * $tf * 2.2 / ($tf + 1.2 * (0.25 + 0.75 * $len / $avglen))}]
+                if {![dict exists $score $n] || [dict get $score $n] < $s} { dict set score $n $s }
+            }
+        }
+        # A common word is on most pages: it does not limit the pages.
+        if {![dict size $score] && [dict exists $common $w]} { set score * }
+        if {[lindex $opt $i]} { set score * }
+        lappend bm $score
+        incr i
+    }
+    set bm [lsearch -all -inline -not -exact $bm *]
+    # The pages with each word, and their BM25 score.
+    set pageScore {}
+    set first [expr {[llength $bm] ? [lindex $bm 0] : {}}]
+    dict for {n s} $first {
+        set total $s
+        foreach other [lrange $bm 1 end] {
+            if {![dict exists $other $n]} { set total -1; break }
+            set total [expr {$total + [dict get $other $n]}]
+        }
+        if {$total >= 0} { dict set pageScore $n $total }
+    }
+    # The 150 best pages only.
+    if {[dict size $pageScore] > 150} {
+        set pageScore [dict create {*}[concat {*}[lrange [lsort -real -decreasing -stride 2 -index 1 $pageScore] 0 299]]]
+    }
+    set top 0.0
+    dict for {n s} $pageScore { if {$s > $top} { set top $s } }
+    # The candidate entries: the entries with a word of the query in the
+    # title, and the entry of each page of pageScore.
+    set cands {}
+    foreach exp $exps {
+        dict for {k -} $exp {
+            if {[dict exists $byToken $k]} { foreach e [dict get $byToken $k] { dict set cands $e 1 } }
+        }
+    }
+    foreach n [dict keys $pageScore] {
+        set path [lindex $pages $n 0]
+        if {[dict exists $pageEntry $path]} { dict set cands [dict get $pageEntry $path] 1 }
+    }
+    set nq [llength $qs]
+    set rows {}
+    foreach e [dict keys $cands] {
+        lassign [lindex $entries $e] kind path anchor title line data lt
+        set tw [lindex $tokens $e]
+        set lw [lindex $lineTokens $e]
+        set tsum 0.0
+        set tall 1
+        set lhit 0
+        set any 1
+        set hit 0
+        set terms {}
+        foreach exp $exps o $opt {
+            set bt [best $tw $exp]
+            set bl [best $lw $exp]
+            if {$bt > 0} { set tsum [expr {$tsum + $bt}] } elseif {!$o} { set tall 0 }
+            if {$bl > 0} { incr lhit }
+            if {$bt == 0 && $bl == 0} { if {!$o} { set any 0 } } else { incr hit }
+        }
+        set n [expr {[dict exists $pageOf $path] ? [dict get $pageOf $path] : -1}]
+        set pageLevel [expr {$anchor eq "" && $kind ne "heading"}]
+        set ps [expr {$pageLevel && [dict exists $pageScore $n] ? [dict get $pageScore $n] : 0.0}]
+        if {!$any && $ps == 0} { continue }
+        set score 0.0
+        # The title is the query, also with no common words ("The JIT"
+        # for "jit"), or the query with no spaces ("tree view").
+        set tn [join [lmap w $tw { expr {$w in $stop ? [continue] : $w} }] " "]
+        set tail [string map {" " ""} [regsub {^.*::} $lt ""]]
+        if {$lt eq $q} {
+            set score [expr {$score + ($kind eq "heading" ? 450 : 2000)}]
+        } elseif {$tn eq $qn || ($nq > 1 && $tail eq $glued)} {
+            set score [expr {$score + ($kind eq "heading" ? 400 : 1000)}]
+        }
+        # The name after a namespace is the query: "json" is ztcl::json.
+        if {$lt ne $q && [string match *::$q $lt]} { set score [expr {$score + 500}] }
+        # The name of a command is a word of the query: "read" of "read a
+        # file".
+        if {$nq > 1 && $kind in {command subcommand} && $lt in $qs} { set score [expr {$score + 200}] }
+        if {[llength $tw] == 1 && $tall && $nq == 1 && $tsum <= 0.6 && $tsum >= 0.45 && [string length [lindex $qs 0]] >= 4} {
+            set score [expr {$score + 300}]
+        }
+        if {$lt ne $q && [string first $q $lt] >= 0} { set score [expr {$score + 100}] }
+        set score [expr {$score + ($tall ? 60.0 : 40.0) * $tsum / $nq}]
+        set score [expr {$score + 15.0 * $lhit / $nq}]
+        # Each word in the title or the line: "sort a list" and lsort,
+        # whose line is "lsort ?OPTION ...? LIST".
+        if {$any && $nq > 1} { set score [expr {$score + 20}] }
+        if {$top > 0} { set score [expr {$score + 10.0 * $ps / $top}] }
+        if {$kind in {command subcommand}} { set score [expr {$score + 5}] }
+        # An option comes after a command, unless the query names an option.
+        if {$kind eq "option" && [string first - $q] < 0} { set score [expr {$score - 15}] }
+        set score [expr {$score - min([string length $lt], 40) / 20.0}]
+        set group [dict get $groupOf [expr {[dict exists $groupOf $kind] ? $kind : "guide"}]]
+        if {!$hit} { set group Text }
+        lappend rows [list $score $e $kind $group $path $anchor $title $line $data]
+    }
+    set rows [lsort -real -decreasing -index 0 [lsort -integer -index 1 $rows]]
+    set out {}
+    set seen {}
+    set terms {}
+    foreach exp $exps { lappend terms {*}[dict keys $exp] }
+    foreach r $rows {
+        lassign $r score e kind group path anchor title line data
+        set key $path#$anchor|$title
+        if {[dict exists $seen $key]} { continue }
+        dict set seen $key 1
+        lappend out [dict create kind $kind group $group page $path anchor $anchor title $title \
+            line $line data $data score $score entry $e terms $terms]
+    }
+    # A hook `rank` gets each candidate with its score, and gives the
+    # results in a new order, with new scores.
+    if {[llength [dict get $hooks rank]]} {
+        foreach h [dict get $hooks rank] { set out [$h $query $out] }
+        set out [lsort -decreasing -command fm::find::byScore $out]
+    }
+    return [lrange $out 0 [expr {$limit * 3 - 1}]]
+}
+
+proc fm::find::byScore {a b} {
+    expr {[dict get $a score] < [dict get $b score] ? -1 : [dict get $a score] > [dict get $b score] ? 1 : 0}
+}
+
+# The results of `find` in their groups, at most the cap of each group:
+# a list of a group name and its results. The group of the best result
+# goes first.
+proc fm::find::groups {results} {
+    variable order
+    variable caps
+    set by {}
+    foreach r $results {
+        set g [dict get $r group]
+        if {[dict exists $by $g] && [llength [dict get $by $g]] >= [expr {[dict exists $caps $g] ? [dict get $caps $g] : 4}]} { continue }
+        dict lappend by $g $r
+    }
+    set names [concat $order [lmap g [dict keys $by] { expr {$g in $order ? [continue] : $g} }]]
+    if {[llength $results]} {
+        set g [dict get [lindex $results 0] group]
+        set names [linsert [lsearch -all -inline -not -exact $names $g] 0 $g]
+    }
+    set out {}
+    foreach g $names {
+        if {[dict exists $by $g]} { lappend out $g [dict get $by $g] }
+    }
+    return $out
+}
+
+# The results of `groups` in the order of the view: the first result of
+# the view is the first of this list.
+proc fm::find::flat {query {limit 20}} {
+    set out {}
+    foreach {g rs} [groups [find $query $limit]] { lappend out {*}$rs }
+    return $out
+}
+
+# A snippet of the text of the page of the result R: a list of the text
+# before the match, the match, and the text after it. The line of the
+# result when the page has no text or no match.
+proc fm::find::snippet {r {width 90}} {
+    variable text
+    variable pageOf
+    set path [dict get $r page]
+    set body ""
+    if {[dict exists $pageOf $path]} { set body [lindex $text [dict get $pageOf $path]] }
+    set at -1
+    if {$body ne ""} {
+        set lower [string tolower $body]
+        foreach t [dict get $r terms] {
+            if {[regexp -indices -- "\\m[regsub -all {\W} $t {\\&}]\\M" $lower m] && ($at < 0 || [lindex $m 0] < $at)} {
+                lassign $m at end
+            }
+        }
+    }
+    if {$at < 0} { return [list [dict get $r line] "" ""] }
+    set from [expr {max(0, $at - $width / 3)}]
+    set pre [string range $body $from [expr {$at - 1}]]
+    if {$from > 0} { set pre "…[regsub {^\S*\s} $pre {}]" }
+    set post [string range $body [expr {$end + 1}] [expr {$end + $width}]]
+    if {$end + $width < [string length $body]} { set post "[regsub {\s\S*$} $post {}]…" }
+    list $pre [string range $body $at $end] $post
+}
