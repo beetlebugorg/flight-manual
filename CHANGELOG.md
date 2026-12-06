@@ -4,6 +4,7 @@
 
 The first version: a docs site from a folder of Markdown files.
 
+- The menu of the beetlebug projects comes from one source: each page of the style `beetlebug`, of the docs site, and of the ztcl and ztk sites loads `https://beetlebug.org/kit/menu.js`, which puts `menu.html` of the site kit in the menu. The header keeps a short menu, the home link and the link of the site, for a page with no script. A new project goes in the menu of all sites with no change here.
 - The drop-down of the search field in JavaScript (`panel js`): a wide field at the center of the top bar, results in groups while the reader types (Commands, Guides, Options, Sections, Text), an exact command name first, the keys `/`, Ctrl+K, Cmd+K, Up, Down, Enter, and Escape, and a button that opens the field on a phone. The index loads on the first focus. The ztcl site turns it on, with the entries of its command reference.
 - The sizes of the beetlebug sites: the style `beetlebug` and the docs site take the frame, the side margin, the width of the text, the body text, and the headings from the size properties of the site kit (`--wrap`, `--gutter`, `--measure`, `--fs-body`, `--fs-h1` and the others). A click from another beetlebug site moves nothing. `style/site/sizes.css` sets them on the docs site, after the colors.
 - The hook `page` of a plugin: it changes the whole HTML of a page, after the templates. The ztcl site uses it to mark the link Reference in the header of the pages of the command reference.
