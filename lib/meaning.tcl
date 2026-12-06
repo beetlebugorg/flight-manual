@@ -30,9 +30,11 @@
 # of the negative samples: r is the count of pairs of each token, p the
 # unigram distribution to the power 0.75, and k the count of negative
 # samples of each pair. The gradients of W and C are (∂L/∂S)·C and
-# (∂L/∂S)ᵀ·W, and Adam does each step. The commands of ztcl::tensor
-# compute each step in a fixed order, and the start values come from
-# randn with a fixed seed, so two builds give the same bits. The vector
+# (∂L/∂S)ᵀ·W (`tmatmul`, with no transpose of the V×V matrix), and Adam
+# (`ztcl::tensor update`) does each step. The commands of ztcl::tensor
+# compute each step in a fixed order, on each count of threads, and the
+# start values come from randn with a fixed seed, so two builds give the
+# same bits. The vector
 # of a token is W + C, at the length 1.
 #
 # The entries. `model` learns a vector for each page entry of
@@ -279,26 +281,19 @@ proc fm::meaning::train {chunks opts} {
     set P [$T of [lmap x $p { expr {$x / $ps} }] -shape [list 1 $V]]
     set R [$T of [lmap x $rsum { expr {$x * $neg} }] -shape [list $V 1]]
     set A [$T add $X [$T matmul $R $P]]
-    # Adam on W and C.
+    # Adam on W and C. The gradient of the objective is X - A·σ(W·Cᵀ):
+    # the optimizer takes its negative, A·σ(W·Cᵀ) - X, and goes down.
     set W [$T randn [list $V $dims] -seed $seed -std [expr {0.5 / $dims}]]
     set C [$T randn [list $V $dims] -seed [expr {$seed + 1}] -std [expr {0.5 / $dims}]]
-    set mW [$T zeros [list $V $dims]]; set vW $mW; set mC $mW; set vC $mW
-    set b1 0.9; set b2 0.999
+    set opt [$T optimizer adam -lr $rate]
     for {set s 1} {$s <= $steps} {incr s} {
-        set G [$T sigmoid [$T linear $W $C]]
-        set G [$T sub $X [$T mul $A $G]]
-        set gW [$T matmul $G $C]
-        # Gᵀ·W as (Wᵀ·G)ᵀ, with no transpose of the V×V matrix.
-        set gC [$T transpose [$T matmul [$T transpose $W] $G]]
+        set G [$T sub [$T mul $A [$T sigmoid [$T linear $W $C]]] $X]
+        # Gᵀ·W with no transpose of the V×V matrix.
+        set grads [dict create W [$T matmul $G $C] C [$T tmatmul $G $W]]
         unset G
-        set c1 [expr {$rate / (1.0 - pow($b1, $s))}]
-        set c2 [expr {1.0 / (1.0 - pow($b2, $s))}]
-        foreach {P_ g m v} {W gW mW vW C gC mC vC} {
-            set $m [$T axpby $b1 [set $m] [expr {1 - $b1}] [set $g]]
-            set $v [$T axpby $b2 [set $v] [expr {1 - $b2}] [$T square [set $g]]]
-            set step [$T div [$T mul [set $m] $c1] [$T add [$T sqrt [$T mul [set $v] $c2]] 1e-8]]
-            set $P_ [$T add [set $P_] $step]
-        }
+        lassign [$T update $opt [dict create W $W C $C] $grads] opt ps
+        set W [dict get $ps W]
+        set C [dict get $ps C]
     }
     set E [unit [$T add $W $C]]
     set nch [llength $chunks]
@@ -510,45 +505,6 @@ proc fm::meaning::pool {E lists {ids {}} {ws {}}} {
         lappend out [pool $E {} $ids $ws]
     }
     $T concat {*}$out
-}
-
-# The gradient of the rows of E from the gradient R {count dims} of the
-# rows of `pool` with IDS and WS of `pad`: row t gets the sum of w·R[b]
-# for each place of the token t in the list b. The places go in the
-# order of their tokens; a running sum of the rows and the difference at
-# the end of each token give the sums with no scatter, and a `gather`
-# puts them at their rows, with a zero row for each other token.
-proc fm::meaning::spread {R ids ws V} {
-    set T ::ztcl::tensor
-    set L 32
-    set dims [lindex [$T shape $R] 1]
-    set order [lsort -integer -indices $ids]
-    set rows {}
-    set wo {}
-    set ends {}
-    set uniq {}
-    set prev -1
-    set i 0
-    foreach k $order {
-        set t [lindex $ids $k]
-        if {$t != $prev && $prev >= 0} { lappend ends [expr {$i - 1}]; lappend uniq $prev }
-        set prev $t
-        lappend rows [expr {$k / $L}]
-        lappend wo [lindex $ws $k]
-        incr i
-    }
-    lappend ends [expr {$i - 1}]
-    lappend uniq $prev
-    set C [$T mul [$T gather $R $rows] [$T of $wo -shape [list [llength $wo] 1]]]
-    set S [$T transpose [$T cumsum [$T transpose $C]]]
-    set at [$T gather $S $ends]
-    set before [$T concat [$T zeros [list 1 $dims]] [$T rows $at 0 [expr {[llength $ends] - 2}]]]
-    if {[llength $ends] == 1} { set before [$T zeros [list 1 $dims]] }
-    set sums [$T concat [$T sub $at $before] [$T zeros [list 1 $dims]]]
-    set map [lrepeat $V [llength $uniq]]
-    set j 0
-    foreach t $uniq { lset map $t $j; incr j }
-    $T gather $sums $map
 }
 
 # The sentences of the HTML of a page: the text of each chunk, split
@@ -777,7 +733,9 @@ proc fm::meaning::misspell {name n} {
 # are one more. The loss is the cross-entropy of the softmax of the
 # scores over all entries, at the scale `sharp`, with Adam on U and M,
 # in batches of `batch` sentences in the order of `perm` with the seed.
-# Each tenth sentence of a page is held out, and the counts give the
+# Each batch runs on a tape of ztcl::tensor, which gives the gradients:
+# `xent` is the loss, and the gradient of the token vectors goes to
+# their rows by `ungather`. Each tenth sentence of a page is held out, and the counts give the
 # part of them with the right entry first.
 proc fm::meaning::model {d model pages o {docs {}}} {
     set T ::ztcl::tensor
@@ -862,64 +820,45 @@ proc fm::meaning::model {d model pages o {docs {}}} {
         set W1 [$T randn [list $dims $enc] -seed [expr {[dict get $o seed] + 8}] -std [expr {1.0 / sqrt($dims)}]]
         set b1 [$T zeros [list 1 $enc]]
         set W2 [$T zeros [list $enc $dims]]
-        set mW1 [$T zeros [list $dims $enc]]; set vW1 $mW1
-        set mb1 [$T zeros [list 1 $enc]]; set vb1 $mb1
-        set mW2 [$T zeros [list $enc $dims]]; set vW2 $mW2
     }
-    set VE [lindex [$T shape $E] 0]
     set X [lmap x $train { lindex $x 1 }]
     set Y [lmap x $train { lindex $x 0 }]
     set ns [llength $Y]
     set B [dict get $o batch]
-    set mU [$T zeros [list $N $dims]]; set vU $mU
-    set mM [$T zeros [list $dims $dims]]; set vM $mM
-    set mE [$T zeros [list $VE $dims]]; set vE $mE
-    # With tune 0 the token vectors stay as they are.
+    # The weights that train. With tune 0 the token vectors stay as they
+    # are.
     set tune [dict get $o tune]
-    set rate [dict get $o srate]
-    set step 0
+    set P [dict create U $U M $M]
+    if {$enc} { dict set P W1 $W1; dict set P b1 $b1; dict set P W2 $W2 }
+    if {$tune} { dict set P E $E }
+    set opt [$T optimizer adam -lr [dict get $o srate]]
+    set S [$T full {1 1} $sharp]
     for {set ep 0} {$ep < [dict get $o epochs]} {incr ep} {
         set order [$T flat [$T perm $ns [expr {[dict get $o seed] + $ep}]]]
         for {set at 0} {$at < $ns} {incr at $B} {
             set idx [lrange $order $at [expr {$at + $B - 1}]]
             lassign [pad [lmap i $idx { lindex $X $i }]] ids ws
-            set q [pool $E {} $ids $ws]
-            set Q [$T matmul $q $M]
+            set t [$T tape]
+            set p [$t params $P]
+            # The rows of `pool`, on the tape: the gradient of E is the
+            # sum of the gradients of its rows, by `ungather`.
+            set Et [expr {$tune ? [dict get $p E] : [$t const $E]}]
+            set n [llength $idx]
+            set G [$t mul [$t gather $Et $ids] [$t const [$T of $ws -shape [list [llength $ws] 1]]]]
+            set q [$t sum [$t reshape $G [list $n 32 $dims]] -axis 1]
+            set Q [$t matmul $q [dict get $p M]]
             if {$enc} {
-                set A [$T add [$T matmul $q $W1] $b1]
-                set Hd [$T relu $A]
-                set Q [$T add $Q [$T matmul $Hd $W2]]
+                set Hd [$t relu [$t add [$t matmul $q [dict get $p W1]] [dict get $p b1]]]
+                set Q [$t add $Q [$t matmul $Hd [dict get $p W2]]]
             }
             set y [lmap i $idx { lindex $Y $i }]
-            set P [$T softmax [$T mul [$T linear $Q $U] $sharp]]
-            set G [$T mul [$T sub $P [$T onehot $y $N f32]] [expr {double($sharp) / [llength $idx]}]]
-            set GU [$T matmul $G $U]
-            set gU [$T matmul [$T transpose $G] $Q]
-            set gM [$T matmul [$T transpose $q] $GU]
-            set gx [$T linear $GU $M]
-            set params {U gU mU vU M gM mM vM}
-            if {$enc} {
-                set gW2 [$T matmul [$T transpose $Hd] $GU]
-                set gA [$T mul [$T linear $GU $W2] [$T step $A]]
-                set gW1 [$T matmul [$T transpose $q] $gA]
-                set gb1 [$T sum $gA -axis 0 -keepdims]
-                set gx [$T add $gx [$T linear $gA $W1]]
-                lappend params W1 gW1 mW1 vW1 b1 gb1 mb1 vb1 W2 gW2 mW2 vW2
-            }
-            if {$tune} {
-                set gE [spread $gx $ids $ws $VE]
-                lappend params E gE mE vE
-            }
-            incr step
-            set c1 [expr {$rate / (1.0 - pow(0.9, $step))}]
-            set c2 [expr {1.0 / (1.0 - pow(0.999, $step))}]
-            foreach {P_ g m v} $params {
-                set $m [$T axpby 0.9 [set $m] 0.1 [set $g]]
-                set $v [$T axpby 0.999 [set $v] 0.001 [$T square [set $g]]]
-                set $P_ [$T sub [set $P_] [$T div [$T mul [set $m] $c1] [$T add [$T sqrt [$T mul [set $v] $c2]] 1e-8]]]
-            }
+            set l [$t xent [$t mul [$t linear $Q [dict get $p U]] [$t const $S]] $y]
+            $t backward $l
+            lassign [$T update $opt $P [$t grads $p]] opt P
+            $t destroy
         }
     }
+    dict with P {}
     # The part of the held-out sentences with the right entry first.
     set right 0
     if {[llength $hold]} {
