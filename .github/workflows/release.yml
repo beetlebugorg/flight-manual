@@ -26,6 +26,7 @@ jobs:
       - name: Test
         run: |
           ztcl test
+          ztcl build
           tests/examples.sh
           node tests/search.test.mjs
       # The version of the program is the version of the tag, and the
