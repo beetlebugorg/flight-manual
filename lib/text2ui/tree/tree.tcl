@@ -18,7 +18,7 @@
 # t2t::build turns a list of mentions into a tree, or gives an error.
 
 namespace eval t2t {
-    variable keyOrder {-t -place -align -orient}
+    variable keyOrder {-t -place -align -orient -o}
     variable defaults {-place start -align left -orient h}
     # The kinds whose children are a column, a row, or have their own
     # layout.
@@ -57,6 +57,8 @@ proc t2t::make {kind opts kids} {
         if {![dict exists $opts $k]} continue
         set v [dict get $opts $k]
         if {$v eq "" || ([dict exists $defaults $k] && [dict get $defaults $k] eq $v)} continue
+        # The widget options, in the order of their names.
+        if {$k eq "-o"} {set v [lsort -stride 2 -index 0 $v]}
         lappend n $k $v
     }
     concat $n $kids
@@ -85,12 +87,28 @@ proc t2t::canon {node} {
             set c [make $ik $io $ic]
             lassign [parts $c] ck co cc
         }
+        # A labeled scale, spinbox, or progress bar outside a form is a
+        # form of one row.
+        if {$ck in {scale spinbox progressbar} && $kind ne "form" && [dict exists $co -t]} {
+            set wo $co
+            dict unset wo -place
+            set fo {}
+            if {[dict exists $co -place]} {dict set fo -place [dict get $co -place]}
+            set c [make form $fo [list [make $ck $wo $cc]]]
+            lassign [parts $c] ck co cc
+        }
         # A col with no place in a column is its children.
         if {$ck eq "col" && $kind in {window col group tab} && ![dict exists $co -place]} {
             lappend out {*}$cc
             continue
         }
         lappend out $c
+    }
+    # The menu bar is the first child of the window.
+    if {$kind eq "window"} {
+        set mb {}; set rest {}
+        foreach c $out {if {[lindex $c 0] eq "menubar"} {lappend mb $c} else {lappend rest $c}}
+        set out [concat $mb $rest]
     }
     # The nodes at the end go after the others.
     if {$kind ni {tabs menubar menu form split}} {
@@ -143,7 +161,7 @@ proc t2t::title {s} {
 proc t2t::build {mentions} {
     variable impliedKind; variable titled
     # The nodes: id -> {kind t place mention kids}. Node 0 is the window.
-    set N [dict create 0 [dict create kind window t "" place {} mention "" kids {}]]
+    set N [dict create 0 [dict create kind window mkind window t "" place {} mention "" kids {}]]
     set next 1
     set byId {}
     foreach m $mentions {dict set byId [dict get $m id] $m}
@@ -182,11 +200,12 @@ proc t2t::build {mentions} {
                 form - col - row - split - tabs - menubar - toolbar - buttons {
                     set t ""
                     if {[llength $texts]} {
-                        if {$kind ne "form"} {error "a text for $kind"}
+                        if {$kind ni {form tabs menubar toolbar buttons}} {error "a text for $kind"}
                         set t [title [lindex $texts 0]]
                     }
                     set k [expr {$kind eq "form" ? "col" : $kind}]
                     set n [expr {max($count, 1)}]
+                    if {$kind ne "form"} {set t ""}
                     if {$kind eq "form" && $t ne "" && $pnode == 0 && $rootTitle eq ""} {
                         set rootTitle $t
                         set t ""
@@ -194,8 +213,18 @@ proc t2t::build {mentions} {
                         set k group
                     }
                     for {set i 0} {$i < $n} {incr i} {
-                        dict set N $next [dict create kind $k t $t place [dict get $m place] mention [dict get $m id] kids {}]
+                        dict set N $next [dict create kind $k mkind $kind t $t place [dict get $m place] mention [dict get $m id] kids {} o [mentionOptions $m $k]]
                         lappend ids $next; incr next
+                    }
+                    # The texts of tabs, a menu bar, a toolbar, or a bar
+                    # name its children: "tabs General and Advanced".
+                    if {[dict exists $impliedKind $kind] && $kind in {tabs menubar toolbar buttons}} {
+                        set ck [dict get $impliedKind $kind]
+                        foreach tx $texts {
+                            dict set N $next [dict create kind $ck mkind $ck t [title $tx] place {} mention [dict get $m id]:t kids {}]
+                            dict with N [lindex $ids 0] {lappend kids $next}
+                            incr next
+                        }
                     }
                 }
                 default {
@@ -205,8 +234,9 @@ proc t2t::build {mentions} {
                         set t [title $t]
                         set k $kind
                         if {$k eq "entry" && [regexp -nocase {\m(password|passphrase|pin)\M} $t]} {set k password}
+                        if {$k eq "password" && $t eq ""} {set t Password}
                         if {$kind in {separator} && $t ne ""} {error "a text for a separator"}
-                        dict set N $next [dict create kind $k t $t place [dict get $m place] mention [dict get $m id] kids {}]
+                        dict set N $next [dict create kind $k mkind $kind t $t place [dict get $m place] mention [dict get $m id] kids {} o [mentionOptions $m $k]]
                         lappend ids $next; incr next
                     }
                 }
@@ -244,6 +274,17 @@ proc t2t::build {mentions} {
     canon [layout $N 0]
 }
 
+# The widget options of a mention for a node of kind k: the dict opts of
+# the plan, and the read of the option words (optToks) of a request.
+proc t2t::mentionOptions {m k} {
+    set o [t2t::dget $m opts {}]
+    foreach toks [t2t::dget $m optToks {}] {
+        lassign [t2t::opt::read $k $toks] name v
+        dict set o $name $v
+    }
+    return $o
+}
+
 # The node of the parent of a mention: 0 for the window, "wait" when the
 # parent has no node yet, "" for none.
 proc t2t::resolveParent {N nodesOf pid} {
@@ -252,6 +293,17 @@ proc t2t::resolveParent {N nodesOf pid} {
         set want [string tolower [lindex $pid 1]]
         dict for {id n} $N {
             if {[string tolower [dict get $n t]] eq $want && [isContainer [dict get $n kind]]} {return $id}
+        }
+        # A reference by a kind: "the toolbar" is the last node of that
+        # kind, or of a mention of that kind.
+        set k [kindOf [regsub {^(the|that|this) } $want ""]]
+        if {$k ne ""} {
+            set found ""
+            dict for {id n} $N {
+                if {[dict get $n kind] eq $k || [dict get $n mkind] eq $k} {set found $id}
+            }
+            if {$k eq "window"} {return 0}
+            if {$found ne ""} {return $found}
         }
         return wait
     }
@@ -267,7 +319,7 @@ proc t2t::wrapIn {Nv nextv pnode kind key} {
         if {[dict get $N $c kind] eq $kind && [dict get $N $c mention] eq "wrap:$key"} {return $c}
     }
     set id $next; incr next
-    dict set N $id [dict create kind $kind t "" place {} mention "wrap:$key" kids {}]
+    dict set N $id [dict create kind $kind mkind $kind t "" place {} mention "wrap:$key" kids {}]
     dict with N $pnode {lappend kids $id}
     return $id
 }
@@ -283,7 +335,7 @@ proc t2t::layout {N id} {
     set byMention {}
     foreach c [dict get $n kids] {
         set cn [dict get $N $c]
-        if {[dict get $cn kind] eq "button" && !$inRow && $kind ni {menubar menu tabs}} {
+        if {!$inRow && $kind ni {menubar menu tabs split} && ![isContainer [dict get $cn kind]]} {
             dict lappend byMention [dict get $cn mention] $c
         }
     }
@@ -292,18 +344,26 @@ proc t2t::layout {N id} {
         if {$c in $done} continue
         set cn [dict get $N $c]
         set mid [dict get $cn mention]
-        if {[dict get $cn kind] eq "button" && [dict exists $byMention $mid] && [llength [dict get $byMention $mid]] > 1} {
-            set group [dict get $byMention $mid]
+        set place [dict get $cn place]
+        set group {}
+        if {[dict exists $byMention $mid]} {set group [dict get $byMention $mid]}
+        set side [expr {("left" in $place || "right" in $place) && "top" ni $place && "bottom" ni $place}]
+        if {[llength $group] > 1 && $side} {
+            # The nodes of one mention on a side: a column at that side.
             lappend done {*}$group
-            set bar [list buttons]
-            foreach b $group {
-                set bn [dict get $N $b]
-                lappend bar [make button [dict create -t [dict get $bn t]] {}]
-            }
-            lappend kids [list [barPlace [dict get $cn place]] [make buttons [barAlign [dict get $cn place]] [lrange $bar 1 end]]]
+            set col [lmap b $group {layout $N $b}]
+            lappend kids [list $place [make col {} $col]]
             continue
         }
-        set place [dict get $cn place]
+        if {[dict get $cn kind] eq "button" && [llength $group] > 1} {
+            lappend done {*}$group
+            set bar {}
+            foreach b $group {
+                lappend bar [layout $N $b]
+            }
+            lappend kids [list [barPlace $place] [make buttons [barAlign $place] $bar]]
+            continue
+        }
         if {[dict get $cn kind] eq "buttons"} {set place [barPlace $place]}
         lappend kids [list $place [layout $N $c]]
     }
@@ -322,10 +382,16 @@ proc t2t::layout {N id} {
         lappend out [list $place $node]
     }
     set kids $out
-    set opts [dict create -t [dict get $n t]]
+    set opts [dict create -t [dict get $n t] -o [t2t::dget $n o {}]]
     switch -- $kind {
         window - col - group - tab {
-            set body [layoutCol $kids]
+            # The menu bar is outside the layout of the window.
+            set mb {}
+            set rest {}
+            foreach pair $kids {
+                if {[lindex $pair 1 0] eq "menubar"} {lappend mb [lindex $pair 1]} else {lappend rest $pair}
+            }
+            set body [concat $mb [layoutCol $rest]]
         }
         row - toolbar - buttons {
             set body [layoutRow $kids]

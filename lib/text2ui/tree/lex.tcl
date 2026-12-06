@@ -21,16 +21,16 @@ namespace eval t2t {
     variable kindWords {
         button {button btn {push button} pushbutton}
         label {label caption heading title {status label} {status line} {status bar} {text label}}
-        entry {entry {text field} {text box} textbox {input field} {input box} input field {search field} {search box} {search bar} {text input} {line edit}}
+        entry {entry {text field} {text box} textbox {input field} {input box} input field {text input} {line edit}}
         password {{password field} {password box} {password entry} {password input}}
         checkbutton {checkbox {check box} checkbutton {tick box} toggle switch}
         radiobutton {{radio button} radio radiobutton {option button}}
-        scale {slider scale {range slider} {progress slider} {seek bar} {volume slider}}
+        scale {slider scale {range slider} {seek bar}}
         combobox {combobox {combo box} dropdown {drop down} {drop-down} {select box} {dropdown list} {pick list} {choice box}}
         spinbox {spinbox {spin box} {number field} {number box} spinner stepper}
         progressbar {{progress bar} progressbar {loading bar} meter gauge}
-        listbox {list listbox {list box} {file list} {item list} sidebar}
-        text {{text area} textarea {text widget} {text editor} {text box area} editor {notes area} {multiline text} {big text box} {message area} {log area}}
+        listbox {list listbox {list box} sidebar}
+        text {{text area} textarea {text widget} {text editor} {text box area} editor {multiline text}}
         canvas {canvas {album art} {cover art} artwork picture image photo {drawing area} preview thumbnail avatar {image area}}
         separator {separator divider line rule}
         item {item {menu item} {menu entry} {menu option} {menu command}}
@@ -39,7 +39,7 @@ namespace eval t2t {
         tab {tab {tab page}}
         split {{split view} {paned window} panedwindow splitter {split pane} split}
         toolbar {toolbar {tool bar} {top bar} {action bar} ribbon}
-        form {form {sign in form} {login form} {settings form} {input form}}
+        form {form}
         buttons {{button bar} {button row} {row of buttons} {button strip}}
         menubar {{menu bar} menubar {menus bar} {main menu}}
         menu {menu {drop menu} {pull-down menu} {pulldown menu}}
@@ -112,6 +112,13 @@ proc t2t::kindOf {phrase {withPlural 0}} {
 proc t2t::kindLookup {p} {
     set table [kindTable]
     if {$p eq ""} {return {"" 0}}
+    # The words of a programmer: "ttk::entry", "an entry widget".
+    regsub {^(ttk|tk)::} $p "" p
+    if {[regexp {^(.+) widgets$} $p -> base]} {
+        set r [kindLookup $base]
+        return [list [lindex $r 0] 1]
+    }
+    regsub { widget$} $p "" p
     if {[dict exists $table $p]} {return [list [dict get $table $p] 0]}
     set words [split $p " "]
     set last [lindex $words end]

@@ -2,7 +2,7 @@
 # lexicon, the build of mentions, the emitter, and the parser.
 source [file join [file dirname [info script]] helpers.tcl]
 foreach f {lex} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
-foreach f {lex tree emit} {source [file join [file dirname [info script]] .. lib text2ui tree $f.tcl]}
+foreach f {lex tree emit options} {source [file join [file dirname [info script]] .. lib text2ui tree $f.tcl]}
 
 # A mention with the default keys.
 proc M {id kind args} {
@@ -128,3 +128,65 @@ test text2tree-12 {a mention that does not fit gives an error} -body {
 test text2tree-13 {the shape of a tree has no text} -body {
     t2t::shape [t2tCase settings]
 } -result {window {tabs {tab {form combobox spinbox}} tab}}
+
+# The generator (lib/text2ui/tree/gen.tcl), the hand set, and the ztk set.
+foreach f {read options gen} {source [file join [file dirname [info script]] .. lib text2ui tree $f.tcl]}
+foreach f {hand ztkset} {source [file join [file dirname [info script]] text2tree-$f.tcl]}
+
+test text2tree-14 {the tokens split marks and slashes and keep marks inside a word} -body {
+    t2t::tokens {Sign in / Cancel buttons, play/pause, "v2.0" (mm) Wi-Fi?}
+} -result {Sign in / Cancel buttons , play / pause , {"} v2.0 {"} ( mm ) Wi-Fi ?}
+
+test text2tree-15 {the labels of a request give its mentions} -body {
+    set toks [t2t::tokens {a toolbar with Open and a search field on the right}]
+    set tags {O KB O NB O O TB KB O O P}
+    set parents {-1 0 -1 2 -1 -1 8 2 -1 -1 8}
+    t2t::build [t2t::mentions $toks $tags $parents]
+} -result {window {toolbar {button -t Open} {entry -t Search -place end}}}
+
+test text2tree-16 {a sample of the stream is the same for the same seed and index} -body {
+    expr {[t2t::gen::sample 7 42 2] eq [t2t::gen::sample 7 42 2]}
+} -result 1
+
+test text2tree-17 {each request of 100 samples has labels that give its gold, and code that parses back} -body {
+    set fails 0
+    for {set i 0} {$i < 100} {incr i} {
+        foreach r [dict get [t2t::gen::sample 3 $i 2] reqs] {
+            set got [t2t::build [t2t::mentions [dict get $r toks] [dict get $r tags] [dict get $r parents]]]
+            if {[t2t::tokens [dict get $r text]] ne [dict get $r toks] || $got ne [dict get $r gold]
+                || [string tolower $got] ne [string tolower [dict get $r plan]]
+                || [t2t::parse [t2t::emit $got]] ne $got} {incr fails}
+        }
+    }
+    set fails
+} -result 0
+
+test text2tree-18 {the train stream has no held-out shape} -body {
+    set held 0
+    for {set i 0} {$i < 200} {incr i} {
+        set s [t2t::gen::train 5 $i]
+        if {$s eq ""} continue
+        foreach r [dict get $s reqs] {incr held [t2t::gen::heldOut [t2t::shape [dict get $r gold]]]}
+    }
+    set held
+} -result 0
+
+test text2tree-19 {the hand set has 200 requests, and each gold builds and parses back} -body {
+    set n 0; set none 0; set bad 0
+    foreach {req spec} $t2t::hand::set {
+        incr n
+        set g [t2t::hand::gold $spec]
+        if {$g eq "none"} {incr none; continue}
+        if {[t2t::parse [t2t::emit $g]] ne $g} {incr bad}
+    }
+    list $n $none $bad
+} -result {200 25 0}
+
+test text2tree-20 {the ztk set has six windows with three requests each} -body {
+    set out {}
+    foreach {name file spec descs} $t2t::ztkset {
+        set g [t2t::hand::gold $spec]
+        lappend out [expr {[t2t::parse [t2t::emit $g]] eq $g}] [llength $descs]
+    }
+    set out
+} -result {1 3 1 3 1 3 1 3 1 3 1 3}
