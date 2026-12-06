@@ -247,3 +247,32 @@ form.fm-search .fm-panel.fm-empty, form.search .fm-panel.fm-empty { height: auto
   .fm-keys, form.fm-search .fm-hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .fm-panel { animation: none; } }
+
+/* The filters of the field (fm::panel::drawPills): the box .fm-field
+   takes the place of the field, the pills sit inside the field before
+   its text, and the ghost, the completion, shows after the text. The
+   field keeps its height, so a pill moves nothing. --fm-base is the
+   place of the text after the icon of the field. */
+.fm-field { position: relative; display: block; min-width: 0; --fm-base: 2.1rem; --fm-pills: 0px; font: 400 15px/1 var(--sans, system-ui, sans-serif); }
+.fm-searchpage form.search-page .fm-field { display: flex; flex: 1 1 auto; --fm-base: 44px; font-size: 18px; }
+/* The field and its ghost have the font of the box. */
+.fm-field > input { font: inherit !important; }
+.fm-searchpage form.search-page .fm-field #search-q { width: 100%; }
+.fm-field.fm-has-pills > input { padding-left: calc(var(--fm-base) + var(--fm-pills)) !important; }
+.fm-pills { position: absolute; left: var(--fm-base); top: 50%; transform: translateY(-50%); display: flex; gap: 4px; z-index: 1; max-width: 60%; overflow: hidden; }
+.fm-pill, .fm-searchpage form.search-page .fm-field .fm-pill {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px 0 8px; margin: 0;
+  font: 500 12px/1 var(--mono, ui-monospace, monospace); color: var(--bg, Canvas); background: var(--accent, Highlight);
+  border: 0; border-radius: 12px; cursor: pointer; white-space: nowrap;
+}
+.fm-pill:hover .fm-pill-x, .fm-pill:focus-visible .fm-pill-x { opacity: 1; }
+.fm-pill:focus-visible { outline: 2px solid var(--text, CanvasText); outline-offset: 1px; }
+.fm-pill-x { font-size: 14px; opacity: .75; }
+.fm-searchpage form.search-page .fm-field .fm-pill { height: 28px; font-size: 14px; border-radius: 14px; }
+.fm-ghost {
+  position: absolute; left: calc(var(--fm-base) + var(--fm-pills) + 1px); right: 2.4rem; top: 0; bottom: 0;
+  display: flex; align-items: center; overflow: hidden; pointer-events: none; white-space: pre; font: inherit;
+}
+.fm-searchpage form.search-page .fm-ghost { right: 14px; }
+.fm-ghost-typed { visibility: hidden; }
+.fm-ghost-more { color: var(--text-3, var(--muted, GrayText)); }

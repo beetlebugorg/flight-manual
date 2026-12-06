@@ -574,7 +574,7 @@ switch -- [dict get $r do] {
         set out [dict get $r out]
         set mode [dict get $r mode]
         set need [list search.json]
-        if {$mode ne "keyword"} { lappend need meaning.json }
+        if {$mode ni {keyword complete}} { lappend need meaning.json }
         foreach f $need {
             if {![file isfile [file join $out $f]]} {
                 puts stderr "flight-manual: no $f in $out"
@@ -588,11 +588,13 @@ switch -- [dict get $r do] {
         if {[file isfile [file join $out search.txt]]} {
             $i eval [list fm::find::text [fm::host::slurp [file join $out search.txt]]]
         }
-        if {$mode ne "keyword"} {
+        if {$mode ni {keyword complete}} {
             $i eval [list fm::meaning::load [fm::host::slurp [file join $out meaning.json]]]
             if {[dict get $r weight] ne ""} { $i eval [list fm::meaning::weight [dict get $r weight]] }
         }
-        if {$mode eq "meaning"} {
+        if {$mode eq "complete"} {
+            foreach c [$i eval [list fm::find::complete [dict get $r query] [dict get $r k]]] { puts $c }
+        } elseif {$mode eq "meaning"} {
             puts [$i eval [list fm::meaning::search [dict get $r query] -k [dict get $r k]]]
         } else {
             puts [$i eval [list fm::meaning::json [dict get $r query] [dict get $r k]]]

@@ -421,6 +421,26 @@ if (panel) {
     await until(`fmTime.panel && ${first} === ${JSON.stringify(command)}`);
     const w = await js("fmTime");
     console.log(`time panel ${v.name}: a key to the panel, with the panel loaded, ${w.panel && w.key ? Math.round(w.panel - w.key) : "?"} ms`);
+    // A filter: "command:" becomes a pill, the list has only commands,
+    // Backspace at the start of the text takes the pill away, and the
+    // query of the search page keeps the filter.
+    if (v.cpu === 1 && !v.dark) {
+      const kinds = `[...new Set([...document.querySelectorAll("#fm-list .fm-option")].filter((o) => !o.closest(".fm-hidden") && !o.classList.contains("fm-hidden")).map((o) => o.querySelector(".fm-kind").textContent))].join(",")`;
+      const pills = `[...document.querySelectorAll(".fm-pill")].map((b) => b.getAttribute("aria-label")).join(",")`;
+      await clear();
+      await send("Input.insertText", { text: "command:" + command });
+      const pill = await until(`${pills} === "Filter: command, remove" && document.getElementById("site-q").value === ${JSON.stringify(command)} && ${kinds}`);
+      check(`panel ${v.name}: "command:${command}" makes a pill and shows only commands`, pill === "Command", String(pill) + " " + await js(pills));
+      await js(`document.getElementById("site-q").setSelectionRange(0, 0)`);
+      await key("Backspace", "Backspace", 8);
+      const gone = await until(`${pills} === "" && document.getElementById("site-q").value === ${JSON.stringify(command)}`);
+      check(`panel ${v.name}: Backspace at the start of the text takes the pill away`, gone === true, await js(pills));
+      await open(panel + "search/?q=command:" + encodeURIComponent(command));
+      const round = await until(`${pills} === "Filter: command, remove" && document.getElementById("search-q").value === ${JSON.stringify(command)} && new URLSearchParams(location.search).get("q")`);
+      check(`panel ${v.name}: the search page shows the pill of the URL and keeps it in the URL`, round === "command:" + command, String(round));
+      await open(panel);
+      await until(`document.documentElement.dataset.fmReady === "1"`, 20000);
+    }
     check(`panel ${v.name}: no console error and no failed request`, faults.length === 0, faults.join("; "));
   }
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });

@@ -92,6 +92,16 @@ namespace eval fm::panel {
     # run.
     variable runGen 0
     variable runOut ""
+    # The filters of the field, as pills before its text: each a word of
+    # a filter of the query, such as "command:" or "in:Reference"
+    # (fm::find::parse). The ghost: the text that completes the text of
+    # the field, after the caret. tabbed: 1 when the loader used the key
+    # Tab for the ghost or a filter.
+    variable pills {}
+    variable ghost ""
+    variable tabbed 0
+    # The rows with a handler of a click.
+    variable clicks {}
 }
 
 # Adds PROC to the procs that run after each query of the search page,
@@ -173,7 +183,7 @@ proc fm::panel::text {data} {
     variable query
     variable field
     fm::find::text $data
-    if {$field ne "" && [isOpen]} { show $query }
+    if {$field ne "" && [isOpen]} { show [dom value $field] }
 }
 
 # The data of an extension is ready, such as the model of the ranking by
@@ -181,7 +191,7 @@ proc fm::panel::text {data} {
 proc fm::panel::again {} {
     variable query
     variable field
-    if {$field ne "" && [isOpen]} { show $query }
+    if {$field ne "" && [isOpen]} { show [dom value $field] }
 }
 
 # A narrow screen: the pane folds below the selected result.
@@ -230,7 +240,7 @@ proc fm::panel::setup {} {
     set form [dom query form.search]
     dom append $form $status
     dom append $form $panel
-    dom on $field input {fm::panel::show %value}
+    dom on $field input {fm::panel::typed %value}
     dom on $field keydown {fm::panel::fieldKey %key %mods} -prevent $keys
     dom on $panel focusin {set fm::panel::inside %target}
     dom on $panel mousedown {set fm::panel::inside %target}
@@ -282,8 +292,14 @@ proc fm::panel::fill {i r} {
     dom append $o $l
     foreach e [list $pre $m $post] { dom append $l $e }
     foreach e [list $o $head $t $ta $tm $tb $k $l $pre $m $post] { dict set mine $e $i }
-    dom attr $o href [href $r]
+    dom attr $o href [expr {[dict get $r kind] eq "filter" ? "#fm-filter" : [href $r]}]
     dom attr $o aria-selected false
+    # A click on a filter row makes its pill.
+    variable clicks
+    if {![dict exists $clicks $i]} {
+        dom on $o click [list fm::panel::rowClick $i]
+        dict set clicks $i 1
+    }
     set more [expr {[dict get $r kind] eq "more"}]
     dom class $o [expr {$more ? "add" : "remove"}] fm-more
     # The title, with the part that matches the query in bold.
@@ -327,6 +343,8 @@ proc fm::panel::show {q} {
     variable starts
     variable limit
     variable root
+    # The query is the filters of the pills and the text of the field.
+    set q [query $q]
     variable query $q
     set shown {}
     # The query of the shown results, for a test of the time of a key.
@@ -343,6 +361,10 @@ proc fm::panel::show {q} {
     set results [expr {$empty ? {} : [fm::find::find $q $limit]}]
     set counts [fm::find::counts $results]
     set groups [fm::find::groups $results [expr {!$page}]]
+    # The filters whose name starts with the word of the field, such as
+    # command for "com": the first rows.
+    set frows [filterRows]
+    if {[llength $frows]} { set groups [linsert $groups 0 Filters $frows] }
     set did ""
     if {$page && !$empty} {
         set did [fm::find::correct $q $results]
@@ -399,11 +421,12 @@ proc fm::panel::show {q} {
     hide [dict get $el pane] [expr {$oi == 0}]
     # With no result, the panel has the height of its text.
     dom class [dict get $el panel] [expr {$oi == 0 ? "add" : "remove"}] fm-empty
+    ghost
     if {$page} {
         foreach p $onShow {
             if {[catch {$p $q $shown} msg]} { puts stderr "onShow $p: $msg" }
         }
-        set n [llength [lsearch -all -not -exact [lmap r $shown { dict get $r group }] "Did you mean"]]
+        set n [llength [lsearch -all -not -regexp [lmap r $shown { dict get $r group }] {^(Did you mean|Filters)$}]]
         dom text [dict get $el status] [expr {$empty ? "" : $n == 0 ? "No results for “$t”" : $n == 1 ? "1 result for “$t”" : "$n results for “$t”"}]
         # On a narrow screen the first result is not open: the list stays
         # short, and a tap opens a result.
@@ -977,7 +1000,7 @@ proc fm::panel::href {r} {
 proc fm::panel::urlencode {text} {
     set out ""
     foreach ch [split $text ""] {
-        if {[regexp {[A-Za-z0-9._~-]} $ch]} { append out $ch; continue }
+        if {[regexp {[A-Za-z0-9._~:-]} $ch]} { append out $ch; continue }
         scan $ch %c cp
         # The bytes of UTF-8, with no command encoding: the build of ztcl
         # in a browser can lack it.
@@ -1027,7 +1050,11 @@ proc fm::panel::fieldKey {key mods} {
         PageDown { if {$open && $n} { select [expr {min($n - 1, $sel + 5)}] } }
         PageUp { if {$open && $n} { select [expr {max(0, $sel - 5)}] } }
         Tab - Shift+Tab {
-            if {$open && [llength $starts]} {
+            variable tabbed
+            if {$tabbed} {
+                # The loader used the key for the ghost or a filter.
+                set tabbed 0
+            } elseif {$open && [llength $starts]} {
                 set g [expr {([groupOf $sel] + ($k eq "Tab" ? 1 : -1)) % [llength $starts]}]
                 select [lindex $starts $g]
             }
@@ -1043,12 +1070,17 @@ proc fm::panel::fieldKey {key mods} {
             } elseif {$page} {
                 if {$n} { select 0 }
             } else {
-                dom go ${root}search/?q=[urlencode [string trim [dom value $field]]]
+                dom go ${root}search/?q=[urlencode [string trim [query [dom value $field]]]]
             }
         }
         Escape {
             variable page
-            if {[dom value $field] ne ""} {
+            variable pills
+            if {[dom value $field] eq "" && [llength $pills]} {
+                set pills {}
+                drawPills
+                show ""
+            } elseif {[dom value $field] ne ""} {
                 dom value $field ""
                 show ""
             } elseif {!$page} {
@@ -1075,6 +1107,11 @@ proc fm::panel::intoPane {} {
     variable el
     variable narrow
     variable sel
+    variable ghost
+    if {$ghost ne "" && [accept]} {
+        variable tabbed 0
+        return 1
+    }
     if {![isOpen] || $sel < 0} { return 0 }
     pane
     if {![dict exists $el body]} { return 0 }
@@ -1122,6 +1159,277 @@ proc fm::panel::away {e} {
     dom class [dom query form.search] remove fm-open
 }
 
+# --- Filters ---
+#
+# A word KIND: in the field, such as "command:" (fm::find::parse),
+# becomes a pill before the text of the field: a button with the name of
+# the filter and "×". The text of the field searches inside the filters.
+# A click on a pill, or Backspace at the start of the text, takes it
+# away. The pills go before the field in the box .fm-field, which takes
+# the place of the field in its form; the text of the field starts after
+# them. The ghost, the completion of the text by the filters
+# (fm::find::complete), shows after the text; Tab or Right puts it in
+# the field.
+
+# The query of the text TEXT of the field with the pills: the words of
+# the pills, then the text. A last pill of a kind and the text are one
+# word, as in "command:lsort".
+proc fm::panel::query {text} {
+    variable pills
+    if {![llength $pills]} { return $text }
+    set last [lindex $pills end]
+    set head [lrange $pills 0 end-1]
+    if {[string match *: $last] && $text ne "" && ![string is space [string index $text 0]]} {
+        return [join [concat $head [list $last$text]] " "]
+    }
+    return [join [concat $pills [list $text]] " "]
+}
+
+# The text of the field with no filter: a word of a filter becomes a
+# pill. A word in: becomes a pill at the space after it, or with FINAL 1
+# (the query of the URL). Gives the text that stays.
+proc fm::panel::takeFilters {text {final 0}} {
+    variable pills
+    set out {}
+    set words [regexp -all -inline {\S+|\s+} $text]
+    set n [llength $words]
+    set i 0
+    foreach w $words {
+        incr i
+        if {![regexp {^([A-Za-z]+):([^:].*)?$} $w -> name rest]} { lappend out $w; continue }
+        set k [fm::find::filterKind $name]
+        if {$k eq ""} { lappend out $w; continue }
+        if {$k eq "in"} {
+            if {$rest eq "" || ($i == $n && !$final)} { lappend out $w; continue }
+            set m [lsearch -inline -nocase -glob [fm::find::menuGroups] [string map {* \\* ? \\? [ \\[} $rest]*]
+            set p in:[expr {$m ne "" ? $m : $rest}]
+        } else {
+            set p [string tolower $name]:
+            if {$k ne "site"} {
+                # The name of the kind, not its short form.
+                set p $k:
+            }
+            if {$rest ne ""} { lappend out $rest }
+        }
+        if {$p ni $pills} { lappend pills $p }
+    }
+    set t [join $out ""]
+    # A pill leaves no space at the start of the field.
+    return [string trimleft $t]
+}
+
+# The input of the field with the text TEXT: its filters become pills,
+# then the panel shows the results.
+proc fm::panel::typed {text} {
+    variable field
+    variable pills
+    # The value of the field now: keys after the event can have changed
+    # it.
+    set text [dom value $field]
+    set before [llength $pills]
+    set rest [takeFilters $text]
+    if {[llength $pills] != $before} {
+        dom value $field $rest
+        drawPills
+    }
+    show $rest
+}
+
+# The pills in the box of the field: a button for each, with the label
+# "Filter: NAME, remove".
+proc fm::panel::drawPills {} {
+    variable pills
+    variable field
+    variable mine
+    set box [fieldBox]
+    if {$box eq ""} { return }
+    set pb [dict get $box pills]
+    foreach b [dom queryAll $pb button] { dom remove $b }
+    set chars 0
+    set i 0
+    foreach p $pills {
+        set name [string trimright $p :]
+        set b [dom create button]
+        dom attr $b type button
+        dom class $b add fm-pill
+        dom attr $b aria-label "Filter: $name, remove"
+        dom attr $b title "Remove the filter $name"
+        set t [dom create span]
+        dom text $t $name
+        set x [dom create span]
+        dom class $x add fm-pill-x
+        dom attr $x aria-hidden true
+        dom text $x ×
+        dom append $b $t
+        dom append $b $x
+        dom on $b click [list fm::panel::unpill $i]
+        dom append $pb $b
+        dict set mine $b 1
+        dict set mine $t 1
+        dict set mine $x 1
+        incr chars [string length $name]
+        incr i
+    }
+    # The text starts after the pills: the width of a pill is the width
+    # of its letters (a monospace font of 12 px, or 14 px on the search
+    # page) and its padding, its ×, and the gap.
+    variable page
+    lassign [expr {$page ? {8.5 34} : {7.3 30}}] cw pw
+    set w [expr {[llength $pills] ? round($chars * $cw + [llength $pills] * $pw) : 0}]
+    dom style [dict get $box box] --fm-pills ${w}px
+    dom class [dict get $box box] [expr {[llength $pills] ? "add" : "remove"}] fm-has-pills
+}
+
+# Takes the pill I away (the last one with -1), puts the focus in the
+# field, and shows the results. Gives 1 when it took one.
+proc fm::panel::unpill {{i -1}} {
+    variable pills
+    variable field
+    if {![llength $pills]} { return 0 }
+    if {$i < 0} { set i [expr {[llength $pills] - 1}] }
+    set pills [lreplace $pills $i $i]
+    drawPills
+    dom focus $field
+    show [dom value $field]
+    return 1
+}
+
+# The box of the field: a dict of the box, the pills, and the ghost,
+# made the first time. The box takes the place of the field in its
+# parent, and the field goes in it.
+proc fm::panel::fieldBox {} {
+    variable field
+    variable fbox
+    variable mine
+    if {[info exists fbox]} { return $fbox }
+    set id [dom attr $field id]
+    set parent [dom query "form:has(#$id)"]
+    if {$parent eq "" || $id eq ""} { return "" }
+    set focused [expr {[dom query "#$id:focus"] ne ""}]
+    set kids [dom queryAll $parent ":scope > *"]
+    set box [dom create span]
+    dom class $box add fm-field
+    set pb [dom create span]
+    dom class $pb add fm-pills
+    set gh [dom create span]
+    dom class $gh add fm-ghost
+    dom attr $gh aria-hidden true
+    set typed [dom create span]
+    dom class $typed add fm-ghost-typed
+    set more [dom create span]
+    dom class $more add fm-ghost-more
+    dom append $gh $typed
+    dom append $gh $more
+    dom append $parent $box
+    set after 0
+    foreach k $kids {
+        if {[dom attr $k id] eq $id} {
+            dom append $box $pb
+            dom append $box $field
+            dom append $box $gh
+            set after 1
+        } elseif {$after} {
+            dom append $parent $k
+        }
+    }
+    foreach e [list $box $pb $gh $typed $more] { dict set mine $e 1 }
+    # A field that moves loses the focus: it gets it back, with the
+    # caret at the end of its text.
+    if {$focused} {
+        dom focus $field
+        dom value $field [dom value $field]
+    }
+    set fbox [dict create box $box pills $pb ghost $gh typed $typed more $more]
+    return $fbox
+}
+
+# The rows of the filters whose name starts with the word of the field,
+# such as command for "com": results of the kind filter.
+proc fm::panel::filterRows {} {
+    variable field
+    set t [dom value $field]
+    if {![regexp {^\s*([A-Za-z]{2,})$} $t -> w]} { return {} }
+    set out {}
+    foreach name [fm::find::filterNames] {
+        if {$name eq "in" || [string first [string tolower $w] $name] != 0} { continue }
+        lappend out [dict create kind filter group Filters page "" anchor "" title "Filter: $name" \
+            line "Only the results of the kind $name: $name:TEXT" data $name: score 0 entry -1 terms {}]
+    }
+    return $out
+}
+
+# The ghost of the text of the field: the rest of the best completion of
+# the query, when it starts with the text.
+proc fm::panel::ghost {} {
+    variable field
+    variable ghost
+    variable pills
+    variable query
+    variable fbox
+    set ghost ""
+    set t [dom value $field]
+    if {$t ne "" && ![string is space [string index $t end]]} {
+        foreach c [fm::find::complete $query 1] {
+            if {[string length $c] > [string length $t] && [string equal -nocase -length [string length $t] $c $t]} {
+                set ghost [string range $c [string length $t] end]
+            }
+        }
+    }
+    # The box of the field comes with the first ghost or pill.
+    if {$ghost eq "" && ![info exists fbox]} { return }
+    set box [fieldBox]
+    if {$box eq ""} { return }
+    dom text [dict get $box typed] $t
+    dom text [dict get $box more] $ghost
+}
+
+# Puts the ghost in the field, or makes the pill of the selected filter
+# row: the loader calls it for Tab, and Right calls it with the caret at
+# the end. Gives 1 when it did.
+proc fm::panel::accept {} {
+    variable field
+    variable ghost
+    variable sel
+    variable shown
+    variable tabbed
+    if {$sel >= 0 && $sel < [llength $shown] && [dict get [lindex $shown $sel] kind] eq "filter" && $ghost eq ""} {
+        pillOf [lindex $shown $sel]
+        set tabbed 1
+        return 1
+    }
+    if {$ghost eq ""} { return 0 }
+    set t [dom value $field]$ghost
+    dom value $field $t
+    set tabbed 1
+    typed $t
+    return 1
+}
+
+# The pill of the filter row R (Enter, Tab, or a click).
+proc fm::panel::pillOf {r args} {
+    variable field
+    variable pills
+    set p [dict get $r data]
+    if {$p ni $pills} { lappend pills $p }
+    dom value $field ""
+    drawPills
+    dom focus $field
+    show ""
+}
+
+# A click on the row I.
+proc fm::panel::rowClick {i} {
+    variable shown
+    if {$i < [llength $shown] && [dict get [lindex $shown $i] kind] eq "filter"} { pillOf [lindex $shown $i] }
+}
+
+# The pane of a filter row.
+proc fm::panel::filterPreview {el r query} {
+    set p [dom create p]
+    dom text $p "Enter or Tab makes the filter [dict get $r data] a pill in the field: the search then finds only the results of that kind."
+    dom append $el $p
+}
+
 # --- The search page ---
 
 # The search page: the list of the results and the pane of the selected
@@ -1133,6 +1441,7 @@ proc fm::panel::away {e} {
 # the list #search-results only: the parts go after it.
 proc fm::panel::searchPage {query} {
     variable field
+    variable pills
     variable el
     variable mine
     variable page 1
@@ -1165,10 +1474,17 @@ proc fm::panel::searchPage {query} {
         dom attr $field $k $v
     }
     # Tab, Home, and End keep their action in the field of the page.
-    dom on $field input {fm::panel::show %value}
+    dom on $field input {fm::panel::typed %value}
     dom on $field keydown {fm::panel::fieldKey %key %mods} -prevent [concat $keys PageDown PageUp]
     dom on [dict get $el list] mouseover {fm::panel::hover %target}
     dom on [dict get $el pane] keydown {fm::panel::paneKey %key %mods} -prevent {ArrowLeft Escape}
-    if {$query ne ""} { dom value $field $query }
+    if {$query ne ""} {
+        # The filters of the query of the URL are pills.
+        dom value $field [takeFilters $query 1]
+        if {[llength $pills]} { drawPills }
+    }
     show [dom value $field]
 }
+
+fm::panel::preview filter fm::panel::filterPreview
+fm::panel::enter filter fm::panel::pillOf

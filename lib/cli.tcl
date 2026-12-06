@@ -37,13 +37,16 @@ proc fm::cli::usage {} {
                               Run the checks of build with no output folder,
                               and print each warning with its file and line.
                               With -strict, a warning gives the exit code 1.
-  search ?-meaning|-keyword? ?-k N? ?-weight W? OUT QUERY
+  search ?-meaning|-keyword|-complete? ?-k N? ?-weight W? OUT QUERY
                               Search the built site in the folder OUT as the
                               search panel does, and print the best N results
                               (default: 10) as JSON. With -meaning, only the
                               model of meaning.json searches; with -keyword,
                               only the engine. -weight W sets the weight of
-                              the model.
+                              the model. With -complete, print the best N
+                              completions of the query, one on each line.
+                              A query can have filters, as in the panel:
+                              command:lsort, opt:-u, in:reference.
   version                     Print the version.
   help                        Print this text."
 }
@@ -115,13 +118,14 @@ proc fm::cli::parse {argv} {
             return [dict create do check site [dict get $opts -site] root [dict get $opts -root] style [dict get $opts -style] strict [dict get $opts -strict]]
         }
         search {
-            set use "search ?-meaning|-keyword? ?-k N? ?-weight W? OUT QUERY"
+            set use "search ?-meaning|-keyword|-complete? ?-k N? ?-weight W? OUT QUERY"
             set opts [dict create mode both k 10 weight ""]
             while {[llength $rest] > 2} {
                 set opt [lindex $rest 0]
                 switch -- $opt {
                     -meaning { dict set opts mode meaning; set rest [lrange $rest 1 end] }
                     -keyword { dict set opts mode keyword; set rest [lrange $rest 1 end] }
+                    -complete { dict set opts mode complete; set rest [lrange $rest 1 end] }
                     -k - -weight {
                         dict set opts [string range $opt 1 end] [lindex $rest 1]
                         set rest [lrange $rest 2 end]

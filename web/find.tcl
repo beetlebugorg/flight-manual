@@ -50,6 +50,19 @@
 # result. `hook` adds a proc of a site: a hook `query` gets the query and
 # gives the query, and a hook `rank` gets the query and the results and
 # gives the results.
+#
+# Filters. A word KIND: in the query, such as "command:lsort", keeps the
+# results of that kind only: a kind of the index (command, subcommand,
+# option, guide, heading, text) or a short form of one (cmd, sub, opt,
+# page, section). "in:GROUP" keeps the results of the pages of a group
+# of the menu, such as "in:reference". A site adds its own filters with
+# `filter`, such as widget: on the ztk site. Two filters of the same
+# sort (two kinds, two groups, two filters of the site) keep a result
+# that one of them keeps; filters of two sorts keep a result that both
+# keep. A word with a name that is not a filter stays a word of the
+# query. With filters, the entries whose title starts with the text
+# come first, then the other results of `find`. `complete` gives the
+# titles that complete the text after the filters.
 
 package require ztcl::json
 
@@ -94,6 +107,17 @@ namespace eval fm::find {
     variable groupOf {command Commands subcommand Commands guide Guides option Options heading Sections text Text}
     variable order {Commands Guides Options Sections Text}
     variable caps {Commands 6 Guides 4 Options 3 Sections 4 Text 3}
+    # The short forms of the kinds of the filters.
+    variable kindAlias {cmd command cmds command commands command sub subcommand subcommands subcommand
+        opt option opts option options option page guide pages guide guides guide
+        section heading sections heading sec heading headings heading}
+    # The filters of the site: a name and the proc that gets a result and
+    # gives 1 to keep it (`filter`).
+    variable siteFilters {}
+    # The group of the menu of each page.
+    variable menuOf {}
+    # The kinds of the entries of the index.
+    variable kindNames {}
 }
 
 # The words of a text.
@@ -152,9 +176,13 @@ proc fm::find::load {json} {
     set pages {}
     set pageOf {}
     set n 0
+    variable menuOf {}
+    set gnames [expr {[dict exists $d groups] ? [dict get $d groups] : {}}]
     foreach p [dict get $d pages] {
         lassign $p path title desc g usage
         lappend pages [list $path $title $desc $usage]
+        if {[string is integer -strict $g] && $g >= 0 && $g < [llength $gnames]} { set g [lindex $gnames $g] }
+        dict set menuOf $path $g
         dict set pageOf $path $n
         incr n
     }
@@ -198,6 +226,7 @@ proc fm::find::load {json} {
         incr i
     }
     set nameTokens [dict keys $nameTokens]
+    variable kindNames [lsort -unique [lmap e $entries { lindex $e 0 }]]
     variable tkeys [lsort [dict keys $byToken]]
     set words [dict get $d words]
     set keys [dict keys $words]
@@ -457,6 +486,9 @@ proc fm::find::find {query {limit 20}} {
     variable groupOf
     variable lineTokens
     variable pageEntry
+    # The filters of the query, such as command:.
+    set f [parse $query]
+    if {[dict get $f on]} { return [filtered $f $limit] }
     foreach h [dict get $hooks query] { set query [$h $query] }
     set q [string trim [regsub -all {\s+} [string tolower $query] " "]]
     set qs [words $q]
@@ -652,6 +684,202 @@ proc fm::find::find {query {limit 20}} {
         set out [lsort -decreasing -command fm::find::byScore $out]
     }
     return [lrange $out 0 [expr {$limit * 3 - 1}]]
+}
+
+# Adds the filter NAME of the site: NAME: in a query keeps the results
+# for which PROC, with the result (a dict of `find`), gives 1.
+proc fm::find::filter {name proc} {
+    variable siteFilters
+    dict set siteFilters [string tolower $name] $proc
+}
+
+# The kind of the filter NAME: a kind of the index, "site" for a filter
+# of the site, "in", or "" when NAME is no filter.
+proc fm::find::filterKind {name} {
+    variable kindNames
+    variable kindAlias
+    variable siteFilters
+    set name [string tolower $name]
+    if {$name eq "in"} { return in }
+    if {[dict exists $siteFilters $name]} { return site }
+    if {[dict exists $kindAlias $name]} { set name [dict get $kindAlias $name] }
+    if {$name in $kindNames} { return $name }
+    return ""
+}
+
+# The names of the filters: the kinds of the index, the filters of the
+# site, and in.
+proc fm::find::filterNames {} {
+    variable kindNames
+    variable siteFilters
+    concat $kindNames [dict keys $siteFilters] in
+}
+
+# The groups of the menu, in their order.
+proc fm::find::menuGroups {} {
+    variable menuOf
+    set out {}
+    dict for {p g} $menuOf { if {$g ne "" && $g ni $out} { lappend out $g } }
+    return $out
+}
+
+# The filters of the query QUERY: a dict with the text with no filters
+# (text), the kinds (kinds), the groups of the menu (groups), the
+# filters of the site (site), each in lower case, and 1 when the query
+# has a filter (on). A word NAME:REST with a name of a filter is a
+# filter, and REST stays a word of the text; for in:, REST is the group.
+# A name with "::", such as ztcl::json, is no filter.
+proc fm::find::parse {query} {
+    set kinds {}
+    set groups {}
+    set site {}
+    set text {}
+    foreach w [regexp -all -inline {\S+} $query] {
+        if {[regexp {^([A-Za-z]+):([^:].*)?$} $w -> name rest]} {
+            set k [filterKind $name]
+            if {$k eq "in"} {
+                if {$rest ne ""} { lappend groups [string tolower $rest] }
+                continue
+            } elseif {$k eq "site"} {
+                lappend site [string tolower $name]
+            } elseif {$k ne ""} {
+                lappend kinds $k
+            }
+            if {$k ne ""} {
+                if {$rest ne ""} { lappend text $rest }
+                continue
+            }
+        }
+        lappend text $w
+    }
+    set text [join $text " "]
+    # The space at the end of the query: the last word is whole.
+    if {$text ne "" && [regexp {\s$} $query]} { append text " " }
+    dict create text $text kinds [lsort -unique $kinds] groups [lsort -unique $groups] \
+        site [lsort -unique $site] on [expr {[llength $kinds] + [llength $groups] + [llength $site] > 0}]
+}
+
+# 1 when the result R passes the filters F (a dict of `parse`).
+proc fm::find::passes {f r} {
+    variable menuOf
+    variable siteFilters
+    if {[llength [dict get $f kinds]] && [dict get $r kind] ni [dict get $f kinds]} { return 0 }
+    if {[llength [dict get $f groups]]} {
+        set g [string tolower [expr {[dict exists $menuOf [dict get $r page]] ? [dict get $menuOf [dict get $r page]] : ""}]]
+        set ok 0
+        foreach want [dict get $f groups] {
+            if {$g ne "" && [string first $want $g] == 0} { set ok 1; break }
+        }
+        if {!$ok} { return 0 }
+    }
+    if {[llength [dict get $f site]]} {
+        set ok 0
+        foreach name [dict get $f site] {
+            if {[{*}[dict get $siteFilters $name] $r]} { set ok 1; break }
+        }
+        if {!$ok} { return 0 }
+    }
+    return 1
+}
+
+# The result of the entry E, with the group of its kind.
+proc fm::find::entryResult {e {score 0}} {
+    variable entries
+    variable groupOf
+    lassign [lindex $entries $e] kind path anchor title line data
+    dict create kind $kind group [dict get $groupOf [expr {[dict exists $groupOf $kind] ? $kind : "guide"}]] \
+        page $path anchor $anchor title $title line $line data $data score $score entry $e terms {}
+}
+
+# The entries that pass the filters F and whose title starts with the
+# text T (in lower case), at most N: the shortest titles first, then in
+# the order of the alphabet. A title also matches by a word after the
+# first, or by the name after "::": "-u" gives "lsort -unique", and "co"
+# gives ttk::combobox.
+proc fm::find::prefixed {f t n} {
+    variable entries
+    set rows {}
+    set i -1
+    foreach en $entries {
+        incr i
+        set lt [lindex $en 6]
+        if {$t ne "" && [string first $t $lt] != 0 && [string first " $t" $lt] < 0 && [string first ::$t $lt] < 0} { continue }
+        set r [entryResult $i]
+        if {![passes $f $r]} { continue }
+        lappend rows [list [expr {[string first $t $lt] == 0 ? 0 : 1}] [string length $lt] $lt $i]
+    }
+    set out {}
+    set rows [lsort -command {apply {{a b} {
+        foreach k {0 1} { set d [expr {[lindex $a $k] - [lindex $b $k]}]; if {$d} { return $d } }
+        string compare [lindex $a 2] [lindex $b 2]
+    }}} $rows]
+    foreach row [lrange $rows 0 [expr {$n - 1}]] {
+        lappend out [entryResult [lindex $row 3] [expr {1000.0 - [lindex $row 1]}]]
+    }
+    return $out
+}
+
+# The results of a query with the filters F: the entries whose title
+# starts with the text, then the results of `find` of the text (with
+# the typo matches of the engine) that pass the filters.
+proc fm::find::filtered {f limit} {
+    set n [expr {$limit * 3}]
+    set t [string tolower [string trimleft [dict get $f text]]]
+    set out [prefixed $f [string trimright $t] $n]
+    set seen {}
+    foreach r $out { dict set seen [dict get $r entry] 1 }
+    if {[string trim $t] ne "" && [llength $out] < $n} {
+        foreach r [find [dict get $f text] [expr {$limit * 10}]] {
+            if {[dict exists $seen [dict get $r entry]] || ![passes $f $r]} { continue }
+            # Each word of the text is a word of the title, or near one
+            # (a typo): the other results match only the text of their
+            # page, or a part of the text.
+            set terms [dict get $r terms]
+            set tw [lindex $::fm::find::tokens [dict get $r entry]]
+            set near 0
+            foreach w $tw { if {$w in $terms} { incr near } }
+            if {$near < min([llength [words $t]], [llength $tw])} { continue }
+            dict set seen [dict get $r entry] 1
+            lappend out $r
+            if {[llength $out] >= $n} { break }
+        }
+    }
+    return $out
+}
+
+# The completions of the query QUERY, at most N: the texts that can
+# take the place of the text after the filters. For a query with
+# filters, the titles of the results of `filtered` (by the prefix first,
+# then the typo matches); for the name of a filter that the reader still
+# types, such as "com", the filters ("command:"); for in:, the groups of
+# the menu ("in:Reference").
+proc fm::find::complete {query {n 8}} {
+    set words [regexp -all -inline {\S+} $query]
+    set last [lindex $words end]
+    set open [expr {![regexp {\s$} $query]}]
+    if {$open && [regexp {^in:(.*)$} $last -> g]} {
+        set out {}
+        foreach m [menuGroups] {
+            if {[string first [string tolower $g] [string tolower $m]] == 0} { lappend out in:$m }
+        }
+        return [lrange $out 0 [expr {$n - 1}]]
+    }
+    set out {}
+    # The name of a filter that the reader still types.
+    if {$open && [llength $words] == 1 + [llength [lsearch -all -regexp [lrange $words 0 end-1] {^[A-Za-z]+:}]] &&
+            [string first : $last] < 0 && [string length $last] >= 2} {
+        foreach name [filterNames] {
+            if {[string first [string tolower $last] $name] == 0} { lappend out $name: }
+        }
+    }
+    set f [parse $query]
+    if {[dict get $f on]} {
+        foreach r [filtered $f [expr {$n / 3 + 1}]] {
+            set t [dict get $r title]
+            if {$t ni $out} { lappend out $t }
+        }
+    }
+    return [lrange $out 0 [expr {$n - 1}]]
 }
 
 # The entries whose title starts with the letters Q, then the entries

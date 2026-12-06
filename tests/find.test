@@ -120,3 +120,31 @@ test find-16 {the puts of "Run it here" puts the text in the output of the box} 
     fm::panel::runPuts stdout c
     list [string map {\n \\n} $fm::panel::runOut] [catch {fm::panel::runPuts} m] $m
 } -result {{a\nbc\n} 1 {wrong # args: should be "puts ?-nonewline? ?channelId? string"}}
+
+test find-17 {the filters of a query: kinds, short forms, in:, and words that are no filter} -body {
+    findIndex
+    lmap q {"command:lsort" "cmd:lso list" "in:ref list" "foo:bar list" "ztcl::json" "command: heading:sort"} {
+        set f [fm::find::parse $q]
+        list [dict get $f text] [dict get $f kinds] [dict get $f groups] [dict get $f on]
+    }
+} -result {{lsort command {} 1} {{lso list} command {} 1} {list {} ref 1} {{foo:bar list} {} {} 0} {ztcl::json {} {} 0} {sort {command heading} {} 1}}
+
+test find-18 {a filter keeps the results of its kind or its group of the menu} -body {
+    findIndex
+    proc kinds {q} { lsort -unique [lmap r [fm::find::find $q] { dict get $r kind }] }
+    proc pages {q} { lmap r [fm::find::find $q] { dict get $r page } }
+    list [kinds "command:l"] [lindex [pages "command:lsrot"] 0] [kinds "guide:list"] [pages "in:guides sort"] [kinds "heading:lsort"]
+} -cleanup { rename kinds {}; rename pages {} } -result {command ref/lsort/ guide {guide/lists/ guide/lists/} heading}
+
+test find-19 {completions: the prefix first, then a typo; the names of the filters; the groups of the menu} -body {
+    findIndex
+    list [fm::find::complete "command:ls"] [fm::find::complete "command:lsrot"] [fm::find::complete "com"] [fm::find::complete "in:re"] [fm::find::complete "lsort"]
+} -result {{lset lsort} lsort command: in:Reference {}}
+
+test find-20 {a filter of the site} -body {
+    findIndex
+    fm::find::filter widget {apply {{r} { string match *ttk* [dict get $r page] }}}
+    set out [list [fm::find::filterKind widget] [lmap r [fm::find::find "widget:co"] { dict get $r title }] [fm::find::complete "widget:co"]]
+    set fm::find::siteFilters {}
+    set out
+} -result {site ttk::combobox ttk::combobox}
