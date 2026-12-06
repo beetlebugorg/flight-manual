@@ -8,7 +8,7 @@ Each plugin runs in a safe child interpreter of its own. It has no command of a 
 
 | Command | What it does |
 |---|---|
-| `fm::read PATH` | Gives the text of a file of the source folder. |
+| `fm::read PATH` | Gives the text of a file of the source folder, or of the folder of the site file for a path `site:PATH`. |
 | `fm::files DIR` | Gives each file below the folder `DIR` of the source folder, sorted. |
 | `fm::kind PATH` | Gives `file`, `dir`, or an empty string. |
 

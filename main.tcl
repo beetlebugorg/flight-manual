@@ -103,14 +103,16 @@ proc fm::host::copy {from to} {
     close $f
 }
 
-# A path of a plugin: a path in the source folder with no "..", and no
-# "fm:" or "site:" at its start.
+# A path of a plugin: a path in the source folder, or "site:PATH" in the
+# folder of the site file, with no ".." and no other prefix.
 proc fm::host::plugpath {p} {
+    set site [string match site:* $p]
+    if {$site} { set p [string range $p 5 end] }
     set n [fm::url::norm $p]
     if {[string match ..* $n] || [string match /* $p] || [regexp {^[a-z]+:} $p]} {
-        return -code error "a plugin reads only the files of the source folder: $p"
+        return -code error "a plugin reads only the files of the source folder and of the folder of the site file: $p"
     }
-    return $n
+    return [expr {$site ? "site:$n" : $n}]
 }
 
 # A plugin: a safe child interpreter. With the capability file of the
