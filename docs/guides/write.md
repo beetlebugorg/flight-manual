@@ -8,7 +8,7 @@ The first heading of a file is the title of its page. It is the `<title>` of the
 
 The first paragraph is the meta description of the page, which search engines show. Write a first paragraph that says what the reader gets from the page.
 
-```markdown
+```markdown title="docs/install.md"
 # Install
 
 This page installs Rocket on Linux and checks that it runs.
@@ -37,9 +37,9 @@ A bare URL in the text, such as `https://example.com/`, is a link.
 
 ## Pictures
 
-The build copies only the pages and the assets to the output. Put pictures in a folder and copy it with the key `assets` of the site file:
+The build copies only the pages and the assets to the output. Put pictures in a folder and copy it with the key `assets`. Add this line to site.fm:
 
-```
+```title="site.fm"
 assets  {docs/images images}
 ```
 
@@ -62,6 +62,16 @@ puts "Hello"
 ````
 
 A block with another language, or with no language, shows the text with no highlight. Use `text` for output and for files with no language.
+
+Give a block a title with `title="..."` in its info string. A file name shows as "File: site.fm". The titles `Shell`, `Output`, and `Folder` show as they are:
+
+````markdown
+```tcl title="site.fm"
+style  manual
+```
+````
+
+Each style shows the title in its own way: a form label over the block in `manual`, a small tab in the other styles. The search and the PDF keep it. The build warns about a block of a site file with no title: a block of the language `fm`, or a block with a line that has a key of the site file and two spaces before its value.
 
 ## Notes
 

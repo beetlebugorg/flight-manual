@@ -79,7 +79,7 @@ The style sheet of `modern` has its colors in custom properties of `:root`, and 
 | `--text`, `--link` | `--note-bg`, `--warn-bg` |
 | `--focus`, `--note-line`, `--warn-line` (3 to 1) | `--bg` |
 
-```sh
+```sh title="Shell"
 ztcl --allow file,channels --tclsh tools/contrast.tcl styles/modern/site.css
 ```
 

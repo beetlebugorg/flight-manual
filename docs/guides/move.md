@@ -4,9 +4,9 @@ These steps move a site from another generator, such as a script of your own, to
 
 ## 1. Make the list of pages
 
-Write the pages of the menu of the old site in the key `pages` of the site file, or in a file of pages. Give each page the path of its page in the old site, so that each URL stays:
+Write the pages of the menu of the old site in the key `pages` of the site file, or in a file of pages. Give each page the path of its page in the old site, so that each URL stays. Add this to site.fm:
 
-```
+```title="site.fm"
 pages {
     group Start
     README.md          overview/   Overview
@@ -38,7 +38,7 @@ A part of the old generator that only your site has, such as a block that runs c
 
 Build the site with both generators on the same commit, and compare them:
 
-```sh
+```sh title="Shell"
 ztcl --allow file,channels --tclsh tools/compare-sites.tcl OLD NEW -url https://example.com/docs/
 ```
 

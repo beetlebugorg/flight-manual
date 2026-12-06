@@ -4,9 +4,9 @@ This guide turns on the PDF output of a site: one book of all the pages, and a P
 
 ## Turn it on
 
-Add the key `pdf` to the site file:
+Add the key `pdf` to site.fm:
 
-```
+```title="site.fm"
 pdf {
     subtitle  {Docs sites from Markdown}
     publisher beetlebug

@@ -25,7 +25,7 @@ The model and the rules give a raw program `{w1 w2 rel}`: the widgets in the ord
 
 The code of a program is one command for each widget and one `pack`:
 
-```tcl
+```tcl title="Output"
 button .w1 -text Action -background #2563eb
 label .w2 -text foobar
 pack .w1 .w2 -side top -padx 8 -pady 4
@@ -35,7 +35,7 @@ An `entry` gets its text with `insert`, and a `scale` gets it as `-label`. A siz
 
 The result of a request is JSON:
 
-```json
+```json title="Output"
 {"program":{"layout":"col","widgets":[{"kind":"button","text":"Action","color":"blue","size":"normal","weight":"normal"},{"kind":"label","text":"foobar","color":"","size":"normal","weight":"normal"}]},
  "code":"button .w1 -text Action -background #2563eb\nlabel .w2 -text foobar\npack .w1 .w2 -side top -padx 8 -pady 4",
  "confidence":0.981,"unknown_words":[]}
@@ -132,7 +132,7 @@ The model runs in the Tcl of the wasm build. The loader in JavaScript only start
 
 Use a ztcl with `ztcl::tensor` (ztcl 1.0.0-beta.10 or later):
 
-```sh
+```sh title="Shell"
 ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl train -size S -n 12000 -epochs 8 -out model.bin
 ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl eval -model model.bin -fails 1
 ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl eval            # the rules

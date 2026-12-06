@@ -47,9 +47,9 @@ The search finds a page from what a reader types:
 
 ## Turn it on
 
-The search is on by default. The panel is on with `panel 1` in the site file:
+The search is on by default. The panel is on with `panel 1` in site.fm:
 
-```
+```title="site.fm"
 panel   1
 groups  {Commands Guides}
 ```
@@ -67,7 +67,7 @@ The slot `{{search}}` of a page template puts the field where the template has i
 
 To test the search, open the site from a server, because the panel loads its files with `fetch`:
 
-```sh
+```sh title="Shell"
 flight-manual serve
 ```
 
@@ -129,7 +129,7 @@ In the browser, `assets/meaning.tcl` is a search of its own, and a hook `rank` o
 
 The search by meaning, `fm::meaning::search QUERY ?-k N?`, gives the best N pages (default: 10) as JSON:
 
-```json
+```json title="Output"
 [{"kind":"command","page":"reference/lsearch/","anchor":"","title":"lsearch","score":1.000,"why":["typo: lsrch→lsearch","lsearch"]}]
 ```
 
@@ -180,7 +180,7 @@ The numbers on 2026-12-06, with ztcl 1.0.0-beta.11 (main at 703b2a6d, ReleaseSaf
 
 `tools/meaning-quality.tcl` runs the queries of a file with no model and then with the model, and prints both counts:
 
-```sh
+```sh title="Shell"
 ztcl --allow file,channels,clock --tclsh tools/meaning-quality.tcl _site/search.json _site/search.txt _site/meaning.json tests/quality/ztcl-meaning.txt -weight 0.9
 ```
 
@@ -190,13 +190,13 @@ To turn the model off, write `meaning 0` in the site file.
 
 `tools/search-quality.tcl` runs the queries of a file on the index of a built site, with the search engine of the panel, and checks the first result of each:
 
-```sh
+```sh title="Shell"
 ztcl --allow file,channels,clock --tclsh tools/search-quality.tcl _site/search.json _site/search.txt tests/quality/ztcl.txt -min1 90
 ```
 
 A file of queries has a line for each query: the query, a tab, and the page of the first result that a reader expects. A `|` separates pages that are all right.
 
-```
+```title="queries.tsv"
 lsort	reference/lsort/
 sort a list	reference/lsort/
 read a file	reference/read/|reference/open/

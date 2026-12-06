@@ -6,7 +6,7 @@ This guide fixes the errors and the warnings of a build, and stops a site with a
 
 An error stops the build, and the build writes no file. Each line names the file and the fault:
 
-```text
+```text title="Output"
 flight-manual: docs/index.md: link to a file that is not a page or a file of the site: instal.md
 ```
 
@@ -16,14 +16,14 @@ Fix the link or the anchor in the Markdown file, then build again. [The checks](
 
 A warning does not stop the build:
 
-```text
+```text title="Output"
 flight-manual: warning: docs/index.md:5: the heading h3 "Deep" skips a level after h1
 built 4 pages into _site, with 1 warning
 ```
 
 A warning of a Markdown page names the file and the line. `flight-manual check` runs the same checks and writes no file:
 
-```console
+```console title="Shell"
 $ flight-manual check
 flight-manual: warning: docs/index.md:5: the heading h3 "Deep" skips a level after h1
 checked 4 pages: 1 warning
@@ -39,14 +39,14 @@ checked 4 pages: 1 warning
 
 Run `check -strict` in CI, or build with `-strict`. Each warning is then an error, and the job fails with the exit code 1:
 
-```sh
+```sh title="Shell"
 flight-manual check -strict
 flight-manual build -strict _site
 ```
 
 With `-strict`, a warning prints as an error, with no word `warning:`:
 
-```text
+```text title="Output"
 flight-manual: docs/index.md:5: the heading h3 "Deep" skips a level after h1
 ```
 

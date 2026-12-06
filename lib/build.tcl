@@ -1049,6 +1049,10 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
                 lassign $m line msg
                 warn "$src:[expr {$line eq "" ? "" : "$line:"}] $msg"
             }
+            foreach m [fm::checks::titles $md] {
+                lassign $m line msg
+                warn "$src:$line: $msg"
+            }
             if {[string first {alt=""} $body] >= 0} {
                 foreach m [fm::checks::alts $md] {
                     lassign $m line url

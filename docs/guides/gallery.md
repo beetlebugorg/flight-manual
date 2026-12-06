@@ -45,7 +45,7 @@ for (const b of document.querySelectorAll(".gallery-pick button")) {
 
 The sample site is [examples/styles](https://github.com/beetlebugorg/flight-manual/tree/main/examples/styles) of the repository. Build it in a style of your choice with the option `-style`:
 
-```sh
+```sh title="Shell"
 flight-manual build -site examples/styles/site.fm -style swiss out
 ```
 

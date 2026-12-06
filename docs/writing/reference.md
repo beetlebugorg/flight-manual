@@ -14,7 +14,7 @@ The command reference of ztcl works this way:
 - A third tool checks that each command of the program has an entry.
 - The docs build reads the entries and makes a page for each command.
 
-```tcl
+```tcl title="docs/reference/string.tcl"
 command string {
     synopsis {string SUBCOMMAND ?ARG ...?}
     summary {The commands for text: length, search, compare, change, and test.}

@@ -12,7 +12,7 @@ Flight Manual builds the docs site of ztcl: the pages that `tools/build-docs.py`
 
 ## Build it
 
-```sh
+```sh title="Shell"
 sites/ztcl/prepare.sh ZTCL
 build/flight-manual build -site sites/ztcl/site.fm -root ZTCL OUT
 ```

@@ -31,7 +31,7 @@ In your report, say what you ran and what you did not check.
 
 The agent runs these commands, and a reviewer runs them again:
 
-```sh
+```sh title="Shell"
 flight-manual build -strict _site
 grep -nE '\b(will|should|may|just|simply|easy)\b|—' docs/guides/backup.md
 ```

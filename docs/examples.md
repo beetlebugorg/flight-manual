@@ -4,7 +4,7 @@ This page shows seven complete sites of the folder `examples/`, each with its fi
 
 Build an example with:
 
-```sh
+```sh title="Shell"
 flight-manual build -strict -site examples/NAME/site.fm _site
 ```
 
@@ -14,7 +14,7 @@ The pictures come from `tools/example-shots.sh`, which builds each example and t
 
 [examples/basic](https://github.com/beetlebugorg/flight-manual/tree/main/examples/basic) has three pages in two groups, a picture, a table, a note, and code in JSON.
 
-```text
+```text title="Folder"
 site.fm
 docs/
   index.md
@@ -23,7 +23,9 @@ docs/
   images/square.svg
 ```
 
-```
+The site file lists the pages:
+
+```title="site.fm"
 assets  {docs/images images}
 pages {
     group Start
@@ -40,7 +42,7 @@ pages {
 
 [examples/readme](https://github.com/beetlebugorg/flight-manual/tree/main/examples/readme) makes a site from `README.md` and `CHANGELOG.md` at the top of a project. The README is the start page. The link to `src/tally.tcl` goes to the file in the repository, because the site file has the key `repo`.
 
-```
+```title="site.fm"
 repo    https://github.com/example/tally
 pages {
     README.md        ""          Tally
@@ -54,7 +56,7 @@ pages {
 
 [examples/commands](https://github.com/beetlebugorg/flight-manual/tree/main/examples/commands) has one page for each command of a program, each in one form. A page has what the command does, the synopsis, the arguments, an example, and the commands next to it. The start page has a table of the commands.
 
-```text
+```text title="Folder"
 docs/
   index.md
   commands/on.md
@@ -68,12 +70,12 @@ docs/
 
 [examples/api](https://github.com/beetlebugorg/flight-manual/tree/main/examples/api) makes a page for each function of `data/api.json`. The plugin `api.tcl` reads the file in its hook `pages` and adds a page with its own HTML for each function. The site file gives the plugin `allow file`, so it can read the data file.
 
-```
+```title="site.fm"
 plugins api.tcl
 allow   file
 ```
 
-```tcl
+```tcl title="api.tcl"
 proc pages {list} {
     set data [ztcl::json parse [fm::read data/api.json]]
     foreach f [dict get $data functions] {
@@ -91,7 +93,7 @@ proc pages {list} {
 
 [examples/plugin](https://github.com/beetlebugorg/flight-manual/tree/main/examples/plugin) has a plugin with two hooks. The hook `fence` shows a code block with the language `tree` as a list of files. The hook `html` adds the link "Edit this page" at the end of each page.
 
-```tcl
+```tcl title="plugins/extra.tcl"
 proc fence {page info text} {
     if {[lindex $info 0] ne "tree"} { return "" }
     ...
@@ -104,7 +106,7 @@ proc fence {page info text} {
 
 [examples/style](https://github.com/beetlebugorg/flight-manual/tree/main/examples/style) has the style folder `look/` with a page template, a style sheet with a light and a dark theme, and an icon. The build checks the contrast of the colors of the style sheet.
 
-```text
+```text title="Folder"
 site.fm
 look/
   page.html
@@ -118,7 +120,7 @@ look/
 
 [examples/styles](https://github.com/beetlebugorg/flight-manual/tree/main/examples/styles) is the sample site of [The style gallery](guides/gallery.md): a start page with a list, a picture, a note, and a table, a guide with code in three languages, and a command reference. Build it in a built-in style with the option `-style`:
 
-```sh
+```sh title="Shell"
 flight-manual build -site examples/styles/site.fm -style manual out
 ```
 
