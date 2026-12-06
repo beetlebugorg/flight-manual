@@ -18,9 +18,14 @@ search  0
 plugins {ztcl.tcl}
 allow   {file}
 assets {
-    docs/site/index.html        ""
-    docs/site/try               try
-    docs/site/playground        playground
+    docs/site/playground/coi.js          playground
+    docs/site/playground/demo.css        playground
+    docs/site/playground/demo.mjs        playground
+    docs/site/playground/playground.mjs  playground
+    docs/site/playground/presets.mjs     playground
+    docs/site/playground/bluetooth.tcl   playground
+    docs/site/playground/gamepad.tcl     playground
+    docs/site/playground/midi.tcl        playground
     web/ztcl.mjs                playground
     web/ztcl-worker.mjs         playground
     web/ztcl-threads.mjs        playground
@@ -36,7 +41,9 @@ assets {
     docs/site/site.css          assets
     docs/site/reference.css     assets
     docs/site/favicon.svg       assets
-    docs/site/theme.js          assets
+    docs/site/kit/bb.css        assets/kit
+    docs/site/kit/bb.js         assets/kit
+    docs/site/kit/fonts         assets/kit/fonts
     docs/site/live.js           assets
     docs/site/shell.js          assets
     docs/site/helper.js         assets
