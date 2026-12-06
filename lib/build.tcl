@@ -912,7 +912,12 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
             set extra ""
         }
         if {[dict exists $p head]} { append extra [dict get $p head] }
-        set html [document $site $tpl $p [nav $menu [dict get $p page] [dict get $site parts] [expr {[dict exists $p open] && [dict get $p open] ? [dict get $p group] : ""}]] $pager $extra]
+        set menuhtml [nav $menu [dict get $p page] [dict get $site parts] [expr {[dict exists $p open] && [dict get $p open] ? [dict get $p group] : ""}]]
+        if {[catch {fm::plugin::call nav [dict get $st cur] $menuhtml} menuhtml]} {
+            fault $menuhtml
+            set menuhtml ""
+        }
+        set html [document $site $tpl $p $menuhtml $pager $extra]
         if {$html eq ""} { break }
         lappend write [fm::url::outfile [dict get $p page]] $html
     }

@@ -27,6 +27,7 @@ A plugin defines a proc for each hook that it uses. A hook that a plugin does no
 | `fence PAGE INFO TEXT` | The HTML of a fenced code block, or an empty string for the next plugin and then the highlight of the build. |
 | `link PAGE HREF` | The URL to write for a link, or an empty string for the next plugin and then the rules of the build. |
 | `html PAGE BODY` | The HTML of the page, after the build reads it. |
+| `nav PAGE NAV` | The HTML of the menu of the page, for the slot `{{nav}}`. |
 | `head PAGE` | More lines for the `<head>` of the page. |
 | `files` | More files of the output: a list of paths and their text. The build calls it after `pages`, so a page can link to these files. |
 
