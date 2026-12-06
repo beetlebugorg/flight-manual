@@ -20,7 +20,7 @@ The build then writes:
 
 - the book, `flight-manual.pdf` at the top of the site, with the name of the title of the site;
 - the PDF of each page, in the folder of the page, with the last name of its path: the page `guides/pdf/` has `guides/pdf/pdf.pdf`, and the start page has `flight-manual-start.pdf`;
-- two small icons at the right of the first heading of each page: the PDF of the page, and the book.
+- a link "PDF" with a small document icon at the right end of the first heading of each page: the PDF of that page. The start page and the footer of the Beetlebug style link the book. The key `pages` of `pdf` turns the PDF of each page off.
 
 ## The book
 

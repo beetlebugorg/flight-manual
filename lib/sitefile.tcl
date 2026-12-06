@@ -218,8 +218,8 @@ proc fm::sitefile::parse {text {where site.fm}} {
         set l [dict get $lines pdf]
         if {[catch {dict size $v}]} { fail $where $l "pdf is a list of keys and values" }
         dict for {k x} $v {
-            if {$k ni {title subtitle author publisher edition license size file}} {
-                fail $where $l "unknown key \"$k\" of pdf: must be title, subtitle, author, publisher, edition, license, size, or file"
+            if {$k ni {title subtitle author publisher edition license size file pages}} {
+                fail $where $l "unknown key \"$k\" of pdf: must be title, subtitle, author, publisher, edition, license, size, file, or pages"
             }
         }
         if {[dict exists $v size] && ![regexp {^\d+(\.\d+)?x\d+(\.\d+)?$} [dict get $v size]]} {
@@ -230,6 +230,9 @@ proc fm::sitefile::parse {text {where site.fm}} {
             if {$pw < 3 || $pw > 12 || $ph < 4 || $ph > 15} {
                 fail $where $l "the size of pdf is from 3x4 to 12x15 inches"
             }
+        }
+        if {[dict exists $v pages] && [dict get $v pages] ni {0 1}} {
+            fail $where $l "the pages of pdf is 0 or 1"
         }
         if {[dict exists $v file] && ![regexp {^[A-Za-z0-9._-]+\.pdf$} [dict get $v file]]} {
             fail $where $l "the file of pdf is a name that ends with .pdf, with no folder"

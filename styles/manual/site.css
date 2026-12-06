@@ -199,15 +199,6 @@ blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--l
 .colophon { border-top: 1px solid var(--rule); }
 .colo-in { display: flex; justify-content: space-between; gap: 1rem; max-width: 78rem; margin: 0 auto; padding: .8rem 1.5rem 1.5rem; font: 700 .72rem var(--grot); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 
-/* The links to the PDF of the page and to the book, at the right of the
-   first heading. */
-.page-head { display: flex; align-items: flex-start; gap: 1rem; }
-.page-head > h1 { flex: 1; min-width: 0; }
-.page-head-bare { justify-content: flex-end; }
-.page-pdfs { flex: none; display: flex; gap: .4rem; }
-.page-pdf { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--rule); color: var(--muted); text-decoration: none; }
-.page-pdf:hover { color: var(--text); }
-.page-pdf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 /* A wide screen: the admonitions go to the margin column. */
 @media (min-width: 74rem) {

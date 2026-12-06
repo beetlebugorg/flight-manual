@@ -191,6 +191,31 @@ for (const page of pages) {
       return document.documentElement.scrollWidth + " > " + w + " " + out.join(" ");
     })()`);
     check(`${at}: no part wider than the screen`, wide === "", wide);
+    // The link to the PDF of the page: in the row of the title (under it
+    // on one line on a phone), the text PDF, and the page PDF exists and
+    // has the title of the page.
+    const pdf = await js(`(() => {
+      const a = document.querySelector(".page-head .page-pdf");
+      const h = document.querySelector(".page-head > h1");
+      if (!a) return document.querySelector("main h1") && !location.pathname.endsWith("/search/") ? "no link" : "none";
+      const r = a.getBoundingClientRect(), t = h.getBoundingClientRect();
+      const phone = innerWidth < 600;
+      const row = phone ? (r.top >= t.bottom - 2 && r.top - t.bottom < 24 && r.height < 30)
+                        : (r.top < t.bottom && r.bottom > t.top && r.left >= t.right - 1);
+      const bad = [];
+      if (!row) bad.push("not in the title row " + JSON.stringify([r.top, r.bottom, t.top, t.bottom]));
+      if (a.textContent.trim() !== "PDF") bad.push("text " + a.textContent.trim());
+      if (a.title !== "This page as PDF" || a.getAttribute("aria-label") !== "This page as PDF") bad.push("title or label");
+      if (document.querySelectorAll(".page-head .page-pdf").length !== (location.pathname.replace(/[^/]/g, "") === "/" ? 2 : 1)) bad.push("count of links");
+      return bad.join("; ") || ["ok", a.href, h.textContent.trim()];
+    })()`);
+    if (pdf !== "none") {
+      check(`${at}: the PDF link is in the title row`, Array.isArray(pdf), String(pdf));
+      if (Array.isArray(pdf)) {
+        const got = await js(`fetch(${JSON.stringify(pdf[1])}).then(async (r) => { const b = new Uint8Array(await r.arrayBuffer()); return r.status + " " + new TextDecoder("latin1").decode(b.slice(0, 5)) + " " + new TextDecoder("latin1").decode(b).includes("/Title (" + ${JSON.stringify(pdf[2])} + ")"); })`);
+        check(`${at}: the page PDF exists and has the title of the page`, got === "200 %PDF- true", got);
+      }
+    }
     colors[`${page} ${v.name}`] = await js(`getComputedStyle(document.body).color + " on " + getComputedStyle(document.body).backgroundColor`);
     // The picture is of the page as it loads, before the keys move the
     // focus and the scroll position.

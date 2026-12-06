@@ -178,13 +178,6 @@ main p:has(> img:only-child) { margin: 2rem 0; }
 .foot { border-top: 1px solid var(--rule); }
 .foot-in { display: flex; justify-content: space-between; gap: 1rem; max-width: 82rem; margin: 0 auto; padding: 1rem 2rem 2rem; font-size: .85rem; color: var(--muted); }
 
-.page-head { display: flex; align-items: flex-start; gap: 1rem; }
-.page-head > h1 { flex: 1; min-width: 0; }
-.page-head-bare { justify-content: flex-end; }
-.page-pdfs { flex: none; display: flex; gap: .4rem; }
-.page-pdf { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--rule); color: var(--muted); text-decoration: none; }
-.page-pdf:hover { color: var(--text); }
-.page-pdf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 /* A wide screen: the hanging heads of level 3. */
 @media (min-width: 75rem) {

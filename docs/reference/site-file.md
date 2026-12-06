@@ -67,6 +67,7 @@ The value of `pdf` is a list of keys and values. Each key is optional. A key tha
 | `author` | The author on the title page. | none |
 | `publisher` | The publisher at the foot of the title page. | none |
 | `edition` | The edition on the copyright page, such as `Version 0.2.0`. | none |
+| `pages` | `0` writes no PDF for each page and no link on the pages: only the book. A big site sets it to keep the build short. The PDF of a page is set in parallel, and only when its page changed. | `1` |
 | `license` | The license line at the foot of the copyright page. A new line in the text starts a new line. | none |
 | `size` | The width and the height of a page in inches, from `3x4` to `12x15`. | `6x9` |
 | `file` | The name of the book at the top of the output, with `.pdf` and no folder. | the title, in lowercase with `-` for each space, and `.pdf` |

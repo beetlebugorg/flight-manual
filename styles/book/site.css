@@ -165,13 +165,6 @@ main p:has(> img:only-child) { margin: 2rem 0; text-align: center; }
 .foot { text-align: center; padding: 1rem 2rem 3rem; font-variant-caps: all-small-caps; letter-spacing: .12em; }
 .foot a { color: var(--muted); text-decoration: none; }
 
-.page-head { display: flex; align-items: flex-start; gap: 1rem; }
-.page-head > h1 { flex: 1; min-width: 0; }
-.page-head-bare { justify-content: flex-end; }
-.page-pdfs { flex: none; display: flex; gap: .4rem; }
-.page-pdf { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--muted); text-decoration: none; }
-.page-pdf:hover { color: var(--text); }
-.page-pdf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 @media (max-width: 72rem) {
   .book { grid-template-columns: 13rem minmax(0, var(--measure)); gap: 3rem; }
