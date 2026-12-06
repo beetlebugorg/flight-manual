@@ -109,15 +109,43 @@ The 5 hardest failures of model S:
 | make a purple button "Sign up" and under it a small label "It is free" | `col: button ... \| label text=It size=small` | `col: button ... \| label text={It is free} size=small` | A quoted text of common words: "is" and "free" get the tag O. A rule that keeps the words between two quote marks fixes it in the decoder. |
 
 
-## The live view
+## The search decoder
 
-In the browser, the search panel of a ztk site already draws live ztk widgets. Text to UI adds one pane to it:
+The program space is small: one or two widgets, five slots each, and one relation. So the decoder does not take the best tag of each token. It searches the programs, and it keeps only a program that explains each token of the request (`lib/text2ui/search.tcl`).
 
-1. The panel runs the parser on the query when the query has a kind word (the word class `kind` of `lex.tcl`).
-2. The pane shows the code at the left and the widgets at the right. The code is an editable text. Each change runs the code again in a fresh toplevel of the ztk wasm, after a pause of 150 ms.
-3. An error of the edited code shows below the code, and the last good preview stays.
+1. **Candidates.** Each token gets exactly one label: a filler (`F`), a kind word (`K`), a text word (`T`), a color (`C`), a size (`S`), bold (`B`), or a word of a place (`R`). A text comes only from a run of words of the request: the copy. The words between two quote marks are one text.
+2. **Explain all.** The lists of `lex.tcl` allow each label: `K` only on a kind word, `C` only on a color, and so on, with one edit allowed. A color, size, or weight word, or a kind word with one meaning, is never a filler: it is a slot or a part of a text. Each widget has at most one run of kind words, one run of text words, and one of each other slot. The words of a place are one run, and they need a second widget.
+3. **The score.** A label gets the log probability of the tagger, divided by a temperature of 2, plus the log probability of a table of token kinds (`lib/text2ui/prior.tcl`, from `text2ui.tcl prior`: the class of the word, its case, and quotes). The start head of the tagger scores the first token of the second widget. A beam of 12 assignments goes from the first token to the last. A label more than 6 below the best label of its token is not tried, so most tokens try one or two labels. Two widgets with no word of a place get a penalty of 4.6.
+4. **The result.** The assignments that give the same program join. A softmax of the scores gives the confidence. When the second program has a probability of a quarter of the first or more, the result has it in `alternatives`, and the page shows two chips.
+5. **The round trip.** `search::describe` writes the canonical English of a program: "blue button 'Action', and below it label 'foobar'". The rules parse that English back to the same program for each of the 148 generated held-out requests and in the test `text2ui-8`. The chips show this English, so the user reads what the program is, not the request again. With explain-all, each content word of the request is in the English or in a text, by construction.
 
-The model runs in the Tcl of the wasm build. The loader in JavaScript only starts the module. The model file is a file of the site, made at the site build by `text2ui.tcl train`. `ztcl::tensor` is in the WebAssembly builds of ztcl since ztcl#1807, with the same bits as the native build, and the ztk wasm gets it at its next pin of ztcl. The model uses only `gather`, `matmul`, `linear`, `softmax`, `relu`, `frombytes`, `raw`, and the arithmetic, so it needs no other change of ztcl. The page loads the model file once with `fetch` in the loader and gives its bytes to `t2u::model::load`.
+The lexical search (`lexsearch.tcl`: the same search with count tables and no network) got 45.5% on the held-out requests, so it is not in the branch.
+
+### The fuzzer
+
+`gen::fuzz` makes a request from the held-out pieces and texts, and then changes it with the program kept: a frame that no pool has ("yo, i want X", "X, if possible", "X for my app"), a lower or an upper first letter, and up to three typos. `eval -set fuzz -n 300` runs 300 of them with the seed 777. Each failure is a fix of the lexicon or of the data, not a special case:
+
+- Relation words: "beside", "alongside", "next to", "left of", "right of", "by its side", "before it", and "W1 above W2" with "over", "on top of", "under", and "beneath".
+- Texts that are color words or kind words ("Red alert", "White paper", "Button up", "Check in").
+- Texts with marks inside a word ("v2.0", "Wi-Fi", "50%"). The tokenizer splits only a mark at the end of a word.
+- Filler words before and after the frame, in the train data only ("hi,", "for the form", "thank you"), so a text at the end of a request does not take them in.
+
+### Results of the search
+
+All parsers on the same sets. The fuzz set is 300 requests with the seed 777, the same for each parser. The fresh set is only counted: no one read its failures. S is the first model of the hybrid section. S4 is the same size (25,548 parameters, 31,527 bytes) trained on the new data and the new tokenizer: 16,000 requests, 8 epochs, 18 minutes.
+
+| Parser | Held out (200) | Fresh (100) | Fuzz (300) | Native time | Wasm time (median) |
+|---|---|---|---|---|---|
+| Rules | 175 (87.5%) | 68 (68.0%) | 200 (66.7%) | 20 to 28 ms | |
+| Model S, tags | 163 (81.5%) | 65 (65.0%) | 165 (55.0%) | 2 ms | 3.4 ms |
+| Hybrid, S | 176 (88.0%) | 69 (69.0%) | 196 (65.3%) | 28 ms | |
+| Search, S | 169 (84.5%) | 77 (77.0%) | | 7 ms | |
+| Search, S4 | 171 (85.5%) | 81 (81.0%) | 231 (77.0%) | 2.3 to 5.5 ms | 6.8 ms |
+
+- **Fresh.** The search with S4 is 13 points above the rules and 12 points above the hybrid on the requests that no one tuned for.
+- **Held out.** The rules are 4 requests above the search. The rules were fixed against the hand-written part of this set.
+- **The time.** In the wasm library of ztcl main, in Node.js: a median of 6.8 ms, a 95th percentile of 30 ms, and 52 ms for the load of the model. The host had a load of 29 from a train run at the same time. Natively, the tokens take 0.1 ms, the tagger 0.8 ms, and the search 1.4 ms.
+- **The size.** The model file is 31,527 bytes. The plugin sends it as base64: 42,036 bytes.
 
 ## Limits
 
@@ -125,6 +153,7 @@ The model runs in the Tcl of the wasm build. The loader in JavaScript only start
 - **Open requests.** "A login form", "a settings page", or "a button that opens a file" are out of the grammar. The model still gives one or two widgets, and the confidence is not a good signal: "a login form with username and password" gives a bold label with the text "form username password" and a confidence of 0.905, "a settings page" gives 0.683, and "three buttons" gives one button with 1.000. The pane needs a check of its own for an open request, for example a kind word or a text cue in the request, before it shows a preview.
 - **Two widgets.** A third widget is dropped. "Three buttons" gives one button.
 - **The relation.** The relation is of the second widget to the first. "Next to", "beside", and "after" are `right`.
+- **Calibration.** The confidence is a softmax over the programs that the beam keeps, so a request out of the grammar can still get a high value: "two buttons" gives one button with 1.000. The chips show only when two programs of the grammar are close.
 - **Texts.** A text is the copied words. A text that is a word of the lists ("a button Red") is a hard case for both parsers. Quotes help.
 - **The test set.** The held-out requests come from the same kind of templates as the train data, with other pieces and texts. The hand-written set is small (52). The real accuracy on requests of users is likely lower than the numbers above.
 
@@ -136,6 +165,9 @@ Use a ztcl with `ztcl::tensor` (ztcl 1.0.0-beta.10 or later):
 ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl train -size S -n 12000 -epochs 8 -out model.bin
 ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl eval -model model.bin -fails 1
 ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl eval            # the rules
+ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl eval -model model.bin -parser search -set fuzz -n 300
+ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl prior -n 20000   # writes lib/text2ui/prior.tcl
+ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl export model.bin text2ui-model.b64
 ztcl --allow file,channels,clock --tclsh tools/text2ui/text2ui.tcl query -model model.bin -tcl shot.tcl "make me a blue button with the word Action and the words foobar underneath"
 ztk --headless --exit-after-frames 3 --screenshot shot.png shot.tcl
 ```
@@ -144,7 +176,6 @@ ztk --headless --exit-after-frames 3 --screenshot shot.png shot.tcl
 
 ## Next steps
 
-1. Make the model beat the rules before the pane uses it: more kinds of pieces in the data (a split of the pieces by meaning, so a held-out piece has train pieces of the same kind), a decoder rule for quoted texts, and a new test set of requests from people. Until then, the pane uses the rules, and the model runs beside them for a comparison.
-2. Measure the time of a query in a browser with the ztk wasm, at its next pin of ztcl.
-3. Add the pane to the search panel of the ztk site, with the code and the preview.
-4. Log the queries of the pane that get a confidence below 0.5 (on the device only), and add their phrasings to the pools.
+1. A check for a request out of the grammar (a number of widgets, "a form", "a page"), so the pane says that it cannot make it, and does not show a widget with a high confidence.
+2. More hand-written requests from people, and a second fresh set when the first one has had too many looks.
+3. The pane of the search panel, with the code and the live widget (the next PR).

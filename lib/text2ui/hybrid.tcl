@@ -20,8 +20,9 @@
 # requests a bar of 0.9 gave 170, 0.99 gave 174, and 1.01 gave 176. The
 # model fills only the slots that the rules leave empty.
 #
-# t2u::make gives the JSON of a request in one call, with the model when
-# a page loaded one (t2u::useModel), and with the rules when not.
+# t2u::make gives the JSON of a request in one call, with the search
+# decoder when a page loaded a model (t2u::useModel), and with the rules
+# when not.
 
 namespace eval t2u {
     variable bar 1.01
@@ -59,12 +60,23 @@ proc t2u::useModel {bytes} {
     return
 }
 
-# The JSON of a request: {program, code, confidence, unknown_words}.
+# The JSON of a request: {program, code, confidence, unknown_words,
+# alternatives}. With a model, the search decoder (search.tcl) gives the
+# program, and a second program that is close goes in alternatives,
+# so a page shows both as chips. With no model, the rules give it.
 proc t2u::make {text} {
     variable model
     if {$model eq ""} {
-        return [json [rules::parse $text] 1.0 {}]
+        set p [rules::parse $text]
+        set j [json $p 1.0 {}]
+        return "[string range $j 0 end-1],\"describe\":[jstr [search::describe $p]],\"alternatives\":\[\]\}"
     }
-    lassign [hybrid $model $text] p conf unknown
-    json $p $conf $unknown
+    lassign [search::parse $model $text] p conf unknown alts
+    set aj {}
+    foreach a $alts {
+        lassign $a ap apr adesc
+        lappend aj "{\"describe\":[jstr $adesc],\"probability\":[format %.3f $apr],\"code\":[jstr [code $ap]]}"
+    }
+    set j [json $p $conf $unknown]
+    return "[string range $j 0 end-1],\"describe\":[jstr [search::describe $p]],\"alternatives\":\[[join $aj ,]\]\}"
 }

@@ -19,6 +19,14 @@ namespace eval gen {
         {i want to see X} {display X} {let me have X} {new X} {make me X please}
         {we need X} {how about X} {mock up X}
     }
+    # Filler words around the frame: a word before it, and a phrase
+    # after it. A text that ends a request must not take them in.
+    variable openers {{hi ,} {well ,} {alright ,} {hello ,} {hmm ,} {right ,}}
+    variable enders {{for the form} {in my window} {when you can} {thank you}
+        {if you can} {on the page} {right away} {for me} {for my page}
+        {, thank you} {for the dialog} {in the corner} {at the top}
+        {for my settings} {, cheers} {for a test} {please and thanks}
+        {in my tool}}
     variable texts {
         {that says T} {saying T} {with the word T} {with the words T}
         {with the text T} {labeled T} {labelled T} {called T} {named T}
@@ -63,17 +71,20 @@ namespace eval gen {
         above {{above it} {on top of it} {over it} above {on top}
             {above that} {over that} {on top of that} {up above}}
         left {{to the left of it} {on the left} {left of it} {to its left}
-            {on its left} {to the left}}
+            {on its left} {to the left} {before it} {left of that} {at its left}}
         right {{to the right of it} {next to it} {beside it} {on the right}
-            {to its right} {on its right} {to the right} {after it} {beside that}}
+            {to its right} {on its right} {to the right} {after it} {beside that}
+            {alongside it} {next to that} {by its side} {alongside} {right of it}
+            {beside} {at its right}}
     }
     # A relation between the two widgets: W1 R W2. The value is the place
     # of W2 next to W1.
     variable relBetween {
-        below {above {on top of} over}
-        above {below under beneath underneath}
-        right {{to the left of} {left of}}
-        left {{to the right of} {right of}}
+        below {above {on top of} over {up above} {just above} {on top of}}
+        above {below under beneath underneath {just below} {right under} {under}}
+        right {{to the left of} {left of} {next to} {beside} {alongside} {by}
+            {on the left of} {left of}}
+        left {{to the right of} {right of} {on the right of} {right of}}
     }
     # The text of a second widget with no kind: the kind is label.
     variable bareText {{the words T} {the word T} {the text T} {T} {some text T}
@@ -88,7 +99,11 @@ namespace eval gen {
         {Remember me} Agree Subscribe Notifications Brightness Speed Size
         Welcome Status Ready Done Total Price Address City Phone Comment
         apply cancel ok hi ok! {Save changes} {Dark mode} {Turn on}
-        Red Big {Blue team} Bold
+        Red Big {Blue team} Bold {It is free} {Not now} {Tell me more}
+        {Yes please} {Black and white} {Red alert} {White paper} {Big deal}
+        {Button up} {Label maker} {Check in} {Radio on} {Left} {Right}
+        {Under construction} {Over and out} {Next step} {Go to top}
+        {What is this?} {I agree} {Pay $5} {v2.0} {50%} {Step 1 of 3}
     }
     variable testTexts {
         foobar Launch Reset Confirm Proceed Finish Exit Toggle Enable
@@ -223,7 +238,7 @@ proc gen::spec {second} {
     variable kindW; variable colorW; variable sizeW; variable weightW
     variable mode; variable trainTexts; variable testTexts
     set tl [expr {$mode eq "train" ? $trainTexts : $testTexts}]
-    set bare [expr {$second && [chance 0.4]}]
+    set bare [expr {[chance [expr {$second ? 0.4 : 0.1}]]}]
     set kind [expr {$bare ? "label" : [pick [dict keys $kindW]]}]
     if {!$bare && [chance 0.3]} {set kind button}
     set kw [expr {$bare ? "" : [pool [dict get $kindW $kind]]}]
@@ -277,7 +292,7 @@ proc gen::example {m} {
         if {[chance 0.6]} {
             lassign [spec 1] s2 g2
             set rel [pick {below below below above left right}]
-            if {[dict get $s2 kindW] ne "" && [chance 0.25] && [dict exists $relBetween $rel]} {
+            if {[dict get $s2 kindW] ne "" && [chance 0.35] && [dict exists $relBetween $rel]} {
                 # W1 R W2
                 set body [widgetPhrase 1 $s1]
                 foreach w [pool [dict get $relBetween $rel]] {lappend body [list $w [reltag $rel]]}
@@ -298,6 +313,10 @@ proc gen::example {m} {
             set body [widgetPhrase 1 $s1]
         }
         set frame [pool $frames]
+        variable openers; variable enders
+        # Train mode only, so the held-out and fuzz sets stay the same.
+        if {$m eq "train" && [chance 0.1]} {set frame "[pool $openers] $frame"}
+        if {$m eq "train" && [chance 0.25]} {set frame "$frame [pool $enders]"}
         set toks {}
         foreach t [t2u::tokens $frame] {
             if {$t eq "X"} {lappend toks {*}$body} else {lappend toks [list $t O]}
@@ -319,4 +338,40 @@ proc gen::text {words} {
     regsub -all { ([.,;:])} $s {\1} s
     regsub -all {" ([^"]*) "} $s {"\1"} s
     return $s
+}
+
+# The fuzzer: a request of the held-out pieces and texts, then changes
+# that keep its program: a frame that no pool has, a lower or upper
+# first letter, and up to three typos.
+namespace eval gen {
+    variable fuzzFrames {
+        {yo , i want X} {hey can i have X} {X , thanks} {could i get X}
+        {X ok} {just X} {quick: X} {so , X} {X , if possible}
+        {i would like X} {okay make X now} {X for my app}
+    }
+}
+proc gen::fuzz {} {
+    variable fuzzFrames
+    lassign [example test] words tags rel prog starts
+    set toks [lmap w $words t $tags s $starts {list $w $t $s}]
+    if {[chance 0.4]} {
+        # Drop the frame words before the first slot or article, and
+        # put the body in a new frame.
+        set i 0
+        while {$i < [llength $toks] && [lindex $toks $i 1] eq "O" &&
+               [string tolower [lindex $toks $i 0]] ni {a an the one}} {incr i}
+        set body [lrange $toks $i end]
+        set out {}
+        foreach f [t2u::tokens [pick $fuzzFrames]] {
+            if {$f eq "X"} {lappend out {*}$body} else {lappend out [list $f O 0]}
+        }
+        set toks $out
+    }
+    foreach k {1 2 3} {if {[chance 0.2]} {set toks [typo $toks]}}
+    set first [lindex $toks 0 0]
+    if {[lindex $toks 0 1] eq "O"} {
+        lset toks 0 0 [expr {[chance 0.5] ? [string totitle $first] : [string tolower $first]}]
+    }
+    set words [lmap t $toks {lindex $t 0}]
+    list [text $words] [t2u::progString $prog]
 }

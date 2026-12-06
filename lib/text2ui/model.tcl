@@ -27,10 +27,12 @@
 # lists of lex.tcl (the kind, color, size, weight). So each output is a
 # valid program, and a word that the model never saw can be a text.
 
-package require ztcl::tensor
+# The panel of a site runs these files in a build with no tensors too,
+# with the rules.
+catch {package require ztcl::tensor}
 
 namespace eval t2u::model {
-    namespace path ::ztcl::tensor
+    if {[namespace exists ::ztcl::tensor]} { namespace path ::ztcl::tensor }
     variable gap 4
 }
 
@@ -96,6 +98,11 @@ proc t2u::model::batch {m exs} {
         incr b
     }
     # Pn: B by L, 1/T for the rows of each request. Pm: L by B, 0 or 1.
+    if {$b == 1} {
+        return [dict create L $L B 1 uniq [dict keys $uniq] idx $idx \
+            mask [ones [list $L 1]] ys $ys ss $ss \
+            Pn [full [list 1 $L] [expr {1.0 / $L}]] Pm [ones [list $L 1]] nreal $L]
+    }
     set pn {}
     for {set i 0} {$i < $b} {incr i} {
         set cnt [llength [lsearch -all -exact $member $i]]
