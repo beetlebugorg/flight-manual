@@ -933,6 +933,9 @@ proc ztcl::search::query {q} {
     regsub -nocase {^(current|the) (time|date)$|^(now|today|date)$} [string trim $q] clock
 }
 fm::find::hook query ztcl::search::query
+# The examples of the ztcl site are Tcl: the pane of a command on the
+# search page runs them ("Run it here").
+set fm::panel::runHere 1
 
 }]
 }

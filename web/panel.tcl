@@ -83,6 +83,13 @@ namespace eval fm::panel {
     variable cardPage -1
     # The procs that run after each query of the search page (`onShow`).
     variable onShow {}
+    # 1: the pane of a command on the search page has the box "Run it
+    # here" (`runBox`). A site whose examples are Tcl turns it on.
+    variable runHere 0
+    # The box of the last pane, its run, and the output of `puts` of the
+    # run.
+    variable runGen 0
+    variable runOut ""
 }
 
 # Adds PROC to the procs that run after each query of the search page,
@@ -618,6 +625,9 @@ proc fm::panel::pane {{s ""}} {
     dom append $top $k
     dom append $body $top
     set kind [dict get $r kind]
+    variable page
+    variable runHere
+    if {$page && $runHere && $kind in {command subcommand} && [dict get $r data] ne ""} { runBox $body $r }
     if {$kind eq "more"} {
         set p [dom create p]
         dom text $p "Enter opens the search page with each result of $query."
@@ -632,6 +642,98 @@ proc fm::panel::pane {{s ""}} {
     if {[catch {$proc $body $r $query} msg]} {
         puts stderr "preview $kind: $msg"
     }
+}
+
+# The box "Run it here" of the pane of the search page, in BODY: the
+# example of the command of the result R in a field that the reader can
+# change, the button Run, and the output. The example runs by itself
+# after a pause of 600 ms, so a reader who types does not start a run
+# at each key; Run and Ctrl+Enter run it at once. The field and the
+# output have a fixed height, so a run does not move the pane.
+proc fm::panel::runBox {body r} {
+    variable runGen
+    # The data of a command is its examples, with "\n---\n" between
+    # them, each the code and " => " with its result.
+    set ex [lindex [split [string map [list "\n---\n" \x1f] [dict get $r data]] \x1f] 0]
+    set at [string last " => " $ex]
+    if {$at < 0} {
+        lassign [list $ex ""] code want
+    } else {
+        set code [string range $ex 0 $at-1]
+        set want [string range $ex $at+4 end]
+    }
+    set box [dom create div]
+    dom class $box add fm-run
+    set bar [dom create div]
+    dom class $bar add fm-run-bar
+    set label [dom create span]
+    dom text $label "Run it here"
+    set b [dom create button]
+    dom attr $b type button
+    dom text $b Run
+    dom append $bar $label
+    dom append $bar $b
+    set ta [dom create textarea]
+    dom attr $ta spellcheck false
+    dom attr $ta aria-label "The example of [dict get $r title], to change and run"
+    dom attr $ta rows [expr {min(8, max(2, [llength [split $code \n]]))}]
+    dom value $ta $code
+    set out [dom create pre]
+    dom class $out add fm-run-out
+    dom attr $out aria-live polite
+    dom text $out [expr {$want eq "" ? "" : "Gives: $want"}]
+    foreach e [list $bar $ta $out] { dom append $box $e }
+    dom append $body $box
+    set g [incr runGen]
+    dom on $b click [list fm::panel::runNow $g $ta $out]
+    dom on $ta keydown [list fm::panel::runKey %key %mods $g $ta $out] -prevent {Ctrl+Enter Meta+Enter}
+    after 600 [list fm::panel::runNow $g $ta $out 1]
+}
+
+proc fm::panel::runKey {key mods g ta out} {
+    if {$key eq "Enter" && $mods in {ctrl meta}} { runNow $g $ta $out }
+}
+
+# Runs the code of the field TA of the box G in a new safe interpreter,
+# with a limit of 500,000 compute units (under the limit of 1,000,000 of a handler of an event of the page), and puts the output of puts
+# and the result, or the error, in OUT. With AUTO 1, only when the box G
+# is the box of the last pane.
+proc fm::panel::runNow {g ta out {auto 0}} {
+    variable runGen
+    variable runOut
+    if {$auto && $g != $runGen} { return }
+    if {[catch {dom value $ta} code]} { return }
+    set runOut ""
+    set c [interp create -safe]
+    interp alias $c puts {} fm::panel::runPuts
+    interp limit $c commands -value 500000
+    set bad [catch {interp eval $c $code} res]
+    interp delete $c
+    set text $runOut
+    if {$bad} {
+        append text "error: $res"
+    } elseif {$res ne ""} {
+        append text $res
+    }
+    if {$text eq ""} { set text "(no output)" }
+    catch {
+        dom text $out [string trimright $text \n]
+        dom class $out [expr {$bad ? "add" : "remove"}] fm-run-error
+    }
+}
+
+# The command puts of the run: the text goes to the output of the box.
+proc fm::panel::runPuts {args} {
+    variable runOut
+    set nl 1
+    if {[lindex $args 0] eq "-nonewline"} {
+        set nl 0
+        set args [lrange $args 1 end]
+    }
+    if {[llength $args] == 2} { set args [lrange $args 1 end] }
+    if {[llength $args] != 1} { error {wrong # args: should be "puts ?-nonewline? ?channelId? string"} }
+    append runOut [lindex $args 0] [expr {$nl ? "\n" : ""}]
+    return
 }
 
 # Fills BOX with the part of the page of the result R, and gives 1; or
