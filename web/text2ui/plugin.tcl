@@ -19,7 +19,7 @@
 proc searchext {} {
     set tcl {}
     set copy {}
-    foreach f {lex rules model search prior hybrid} {
+    foreach f {lex rules model search prior scope calib hybrid} {
         lappend tcl assets/t2u/$f.tcl
         lappend copy fm:lib/text2ui/$f.tcl assets/t2u/$f.tcl
     }

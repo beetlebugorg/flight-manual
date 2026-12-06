@@ -21,6 +21,8 @@ source [file join $root lib text2ui rules.tcl]
 source [file join $root lib text2ui model.tcl]
 source [file join $root lib text2ui hybrid.tcl]
 source [file join $root lib text2ui search.tcl]
+source [file join $root lib text2ui scope.tcl]
+source [file join $root lib text2ui calib.tcl]
 source [file join $root lib text2ui prior.tcl]
 source [file join $dir gen.tcl]
 source [file join $dir handset.tcl]
@@ -219,7 +221,7 @@ switch -- [lindex $argv 0] {
                 rules {set p [t2u::rules::parse $text]}
                 model {set p [lindex [t2u::model::predict $m $text] 0]}
                 hybrid {set p [lindex [t2u::hybrid $m $text] 0]}
-                search {set p [lindex [t2u::search::parse $m $text] 0]}
+                search {set p [lindex [t2u::scope::parse [list t2u::search::parse $m] $text] 0]}
             }
             set got [expr {$p eq "" ? "unsupported" : [t2u::progString $p]}]
             dict incr cnt $src
@@ -309,6 +311,48 @@ switch -- [lindex $argv 0] {
         puts -nonewline $f $out
         close $f
         puts "[llength $keys] kinds of token"
+    }
+    calib {
+        # The calibration table of lib/text2ui/calib.tcl, on the dev set
+        # and N fuzz requests of the seed 555: no test reads them.
+        set m [readModel [opt -model ""]]
+        set set [devSet]
+        set gen::seed 555
+        for {set i 0} {$i < [opt -n 600]} {incr i} {lappend set [list {*}[gen::fuzz] fuzz]}
+        set bins {0.0 0.5 0.7 0.85 0.95 0.99 0.999}
+        set ok [lrepeat [llength $bins] 0]
+        set cnt [lrepeat [llength $bins] 0]
+        foreach e $set {
+            lassign $e text gold
+            lassign [t2u::scope::parse [list t2u::search::parse $m] $text] p conf
+            set got [expr {$p eq "" ? "unsupported" : [t2u::progString $p]}]
+            set b 0
+            foreach lo $bins {if {$conf >= $lo} {set j $b}; incr b}
+            lset cnt $j [expr {[lindex $cnt $j] + 1}]
+            if {$got eq $gold} {lset ok $j [expr {[lindex $ok $j] + 1}]}
+        }
+        # The accuracy of each bin, then pooled until it does not fall
+        # from a bin to the next (pool adjacent violators).
+        set blocks {}
+        foreach lo $bins o $ok c $cnt {
+            if {$c == 0} continue
+            lappend blocks [list $lo $o $c]
+            while {[llength $blocks] > 1} {
+                lassign [lindex $blocks end-1] l1 o1 c1
+                lassign [lindex $blocks end] l2 o2 c2
+                if {double($o1) / $c1 <= double($o2) / $c2} break
+                set blocks [lreplace $blocks end-1 end [list $l1 [expr {$o1 + $o2}] [expr {$c1 + $c2}]]]
+            }
+        }
+        set table {}
+        foreach b $blocks {
+            lassign $b lo o c
+            lappend table [list $lo [format %.3f [expr {double($o) / $c}]]]
+            puts [format "from %.3f: %d/%d" $lo $o $c]
+        }
+        set f [open [file join $root lib text2ui calib.tcl] r]; set src [read $f]; close $f
+        regsub {variable calib \{[^\n]*\}} $src "variable calib [list $table]" src
+        set f [open [file join $root lib text2ui calib.tcl] w]; puts -nonewline $f $src; close $f
     }
     export {
         # The base64 of a model file, for a site of the plugin

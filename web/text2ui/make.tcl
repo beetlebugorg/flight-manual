@@ -62,6 +62,7 @@ proc t2u::web::rank {q results} {
     set json [t2u::make $q]
     set last [dict create query $q json $json]
     set desc [lindex [regexp -inline {"describe":"((?:[^"\\]|\\.)*)"} $json] 1]
+    if {[string match {*"supported":false*} $json]} {set desc "not supported yet"}
     set r [dict create kind make group "Make a widget" page "" anchor "" \
         title "Make: $desc" line "" data $q score 1e9 entry -1 terms {}]
     linsert $results 0 $r
@@ -81,6 +82,16 @@ proc t2u::web::unescape {s} {
 proc t2u::web::preview {el r query} {
     set json [t2u::make $query]
     set code [field $json code]
+    # A request that the program cannot express: the message, and no
+    # widget, so the pane does not show a wrong widget.
+    if {[string match {*"supported":false*} $json]} {
+        set p [dom create p]
+        dom class $p add t2u-desc
+        dom attr $p role status
+        dom text $p [field $json message]
+        dom append $el $p
+        return
+    }
     set p [dom create p]
     dom class $p add t2u-desc
     regexp {"confidence":([0-9.]+)} $json -> conf
