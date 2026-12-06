@@ -11,7 +11,8 @@
 // before that: the first focus of the search field, the key "/", Ctrl+K,
 // Cmd+K, or the search button of a narrow screen, which also shows the
 // field. On the search page with a query, it starts at once, and with no
-// query at idle or at the first focus of its field. The data files of the
+// query at idle or at the first focus of its field. On a page with an
+// element data-fm-start, it starts at once. The data files of the
 // extensions, such as the model of the ranking by meaning, load after
 // the engine, at idle: the keyword results come first, and the panel
 // shows the query again with the model. The
@@ -209,3 +210,6 @@ if (page) {
   }
   addEventListener("keydown", onKey, true);
 }
+// A box of an extension on the page, such as "Make a widget"
+// (web/text2ui/), needs the Tcl at once.
+if (!page && document.querySelector("[data-fm-start]")) start("ext");

@@ -149,6 +149,24 @@ All parsers on the same sets. The fuzz set is 300 requests with the seed 777, th
 - **The time.** In the wasm library of ztcl main, in Node.js, with S5: a median of 4.7 ms, a 95th percentile of 31 ms, and 15 ms for the load of the model. The host had a load of 14 to 30 from other work. Natively, the tokens take 0.1 ms, the tagger 0.8 ms, and the search 1.4 ms.
 - **The size.** The model file is 31,527 bytes. The plugin sends it as base64: 42,036 bytes.
 
+## The live view
+
+`web/text2ui/plugin.tcl` is a plugin of Flight Manual. A site turns it on in its site file:
+
+```
+panel   1
+plugins {fm:web/text2ui/plugin.tcl}
+allow   {file}
+```
+
+1. **The search panel.** The hook `searchext` copies the files of `lib/text2ui/` and `web/text2ui/make.tcl` into `assets/t2u/`, and the panel runs them in its ztcl after `find.tcl` and `panel.tcl`. A query with a kind word and a verb of making, a color, a size, a weight, a text cue, or a quote mark is a request. A hook `rank` puts a result "Make: ..." first, and its pane has the confidence, the chips, the code, the live widget, and the JSON.
+2. **A page.** The fence `make-widget` puts the same box on a page, with a field. Its text is the first request, and `?make=TEXT` in the URL replaces it. The box starts the panel at once (`data-fm-start`).
+3. **The code.** The code is a text area. A change puts the code in the attribute `data-t2u-code` of the live box. `web/text2ui/live.js` sees the change, and 150 ms later it runs the code on a new canvas in the ztk wasm. An error shows under the canvas, and the last good widget stays. A click of a chip puts the code of that program in both.
+4. **The model.** A file `text2ui-model.b64` next to the site file (`text2ui.tcl export MODEL FILE`) is the model. The loader of the panel fetches it with the other files, and `t2u::web::model` loads it when the build of ztcl has `ztcl::tensor`. With no model file, or with no `ztcl::tensor`, the rules give the program. The pin of the panel (`web/ztcl/`, beta.7) has no `ztcl::tensor`, so a site needs the key `wasm` with a ztcl of main after ztcl#1807.
+5. **The ztk wasm.** `live.js` loads `play/ztk.js` and `play/ztk.wasm` of the site, or the folder of `<meta name="t2u-ztk">`. The ztk site has both.
+
+All the logic is Tcl in the wasm: the parser, the request check, the pane, the chips, and the edits. `live.js` only runs code on a canvas, and `panel.js` only fetches files.
+
 ## Limits
 
 - **Vocabulary.** The kinds, colors, sizes, and weights are closed lists. "Navy", "a toggle", or "a heading" get no slot or the wrong slot. A new word goes in the list of `lex.tcl` and in the pools of the data.
@@ -180,4 +198,4 @@ ztk --headless --exit-after-frames 3 --screenshot shot.png shot.tcl
 
 1. A check for a request out of the grammar (a number of widgets, "a form", "a page"), so the pane says that it cannot make it, and does not show a widget with a high confidence.
 2. More hand-written requests from people, and a second fresh set when the first one has had too many looks.
-3. The pane of the search panel, with the code and the live widget (the next PR).
+3. The ztk site: `panel 1`, the plugin, a `wasm` folder with a ztcl of main, and the model file. The site has `search 0` now, so the panel waits for the search of the ztk site.
