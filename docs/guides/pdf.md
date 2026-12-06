@@ -35,7 +35,37 @@ The book has the pages of the menu, in the order of the menu:
 
 The front matter and the contents have roman page numbers. Each part and each chapter opens on a right-hand page, the pages have running heads, and the inner margin is wider than the outer one. The default page is 6 by 9 inches, the size of a trade book.
 
-The text is IBM Plex Serif, the headings are IBM Plex Sans, and the code is IBM Plex Mono. The fonts are in `fonts/` of Flight Manual, under the SIL Open Font License 1.1.
+## The look of the PDF
+
+The PDF has the look of the style of the site. Each built-in style has its own look:
+
+| Style | The PDF |
+|---|---|
+| `modern` | IBM Plex Serif for the text, IBM Plex Sans for the headings, and IBM Plex Mono for the code. The section numbers, the links, and the bar of a note are blue. The label "Table N.M" goes above each table. |
+| `manual` | Typewritten text (Courier Prime) and headings in capitals of a grotesque (Libre Franklin), each with its section number and a red rule above it. Each table is ruled like a form, with the label "Table N.M". Each code block has a frame. The folios are "Page 3-2": the section, then the page in it. |
+| `swiss` | Inter for the text and the headings, the section number before each heading, a red rule above each heading of level 2, and the label "Table N.M". |
+| `book` | Source Serif 4 for the text and the headings, with the section numbers in the margin in dark red. |
+
+A style folder of your own has the file `pdf.style` for the look of its PDF. With no such file, the PDF has the default look: IBM Plex, in gray and black. The fonts of Flight Manual are in `fonts/`, under the SIL Open Font License 1.1.
+
+`pdf.style` is a Tcl dict. A line that starts with `#` is a comment. The build reads the file as data, and does not run it. The keys are:
+
+- `base`: a built-in style. Its look comes first, and the keys of this file replace parts of it.
+- `fonts`: each face and its font file, in the format TrueType, relative to the style folder. `fm:fonts/FILE` is a font of Flight Manual. The faces are `serif` (the text), `italic`, `bold`, `bolditalic`, `sans` (the headings), `sansbold`, `mono` (the code), and `monobold`. A face with no font falls back to a near face.
+- `style`: the keys of the page style of `ztcl::typeset`: the sizes, the colors (`#rrggbb`), the form of the headings, the tables, the code blocks, and the folios. `inner` and `outer` less than 1 are parts of the width of the page. The page of the reference of `ztcl::typeset` has each key.
+
+For example, a style folder with the look of `manual` and a blue accent:
+
+```
+# The PDF of our docs.
+base manual
+style {
+    accent #1f4e8c
+    link   #1f4e8c
+}
+```
+
+Use dark text on a light page: the PDF is for print. The book and the PDF of each page have the same look. The build gives the same bytes each time for the same pages and the same style.
 
 A picture of a page (`![text](path)` alone on a line) is a figure with a caption. A PNG and a JPEG go in as images, and an SVG goes in as vectors. A line of raw HTML is not in the book, and a long line of code wraps with a mark.
 

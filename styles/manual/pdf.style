@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT
+# The PDF of the style manual: a technical reference manual of the
+# 1950s. The text is typewritten (Courier Prime), the headings are in
+# capitals of a grotesque (Libre Franklin) with their section numbers
+# and a rule above, each table is ruled like a form with the label
+# "Table N.M", each code block has a frame, and the folio of a page is
+# the section and the page in it, such as "Page 3-2". One red ink is the
+# accent. The fonts are in pdf/, with their licenses (SIL OFL 1.1).
+fonts {
+    serif      pdf/CourierPrime-Regular.ttf
+    italic     pdf/CourierPrime-Italic.ttf
+    bold       pdf/CourierPrime-Bold.ttf
+    bolditalic pdf/CourierPrime-Bold.ttf
+    sans       pdf/LibreFranklin-Regular.ttf
+    sansbold   pdf/LibreFranklin-Bold.ttf
+    mono       pdf/CourierPrime-Regular.ttf
+    monobold   pdf/CourierPrime-Bold.ttf
+}
+style {
+    size 9.2  leading 13.5  indent 27
+    code_size 8.4  code_leading 11.5  mono_scale 1
+    h1_size 19  h2_size 10.5  h3_size 9.5  head_size 7.5
+    chapter_word Section
+    text #1e1c18  gray #575146  link #9e2a1b  accent #9e2a1b
+    code_bg #f5f2ea  aside_bg #f5f2ea  rule #8a836f
+    head_upper 1  head_bold 1  number_inline 1  head_rule 1
+    table_grid 1  table_label 1  code_frame 1
+    folio_chapter 1  folio_word {Page }
+}

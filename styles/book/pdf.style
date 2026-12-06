@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+# The PDF of the style book: Source Serif 4 for the text and the
+# headings, the section numbers in the margin, and an accent of dark red
+# for the numbers and the bar of an aside. The code is in IBM Plex Mono,
+# a font of Flight Manual. The fonts of the style are in pdf/, with
+# their license (SIL OFL 1.1).
+fonts {
+    serif      pdf/SourceSerif4-Regular.ttf
+    italic     pdf/SourceSerif4-Italic.ttf
+    bold       pdf/SourceSerif4-SemiBold.ttf
+    bolditalic pdf/SourceSerif4-SemiBoldItalic.ttf
+    sans       pdf/SourceSerif4-Regular.ttf
+    sansbold   pdf/SourceSerif4-SemiBold.ttf
+    mono       fm:fonts/IBMPlexMono-Regular.ttf
+    monobold   fm:fonts/IBMPlexMono-SemiBold.ttf
+}
+style {
+    size 10.2  leading 14  indent 14
+    h1_size 22  h2_size 12.5  h3_size 10.5  head_size 7.5
+    text #2b2622  gray #645b53  link #7d2a2a  accent #7d2a2a
+    code_bg #f6f3ec  aside_bg #f6f3ec  rule #b9ad9b
+}

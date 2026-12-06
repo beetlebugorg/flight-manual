@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+# The PDF of the style swiss: one grotesque (Inter) for the text and the
+# headings, the section numbers before the headings, a heavy rule above
+# each heading of level 2, and one red accent. The code is in IBM Plex
+# Mono, a font of Flight Manual. The fonts of the style are in pdf/,
+# with their license (SIL OFL 1.1).
+fonts {
+    serif      pdf/Inter-Regular.ttf
+    bold       pdf/Inter-SemiBold.ttf
+    sans       pdf/Inter-Regular.ttf
+    sansbold   pdf/Inter-SemiBold.ttf
+    mono       fm:fonts/IBMPlexMono-Regular.ttf
+    monobold   fm:fonts/IBMPlexMono-SemiBold.ttf
+}
+style {
+    size 9.3  leading 13.5  indent 12
+    h1_size 24  h2_size 13  h3_size 10.5  head_size 7.5
+    text #111111  gray #595959  link #b8001c  accent #c8001e
+    code_bg #f2f2f2  aside_bg #f2f2f2  rule #9a9a9a
+    head_bold 1  number_inline 1  head_rule 1  table_label 1
+}
