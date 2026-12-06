@@ -647,8 +647,10 @@ proc z::reflinks {p body} {
 # ztcl.pdf after the build.
 proc z::pdfhead {body root} {
     set icon "<a class=\"page-pdf\" href=\"${root}ztcl.pdf\" title=\"All the docs as one PDF\" aria-label=\"Download all the docs as one PDF\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 3H8a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V10Z\"/><path d=\"M19 3v7h7\"/><path d=\"M16 14v9M12 19.5l4 4 4-4\"/></svg></a>"
-    if {![regexp -indices {^\s*(<h1[^>]*>.*?</h1>)} $body all h1]} { return $icon$body }
-    return "<div class=\"page-head\">[string range $body {*}$h1]$icon</div>[string range $body [expr {[lindex $all 1] + 1}] end]"
+    # The h1 of a page of the reference comes after its trail of links.
+    if {![regexp -indices {<h1[^>]*>.*?</h1>} $body h1]} { return $icon$body }
+    lassign $h1 s e
+    return "[string range $body 0 [expr {$s - 1}]]<div class=\"page-head\">[string range $body $s $e]$icon</div>[string range $body [expr {$e + 1}] end]"
 }
 
 # ---- nav
