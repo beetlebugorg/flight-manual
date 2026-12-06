@@ -4,7 +4,7 @@
 
 The first version: a docs site from a folder of Markdown files.
 
-- Three new built-in styles: `manual` (a technical reference manual of the 1950s, with numbered sections, form tables, and notes in the margin), `swiss` (the International Typographic Style), and `book` (a serif for long reading). The style `modern` has a new look: a top bar that stays in view, a tint for the current page, and a color for each kind of admonition. The page "The style gallery" shows each style on the sample site `examples/styles`, and the docs site uses `manual`.
+- Three new built-in styles: `manual` (a technical reference manual of the 1950s, with numbered sections, form tables, and notes in the margin), `swiss` (the International Typographic Style), and `book` (a serif for long reading). The style `modern` has a new look: a top bar that stays in view, a tint for the current page, and a color for each kind of admonition. The page "The style gallery" shows each style on the sample site `examples/styles`. The docs site keeps the header of the beetlebug site kit, with the full menu of the projects, over the body of `manual`.
 - The style `beetlebug` is no longer a built-in style. A site that used it keeps a copy of the style folder, and names the folder with the key `style`.
 - A style folder can be outside the folder of the site file: a relative path can start with `..`, and an absolute path stays as it is. The option `-style` of `build`, `serve`, and `check` replaces the key `style` of the site file.
 
