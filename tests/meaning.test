@@ -86,3 +86,11 @@ test meaning-5 {the build writes meaning.json and runs web/meaning.tcl in the pa
 } -result {1 1 {{<meta name="fm-search-ext" content="{&quot;tcl&quot;:[&quot;assets/meaning.tcl&quot;],&quot;data&quot;:[[&quot;meaning.json&quot;,&quot;fm::meaning::load&quot;]]}">}} 0}
 
 
+
+test meaning-6 {a typo that the engine does not find: the model gives the page of the corrected name first} -body {
+    lassign [meaningModel] index m
+    fm::find::load $index
+    fm::meaning::load [lindex $m 0]
+    set r [lindex [fm::find::flat "tsorl"] 0]
+    list [dict get $r page] [dict get $r model] [dict keys [fm::meaning::typos lsearhc]]
+} -result {ref/lsort/ 1 lsearch}

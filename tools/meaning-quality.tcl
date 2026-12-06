@@ -64,7 +64,13 @@ foreach line [split [slurp $queries] \n] {
 set res {}
 set slow 0
 foreach run {off on} {
-    fm::meaning::weight [expr {$run eq "on" ? $w : 0}]
+    # With no model, the engine has no hook of the model.
+    if {$run eq "on"} {
+        fm::meaning::weight $w
+        fm::meaning::hook
+    } else {
+        dict set fm::find::hooks rank [lsearch -all -inline -not -exact [dict get $fm::find::hooks rank] fm::meaning::rank]
+    }
     set t1 0
     set t3 0
     foreach item $list {

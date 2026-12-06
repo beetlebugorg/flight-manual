@@ -73,7 +73,7 @@ namespace eval fm::meaning {
     # The stem of each word that `tokens` saw.
     variable stems {}
     # The options of the model, and their defaults.
-    variable defaults {dims 64 window 5 minc 3 maxv 4096 neg 5 steps 60 rate 0.05 seed 1 weight 0.5 top 32 sentences 40 sharp 10 batch 1024 epochs 8 srate 0.01}
+    variable defaults {dims 64 window 5 minc 3 maxv 4096 neg 5 steps 60 rate 0.05 seed 1 weight 0 top 32 sentences 40 sharp 10 batch 1024 epochs 4 srate 0.003}
 }
 
 # The stem of a word. web/find.tcl has the same rules.
@@ -360,6 +360,42 @@ proc fm::meaning::corpus {d docs} {
     return $chunks
 }
 
+# The tokens of TOKENS with a vector, as a list of the token number and
+# its weight: tf·idf, with a sum of 1. Gives "" for no known token.
+proc fm::meaning::sparse {model ids tokens} {
+    set tf {}
+    foreach t $tokens {
+        if {[dict exists $ids $t]} { dict incr tf [dict get $ids $t] }
+    }
+    if {![dict size $tf]} { return "" }
+    set idf [dict get $model idf]
+    set out {}
+    set sum 0.0
+    dict for {r n} $tf {
+        set w [expr {$n * max(0.1, [lindex $idf $r])}]
+        lappend out $r $w
+        set sum [expr {$sum + $w}]
+    }
+    set i 1
+    foreach {r w} $out { lset out $i [expr {$w / $sum}]; incr i 2 }
+    return $out
+}
+
+# A tensor {count V} with a row for each list of LISTS of `sparse`.
+proc fm::meaning::dense {lists V} {
+    set zero [binary format f$V [lrepeat $V 0.0]]
+    set bytes ""
+    foreach l $lists {
+        set row $zero
+        foreach {r w} $l {
+            set at [expr {4 * $r}]
+            set row [string replace $row $at [expr {$at + 3}] [binary format f $w]]
+        }
+        append bytes $row
+    }
+    ::ztcl::tensor raw f32 [list [llength $lists] $V] $bytes
+}
+
 # The sentences of the HTML of a page: the text of each chunk, split
 # after each ".", "!", and "?" before a space.
 proc fm::meaning::sentences {html} {
@@ -414,12 +450,12 @@ proc fm::meaning::model {d model pages o} {
         set c [llength $rows]
         lappend rows $v
         lappend nums $n
-        lappend train [list $c $v]
+        lappend train [list $c [sparse $model $ids $ht]]
         set j 0
         foreach sent [sentences [dict get $pages $path]] {
             set ts [tokens $sent $names $phrases]
             if {[llength $ts] < 2} { continue }
-            set q [mean $model $ids $ts]
+            set q [sparse $model $ids $ts]
             if {$q eq ""} { continue }
             if {$j % 10 == 9} { lappend hold [list $c $q] } else { lappend train [list $c $q] }
             if {[incr j] >= [dict get $o sentences]} { break }
@@ -430,28 +466,35 @@ proc fm::meaning::model {d model pages o} {
     set U [$T concat {*}$rows]
     set M [$T cast [$T onehot [$T flat [$T arange $dims i32]] $dims] f32]
     set sharp [dict get $o sharp]
-    set X [$T concat {*}[lmap x $train { lindex $x 1 }]]
+    set V [llength [dict get $model words]]
+    set E [dict get $model vec]
+    set X [lmap x $train { lindex $x 1 }]
     set Y [lmap x $train { lindex $x 0 }]
     set ns [llength $Y]
     set B [dict get $o batch]
     set mU [$T zeros [list $N $dims]]; set vU $mU
     set mM [$T zeros [list $dims $dims]]; set vM $mM
+    set mE [$T zeros [list $V $dims]]; set vE $mE
     set rate [dict get $o srate]
     set step 0
     for {set ep 0} {$ep < [dict get $o epochs]} {incr ep} {
         set order [$T flat [$T perm $ns [expr {[dict get $o seed] + $ep}]]]
         for {set at 0} {$at < $ns} {incr at $B} {
             set idx [lrange $order $at [expr {$at + $B - 1}]]
-            set Q [$T matmul [$T gather $X $idx] $M]
+            set Xb [dense [lmap i $idx { lindex $X $i }] $V]
+            set q [$T matmul $Xb $E]
+            set Q [$T matmul $q $M]
             set y [lmap i $idx { lindex $Y $i }]
             set P [$T softmax [$T mul [$T linear $Q $U] $sharp]]
-            set G [$T mul [$T sub $P [$T onehot $y $N f32]] [expr {$sharp / [llength $idx]}]]
+            set G [$T mul [$T sub $P [$T onehot $y $N f32]] [expr {double($sharp) / [llength $idx]}]]
+            set GU [$T matmul $G $U]
             set gU [$T matmul [$T transpose $G] $Q]
-            set gM [$T matmul [$T transpose [$T gather $X $idx]] [$T matmul $G $U]]
+            set gM [$T matmul [$T transpose $q] $GU]
+            set gE [$T matmul [$T transpose $Xb] [$T linear $GU $M]]
             incr step
             set c1 [expr {$rate / (1.0 - pow(0.9, $step))}]
             set c2 [expr {1.0 / (1.0 - pow(0.999, $step))}]
-            foreach {P_ g m v} {U gU mU vU M gM mM vM} {
+            foreach {P_ g m v} {U gU mU vU M gM mM vM E gE mE vE} {
                 set $m [$T axpby 0.9 [set $m] 0.1 [set $g]]
                 set $v [$T axpby 0.999 [set $v] 0.001 [$T square [set $g]]]
                 set $P_ [$T sub [set $P_] [$T div [$T mul [set $m] $c1] [$T add [$T sqrt [$T mul [set $v] $c2]] 1e-8]]]
@@ -461,19 +504,18 @@ proc fm::meaning::model {d model pages o} {
     # The part of the held-out sentences with the right entry first.
     set right 0
     if {[llength $hold]} {
-        set H [$T matmul [$T concat {*}[lmap x $hold { lindex $x 1 }]] $M]
+        set H [$T matmul [$T matmul [dense [lmap x $hold { lindex $x 1 }] $V] $E] $M]
         foreach got [$T flat [$T argmax [$T linear $H $U] -axis 1]] x $hold {
             if {$got == [lindex $x 0]} { incr right }
         }
     }
     # The score of each token for each entry, and the best entries of
     # each token.
-    set S [$T linear [$T matmul [dict get $model vec] $M] $U]
+    set S [$T linear [$T matmul $E $M] $U]
     set top [expr {min([dict get $o top], $N)}]
     set high [$T item [$T max $S]]
     set near {}
     set sims {}
-    set V [llength [dict get $model words]]
     for {set r 0} {$r < $V} {incr r} {
         set row [$T slice $S $r]
         set best [$T flat [$T slice [$T argsort $row -decreasing] [list 0 [expr {$top - 1}]]]]

@@ -45,7 +45,7 @@ The paths of the keys `docs`, `assets`, and the pages are relative to the source
 | `plugins` | The plugin files of the site ([Plugins](plugins.md)). | none |
 | `allow` | The capabilities of the plugins: `file` gives them the files of the source folder. | none |
 | `panel` | `1` turns on the panel of the search field: the best results drop down while the reader types ([Search](../guides/search.md)). It needs the search. | `0` |
-| `meaning` | The ranking by meaning of the panel: `0` turns it off, and `1` or a dict of the keys `sources`, `weight`, and `steps` turns it on ([Search](../guides/search.md#ranking-by-meaning)). It needs `panel 1`. | `1` with `panel 1` |
+| `meaning` | The model of the words of the panel, for typos and the ranking by meaning: `0` turns it off, and `1` or a dict of the keys `sources`, `weight` (default 0), and `steps` turns it on ([Search](../guides/search.md#ranking-by-meaning)). It needs `panel 1`. | `1` with `panel 1` |
 | `groups` | The order of the first groups of the results of the search, such as `{Commands Guides}`. The other groups follow in the order of the menu. | the order of the menu |
 | `ztcl` | A folder of the source with a newer `ztcl-host.wasm` and `ztcl.mjs` for the panel. | the files of Flight Manual |
 | `wasm` | A served folder of the site with its own `ztcl.mjs` and `ztcl-host.wasm` for the panel, such as `playground`. With `wasm`, the build copies no ztcl file, and the browser takes the files that the site loads in other places from its cache. | none: the files of `ztcl` |
