@@ -344,9 +344,20 @@ proc fm::build::finish {body} {
 }
 
 # The form of the search in the header of each page, for the slot
-# {{search}}. It sends the query to the search page.
-proc fm::build::searchform {root} {
+# {{search}}. It sends the query to the search page. With the drop-down
+# of `panel js`, the form has the key hint, and a button after it opens
+# the field on a narrow screen.
+proc fm::build::searchform {root {kind ""}} {
+    if {$kind eq "js"} {
+        return "<form class=\"search fm-search\" role=\"search\" action=\"${root}search/\" method=\"get\"><label class=\"visually-hidden\" for=\"site-q\">Search the pages</label><input id=\"site-q\" type=\"search\" name=\"q\" placeholder=\"Search\" autocomplete=\"off\" spellcheck=\"false\"><kbd class=\"fm-hint\" aria-hidden=\"true\">/</kbd></form><button class=\"fm-find\" type=\"button\" aria-label=\"Search\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-4-4\"/></svg></button>"
+    }
     return "<form class=\"search\" role=\"search\" action=\"${root}search/\" method=\"get\"><label class=\"visually-hidden\" for=\"site-q\">Search the pages</label><input id=\"site-q\" type=\"search\" name=\"q\" placeholder=\"Search\"></form>"
+}
+
+# The files of the drop-down of `panel js`: a dict of the source and the
+# output. The drop-down uses web/search.js for the words of the text.
+proc fm::build::dropfiles {} {
+    return [dict create fm:web/drop.js assets/drop.js fm:web/drop.css assets/drop.css fm:web/search.js assets/search.js]
 }
 
 # The files of the panel of the search field: a dict of the source and
@@ -402,7 +413,7 @@ proc fm::build::document {site tpl p nav pager script} {
     set stitle [dict get $site title]
     set title [dict get $p title]
     set full [expr {$title eq $stitle ? [esc $title] : "[esc $title] · [esc $stitle]"}]
-    set search [expr {[dict get $site search] ? [searchform $root] : ""}]
+    set search [expr {[dict get $site search] ? [searchform $root [dict get $site panel]] : ""}]
     set logo [dict get $tpl logo]
     if {$logo ne ""} { set logo "<img class=\"mark\" src=\"$root$logo\" alt=\"\">" }
     set slots [dict create \
@@ -434,7 +445,10 @@ proc fm::build::document {site tpl p nav pager script} {
     }
     # The panel of the search field: its style sheet, and the loader that
     # runs web/panel.tcl on the first use.
-    if {[dict get $site panel]} {
+    if {[dict get $site panel] eq "js"} {
+        append head "<link rel=\"stylesheet\" href=\"${root}assets/drop.css\">\n"
+        append head "<script type=\"module\" src=\"${root}assets/drop.js\"></script>\n"
+    } elseif {[dict get $site panel]} {
         append head "<link rel=\"stylesheet\" href=\"${root}assets/panel.css\">\n"
         append head "<script type=\"module\" src=\"${root}assets/panel.js\"></script>\n"
     }
@@ -870,7 +884,8 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         if {[dict exists $st paths search/]} {
             fault "$where: the page path search/ is the page of the search: give the page another path"
         }
-        foreach f [concat assets/search.js [expr {[dict get $site panel] ? [dict values [panelfiles $site]] : ""}]] {
+        set pf [switch -- [dict get $site panel] { js { dict values [dropfiles] } 1 { dict values [panelfiles $site] } default { list } }]
+        foreach f [lsort -unique [concat assets/search.js $pf]] {
             if {[dict exists $st outputs $f]} { fault "$where: two files go to $f: the search and [dict get $st outputs $f]" }
         }
     }
@@ -929,11 +944,13 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         set p [dict create page search/ title Search description "Search the pages of [esc $stitle]." toc ""]
         dict set p body [searchpage search/]
         # With the panel, web/panel.tcl fills the search page too.
-        set script [expr {[dict get $site panel] ? "" : "<script type=\"module\" src=\"../assets/search.js\"></script>\n"}]
+        set script [expr {[dict get $site panel] eq "1" ? "" : "<script type=\"module\" src=\"../assets/search.js\"></script>\n"}]
         set html [document $site $tpl $p [nav $menu search/ [dict get $site parts]] "" $script]
         if {$html ne ""} { lappend write search/index.html $html }
         lappend write search.json [fm::search::index $done [dict get $site groups] [references $site $io] [dict get $site kinds]]
-        if {[dict get $site panel]} {
+        if {[dict get $site panel] eq "js"} {
+            dict for {src out} [dropfiles] { lappend copy $src $out }
+        } elseif {[dict get $site panel]} {
             dict for {src out} [panelfiles $site] {
                 if {[{*}$io kind $src] ne "file"} { fault "$where: the file $src of the panel does not exist" }
                 lappend copy $src $out

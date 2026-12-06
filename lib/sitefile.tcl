@@ -159,12 +159,13 @@ proc fm::sitefile::parse {text {where site.fm}} {
             default { fail $where [dict get $lines search] "search must be json, 1, or 0" }
         }
     }
-    # The panel of the search field: 1 or 0. It needs the search.
+    # The panel of the search field: 1 (the panel in Tcl), js (the
+    # drop-down in JavaScript), or 0. It needs the search.
     if {[dict exists $site panel]} {
-        if {[dict get $site panel] ni {0 1}} {
-            fail $where [dict get $lines panel] "panel must be 1 or 0"
+        if {[dict get $site panel] ni {0 1 js}} {
+            fail $where [dict get $lines panel] "panel must be 1, js, or 0"
         }
-        if {[dict get $site panel] && [dict exists $site search] && ![dict get $site search]} {
+        if {[dict get $site panel] ne "0" && [dict exists $site search] && ![dict get $site search]} {
             fail $where [dict get $lines panel] "panel 1 needs the search: remove search 0"
         }
     }

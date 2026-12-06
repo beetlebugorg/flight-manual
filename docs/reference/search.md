@@ -20,6 +20,13 @@ With `panel 1`, these parts take the place of `assets/search.js`:
 | `assets/panel.css` | The look of the panel, with the colors of the style. |
 | `assets/ztcl.mjs`, `assets/ztcl-host.wasm` | ztcl in the browser. `web/ztcl/PIN` of Flight Manual has their version and their SHA-256. |
 
+With `panel js`, these parts come with `assets/search.js`:
+
+| Part | What it is |
+|---|---|
+| `assets/drop.js` | The drop-down of the search field in JavaScript: the ranking, the groups, and the keys. It needs no WebAssembly. |
+| `assets/drop.css` | The look of the field and of the drop-down, with the colors of the style. On a screen of 720 px or less, the field is a button that opens it over the full width of the top bar. |
+
 With no JavaScript, the search page says that the search needs JavaScript. Each other page works with no script. The search page loads the index with `fetch`, so it works on a server and not from a file on the disk.
 
 ## The index
@@ -81,3 +88,11 @@ Measured on 2026-12-02 with a headless Chromium on Linux x86_64, the cache empty
 `tests/search.test.mjs` checks the results of fixed queries on the index of `examples/basic`.
 
 Next: [Plugins](plugins.md).
+
+## The drop-down of `panel js`
+
+The drop-down loads `search.json` on the first focus of the field. It scores each entry of the index by its title: 1000 when the title is the query, 600 when the title starts with the query, 400 when each word of the query starts a word of the title, 200 when the title has the query, and 60 when the line of the entry has each word of the query. A command and a subcommand get 50 more, and a short title gets a little more. The pages that have the words of the query in their text fill the group Text.
+
+The groups are Commands (command and subcommand), Guides, Options, Sections (headings), and Text, in this order. The group of the best result goes first, so an exact command name is the first result. A result shows its title, its group, and one line: the synopsis of a command, or the description of a page.
+
+The first result is selected. Down and Up move, Enter opens the selected result, and Escape closes the drop-down and keeps the text. Enter with no result opens the search page. `/`, Ctrl+K, and Cmd+K put the focus in the field. The field and the drop-down follow the same combobox pattern of ARIA as the panel.
