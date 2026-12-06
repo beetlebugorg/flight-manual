@@ -11,7 +11,7 @@ inputs:
       look of a page (ztcl#1832), which no release
       has yet. The build is for the baseline CPU, so the program in the
       cache runs on each runner.
-    default: df9fe6e0527700bbeea6baa17cd1d01dd981d233
+    default: f44bb4c91339458d6137754d1abe7beddb776738
   version:
     description: The tag of the ztcl release, when commit is empty
     default: v1.0.0-beta.7
