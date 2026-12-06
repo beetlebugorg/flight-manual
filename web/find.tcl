@@ -146,6 +146,8 @@ proc fm::find::load {json} {
     variable expanded {}
     variable buckets {}
     variable partOf {}
+    variable titles
+    unset -nocomplain titles
     set d [ztcl::json parse $json]
     set pages {}
     set pageOf {}
@@ -458,15 +460,17 @@ proc fm::find::find {query {limit 20}} {
     foreach h [dict get $hooks query] { set query [$h $query] }
     set q [string trim [regsub -all {\s+} [string tolower $query] " "]]
     set qs [words $q]
-    if {![llength $qs] || [string length $q] < 2} { return {} }
-    set kept [lmap w $qs { expr {$w in $stop ? [continue] : $w} }]
+    if {![llength $qs] || [string length $q] < 1} { return {} }
+    # One or two letters: the names that start with them.
+    if {[llength $qs] == 1 && [string length $q] <= 2 && ![regexp {\s$} $query]} { return [short $q [expr {$limit * 3}]] }
+    set kept [lmap w $qs { if {$w in $stop} continue; set w }]
     if {[llength $kept]} { set qs $kept }
     set open [expr {![regexp {\s$} $query]}]
     set last [expr {[llength $qs] - 1}]
     # The soft words of the query, when it has other words.
     set opt [lmap w $qs { expr {$w in $soft ? 1 : 0} }]
     if {[lsearch -exact $opt 0] < 0} { set opt [lrepeat [llength $qs] 0] }
-    set qn [join [lmap w $qs o $opt { expr {$o ? [continue] : $w} }] " "]
+    set qn [join [lmap w $qs o $opt { if {$o} continue; set w }] " "]
     set glued [string map {" " ""} $qn]
     # The expansions of each word, the BM25 score of each page for each
     # word, and the pages that have each word.
@@ -555,7 +559,15 @@ proc fm::find::find {query {limit 20}} {
         set path [lindex $pages $n 0]
         if {[dict exists $pageEntry $path]} { dict set cands [dict get $pageEntry $path] 1 }
     }
+    # A name with "::" that the reader still types, such as "ztcl::m":
+    # the entries whose title starts with it.
+    if {$open && [string first :: $q] >= 0 && [string first " " $q] < 0} {
+        variable titles
+        if {![info exists titles]} { set titles [lmap en $entries { lindex $en 6 }] }
+        foreach e [lsearch -all -glob $titles [string map {* \\* ? \\? [ \\[ ] \\] \\ \\\\} $q]*] { dict set cands $e 1; dict set named $e 1 }
+    }
     set nq [llength $qs]
+    if {![info exists named]} { set named {} }
     set rows {}
     foreach e [dict keys $cands] {
         lassign [lindex $entries $e] kind path anchor title line data lt
@@ -577,11 +589,12 @@ proc fm::find::find {query {limit 20}} {
         set n [expr {[dict exists $pageOf $path] ? [dict get $pageOf $path] : -1}]
         set pageLevel [expr {$anchor eq "" && $kind ne "heading"}]
         set ps [expr {$pageLevel && [dict exists $pageScore $n] ? [dict get $pageScore $n] : 0.0}]
+        if {[dict exists $named $e]} { set any 1 }
         if {!$any && $ps == 0} { continue }
         set score 0.0
         # The title is the query, also with no common words ("The JIT"
         # for "jit"), or the query with no spaces ("tree view").
-        set tn [join [lmap w $tw { expr {$w in $stop ? [continue] : $w} }] " "]
+        set tn [join [lmap w $tw { if {$w in $stop} continue; set w }] " "]
         set tail [string map {" " ""} [regsub {^.*::} $lt ""]]
         if {$lt eq $q} {
             set score [expr {$score + ($kind eq "heading" ? 450 : 2000)}]
@@ -607,6 +620,11 @@ proc fm::find::find {query {limit 20}} {
         # An option comes after a command, unless the query names an option.
         if {$kind eq "option" && [string first - $q] < 0} { set score [expr {$score - 15}] }
         set score [expr {$score - min([string length $lt], 40) / 20.0}]
+        # A title that starts with the query that the reader still types:
+        # a name, such as array for "arr", more than a title of words.
+        if {$open && [string first $q $lt] == 0} {
+            set score [expr {$score + ([string first " " $lt] < 0 ? ($kind eq "command" ? 120 : 60) : 30)}]
+        }
         set group [dict get $groupOf [expr {[dict exists $groupOf $kind] ? $kind : "guide"}]]
         if {!$hit} { set group Text }
         lappend rows [list $score $e $kind $group $path $anchor $title $line $data]
@@ -633,6 +651,48 @@ proc fm::find::find {query {limit 20}} {
     return [lrange $out 0 [expr {$limit * 3 - 1}]]
 }
 
+# The entries whose title starts with the letters Q, then the entries
+# with a word of the title that starts with them, at most N: the
+# commands first, then the subcommands, the guides, the options, and the
+# sections, each by the length of the title, then in the order of the
+# alphabet. The query of one or two letters is too short for the words
+# of the text.
+proc fm::find::short {q n} {
+    variable entries
+    variable groupOf
+    set rank {command 0 subcommand 1 guide 2 option 3 heading 4}
+    set rows {}
+    set e 0
+    foreach en $entries {
+        lassign $en kind path anchor title line data lower
+        set k [expr {[dict exists $rank $kind] ? [dict get $rank $kind] : 2}]
+        if {[string first $q $lower] == 0} {
+            lappend rows [list $k [string length $lower] $lower $e]
+        } elseif {[regexp -- "\[ :_.-\][regsub -all {\W} $q {\\&}]" $lower]} {
+            # A word of the title starts with Q: after the titles that
+            # start with it, such as "dict append" for "ap".
+            lappend rows [list [expr {$k + 5}] [string length $lower] $lower $e]
+        }
+        incr e
+    }
+    set rows [lsort -integer -index 0 [lsort -integer -index 1 [lsort -index 2 $rows]]]
+    set out {}
+    set seen {}
+    set score 1000.0
+    foreach row $rows {
+        set e [lindex $row 3]
+        lassign [lindex $entries $e] kind path anchor title line data
+        if {[dict exists $seen $path#$anchor|$title]} { continue }
+        dict set seen $path#$anchor|$title 1
+        set group [dict get $groupOf [expr {[dict exists $groupOf $kind] ? $kind : "guide"}]]
+        lappend out [dict create kind $kind group $group page $path anchor $anchor title $title \
+            line $line data $data score $score entry $e terms [list $q]]
+        set score [expr {$score - 1}]
+        if {[llength $out] >= $n} { break }
+    }
+    return $out
+}
+
 proc fm::find::byScore {a b} {
     expr {[dict get $a score] < [dict get $b score] ? -1 : [dict get $a score] > [dict get $b score] ? 1 : 0}
 }
@@ -650,7 +710,7 @@ proc fm::find::groups {results} {
         if {[dict exists $by $g] && [llength [dict get $by $g]] >= [expr {[dict exists $caps $g] ? [dict get $caps $g] : 4}]} { continue }
         dict lappend by $g $r
     }
-    set names [concat $order [lmap g [dict keys $by] { expr {$g in $order ? [continue] : $g} }]]
+    set names [concat $order [lmap g [dict keys $by] { if {$g in $order} continue; set g }]]
     if {[llength $results]} {
         set g [dict get [lindex $results 0] group]
         set names [linsert [lsearch -all -inline -not -exact $names $g] 0 $g]

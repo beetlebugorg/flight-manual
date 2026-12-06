@@ -224,7 +224,7 @@ proc fm::meaning::terms {query} {
     variable ids
     variable idf
     set qs [fm::find::words [string tolower $query]]
-    set kept [lmap w $qs { expr {$w in $::fm::find::stop ? [continue] : $w} }]
+    set kept [lmap w $qs { if {$w in $::fm::find::stop} continue; set w }]
     if {[llength $kept]} { set qs $kept }
     set open [expr {![regexp {\s$} $query]}]
     set n [llength $qs]
@@ -459,7 +459,7 @@ proc fm::meaning::hits {query k} {
     }
     if {[llength $first]} {
         set top [lindex $l 0 1]
-        set l [concat [lmap e $first { list $e $top }] [lmap x $l { expr {[lindex $x 0] in $first ? [continue] : $x} }]]
+        set l [concat [lmap e $first { list $e $top }] [lmap x $l { if {[lindex $x 0] in $first} continue; set x }]]
     }
     set smax [lindex $l 0 1]
     set words [dict keys $ids]
@@ -511,7 +511,7 @@ proc fm::meaning::rank {query results} {
     variable extra
     variable strong
     variable rrf
-    set nq [llength [lmap w [fm::find::words $query] { expr {$w in $::fm::find::stop ? [continue] : $w} }]]
+    set nq [llength [lmap w [fm::find::words $query] { if {$w in $::fm::find::stop} continue; set w }]]
     set best 0.0
     foreach r $results { if {[dict get $r score] > $best} { set best [dict get $r score] } }
     if {$nq < 2 && [llength $results] >= 5 && $best >= 40} { return $results }

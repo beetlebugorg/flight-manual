@@ -30,7 +30,8 @@ jobs:
       - name: Check the results of fixed queries of the search
         run: node tests/search.test.mjs
       # The first results of the queries of tests/quality/ on the live
-      # indexes of the ztcl site and the ztk site, with web/find.tcl.
+      # indexes of the ztcl site and the ztk site, with web/find.tcl, and
+      # the queries of one and two letters and the prefixes of the names.
       - name: Search quality
         run: |
           for s in ztcl ztk; do
@@ -38,7 +39,7 @@ jobs:
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/$s.txt" "https://beetlebug.org/$s/search.txt" || echo > "$RUNNER_TEMP/$s.txt"
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/$s-ext.tcl" "https://beetlebug.org/$s/assets/search-ext.tcl" || echo > "$RUNNER_TEMP/$s-ext.tcl"
             echo "$s:"
-            ztcl --allow file,channels,clock --tclsh tools/search-quality.tcl "$RUNNER_TEMP/$s.json" "$RUNNER_TEMP/$s.txt" "tests/quality/$s.txt" -ext "$RUNNER_TEMP/$s-ext.tcl" -min1 85 -min3 90
+            ztcl --allow file,channels,clock --tclsh tools/search-quality.tcl "$RUNNER_TEMP/$s.json" "$RUNNER_TEMP/$s.txt" "tests/quality/$s.txt" -ext "$RUNNER_TEMP/$s-ext.tcl" -min1 85 -min3 90 -prefixes
           done
       # The same queries and the questions in plain words of
       # tests/quality/, with no model and with the model of the ranking

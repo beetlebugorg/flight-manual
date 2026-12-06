@@ -120,6 +120,14 @@ proc fm::panel::text {data} {
     if {$field ne "" && [isOpen]} { show $query }
 }
 
+# The data of an extension is ready, such as the model of the ranking by
+# meaning: the panel shows the query again.
+proc fm::panel::again {} {
+    variable query
+    variable field
+    if {$field ne "" && [isOpen]} { show $query }
+}
+
 # A narrow screen: the pane folds below the selected result.
 proc fm::panel::narrow {yes} {
     variable narrow $yes
@@ -265,6 +273,8 @@ proc fm::panel::show {q} {
     variable root
     variable query $q
     set shown {}
+    # The query of the shown results, for a test of the time of a key.
+    dom attr [dict get $el list] data-q $q
     set starts {}
     select -1
     set list [dict get $el list]
@@ -312,6 +322,8 @@ proc fm::panel::show {q} {
     dom text $none [expr {$oi ? "No page has each word of “[string trim $q]”." : "No results for “[string trim $q]”. Enter opens the search page."}]
     hide $none [expr {$empty || ([llength $groups] && [lindex $groups 0] ne "Did you mean")}]
     hide [dict get $el pane] [expr {$oi == 0}]
+    # With no result, the panel has the height of its text.
+    dom class [dict get $el panel] [expr {$oi == 0 ? "add" : "remove"}] fm-empty
     dom text [dict get $el status] [expr {$empty ? "" : $oi == 0 ? "No results" : $oi == 1 ? "1 result" : "$oi results"}]
     expand [expr {!$empty}]
     if {$oi} { select 0 }
@@ -774,6 +786,9 @@ proc fm::panel::away {e} {
     variable inside
     variable back
     if {[dict exists $mine $e] || ($inside ne "" && $e eq $inside)} { return }
+    # The search button of a narrow screen puts the focus in the field:
+    # a click that leaves the focus there does not close it.
+    if {[dom query "#site-q:focus"] ne ""} { return }
     set back $e
     expand 0
     dom class [dom query form.search] remove fm-open

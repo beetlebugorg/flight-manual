@@ -7,9 +7,13 @@
 // capabilities "dom", "dom-html", and "event" only. "dom-html" puts the
 // parts of the pages of the site (pane/N.txt) in the pane.
 //
-// It starts on the first use: the first focus of the search field, the
-// key "/", Ctrl+K, Cmd+K, or the search button of a narrow screen, which
-// also shows the field. On the search page, it starts at once. The
+// It starts when the page is idle after its load, or on the first use
+// before that: the first focus of the search field, the key "/", Ctrl+K,
+// Cmd+K, or the search button of a narrow screen, which also shows the
+// field. On the search page, it starts at once. The data files of the
+// extensions, such as the model of the ranking by meaning, load after
+// the engine, at idle: the keyword results come first, and the panel
+// shows the query again with the model. The
 // module comes from <meta name="fm-wasm"> when the site serves its own
 // ztcl (the key wasm of the site file), else from assets/.
 //
@@ -42,17 +46,20 @@ const typing = (e) => e.matches?.("input, textarea, select, [contenteditable], [
 let started = null;
 let run = null;
 const narrow = matchMedia("(max-width: 720px)");
+const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 2000 }) : setTimeout(f, 300));
 
 function start(first) {
   started ??= (async () => {
     const t0 = performance.now();
     const tclFiles = ["assets/find.tcl", "assets/panel.tcl", ...(ext.tcl || [])];
     const data = ext.data || [];
-    const [{ Interp }, index, scripts, texts] = await Promise.all([
+    // The data files of the extensions, such as the model of the ranking
+    // by meaning, load after the engine: the keyword results come first.
+    const texts = Promise.all(data.map(([f]) => text(f)));
+    const [{ Interp }, index, scripts] = await Promise.all([
       import(new URL("ztcl.mjs", wasm)),
       text("search.json"),
       Promise.all(tclFiles.map(text)),
-      Promise.all(data.map(([f]) => text(f))),
     ]);
     const tcl = await Interp.create(new URL("ztcl-host.wasm", wasm), {
       allow: ["dom", "dom-html", "event"], domRoot: document.documentElement, computeLimit: 4_000_000_000,
@@ -60,11 +67,21 @@ function start(first) {
     });
     run = (s) => { const r = tcl.eval(s); if (!r.ok) console.error("panel.tcl: " + r.result); return r; };
     scripts.forEach((s) => run(`namespace eval :: ${word(s)}`));
-    data.forEach(([, proc], i) => run(`${proc} ${word(texts[i])}`));
+    // The search page shows all its results at once, with the data.
+    const early = first === "page";
+    if (early) { const t = await texts; data.forEach(([, proc], i) => run(`${proc} ${word(t[i])}`)); document.documentElement.dataset.fmData = "1"; }
     run(`fm::panel::narrow ${narrow.matches ? 1 : 0}`);
     narrow.addEventListener("change", () => run(`fm::panel::narrow ${narrow.matches ? 1 : 0}`));
-    run(`fm::panel::start ${word(index)} ${word(root)} ${word(first)} ${word(new URLSearchParams(location.search).get("q") ?? "")} ${Math.round(performance.now() - t0)}`);
+    // Started at idle, the panel opens when the reader already typed.
+    const now = first === "idle" && document.activeElement === field && field.value ? "focus" : first;
+    run(`fm::panel::start ${word(index)} ${word(root)} ${word(now)} ${word(new URLSearchParams(location.search).get("q") ?? "")} ${Math.round(performance.now() - t0)}`);
     removeEventListener("keydown", onKey, true);
+    document.documentElement.dataset.fmReady = "1";
+    if (!early) texts.then((t) => idle(() => {
+      data.forEach(([, proc], i) => run(`${proc} ${word(t[i])}`));
+      if (data.length) run("fm::panel::again");
+      document.documentElement.dataset.fmData = "1";
+    }));
     // The part of a page for the pane: panel.tcl puts the file that it
     // needs in data-fm-load of the pane, and gets its text.
     const pane = document.getElementById("fm-pane");
@@ -149,6 +166,10 @@ if (field) {
   addEventListener("resize", place);
   addEventListener("scroll", place, { passive: true });
   field.addEventListener("focus", () => start("focus"), { once: true });
+  // The engine starts when the page is idle after its load, so that the
+  // first key finds it ready.
+  const later = () => idle(() => start("idle"));
+  if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true });
   addEventListener("keydown", onKey, true);
   document.querySelector(".fm-find")?.addEventListener("click", open);
 }
