@@ -6,7 +6,8 @@
 # - pages: the key within of each step of a game tutorial, the pages of
 #   docs/references/, and the pages of the widget
 #   reference from zig-out/fm/pages.json (sites/ztk/prepare.sh), with
-#   each refdoc: link and each refdoc-look: picture resolved;
+#   each refdoc: link and each refdoc-look: picture resolved, and the
+#   contact sheet of the samples of each widget below its <h1>;
 # - source: the comment lines of the Markdown. A live marker before a
 #   tcl block (<!-- live -->, <!-- widget: NAME; ... -->, <!-- showcase:
 #   ... -->) marks the block with a word "fm:N" in its info string. The
@@ -196,7 +197,7 @@ proc z::pages {list} {
         append new [string range $body $pos end]
         lappend out [dict create src "" page $at group Widgets label [dict get $p title] \
             title [dict get $p title] description [dict get $p description] \
-            head [dict get $p head] body [looks $new $at] menu 0 open 1]
+            head [dict get $p head] body [looks [sheet [dict get $p title] $new $at] $at] menu 0 open 1]
     }
     return $out
 }
@@ -247,6 +248,82 @@ proc z::looks {body at} {
     }
     append out [string range $body $pos end]
     string map [list {srcset="refdoc-look:} "srcset=\"[esc $root]"] $out
+}
+
+# The contact sheet of a page of the widget reference: a row of small
+# pictures right below the <h1>, so it shows in the first screen. The
+# pictures come from the sample of the page (docs/samples/SLUG.tcl of
+# ztk, drawn by tools/samples.tcl): in the look of Linux, light and dark,
+# on a phone, light and dark, and in the looks of Windows and macOS. Then
+# the first row of the states of the widget (or of the values of
+# -state), from the pictures of the reference. A picture of one look
+# follows the scheme of the page. Each picture links to its full size.
+# The summary of the page (<p class="ref-lead">) follows the sheet. A
+# page with no sample gets no sheet.
+proc z::sheet {title body at} {
+    variable sizes
+    variable lookList
+    set slug [lindex [split [string trim $at /] /] end]
+    if {[llength [split [string trim $at /] /]] != 2} { return $body }
+    if {![dict exists $sizes zig-out/fm/samples/$slug/linux-light.png]} { return $body }
+    if {![info exists lookList]} {
+        set lookList {}
+        if {[fm::kind zig-out/fm/looks.txt] eq "file"} {
+            set lookList [split [string trim [fm::read zig-out/fm/looks.txt]] \n]
+        }
+    }
+    set states {}
+    set other {}
+    foreach item $lookList {
+        if {[dict get $item widget] ne $title} { continue }
+        set file [dict get $item file]
+        if {[string match */states-0-* $file]} {
+            lappend states $file [dict get $item value]
+        } elseif {[string match */state-0-* $file]} {
+            lappend other $file [dict get $item value]
+        }
+    }
+    if {![llength $states]} { set states $other }
+    set top [root $at]assets/
+    set cells {}
+    foreach {look scheme caption} {
+        linux light "Linux, light" linux dark "Linux, dark"
+        mobile light "Phone, light" mobile dark "Phone, dark"
+        windows "" "Windows" macos "" "macOS"
+    } {
+        set light samples/$slug/$look-[expr {$scheme eq "" ? "light" : $scheme}].png
+        set dark [expr {$scheme eq "" ? "samples/$slug/$look-dark.png" : ""}]
+        set name [dict get {linux Linux mobile "a phone" windows Windows macos macOS} $look]
+        set alt "A sample of $title in the look of $name[expr {$scheme eq "" ? "" : ", $scheme"}]."
+        append cells [sheetCell $top $light $dark $alt $caption [expr {$look eq "mobile" ? 3 : 2}]]
+    }
+    foreach {file value} [lrange $states 0 5] {
+        set caption [expr {$value eq "" ? "normal" : $value}]
+        set alt "$title in the state $caption."
+        append cells [sheetCell $top looks/$file-light.png looks/$file-dark.png $alt $caption 2]
+    }
+    set sheet "<ul class=\"ztk-sheet\" aria-label=\"Samples of [esc $title]\">$cells</ul>"
+    set at [string first </h1> $body]
+    if {$at < 0} { return $body }
+    incr at 5
+    return [string range $body 0 [expr {$at - 1}]]$sheet[string range $body $at end]
+}
+
+# One picture of a contact sheet: a link to FILE at its full size, with a
+# small picture of at most 112 by 56 CSS pixels, and its caption. DARK,
+# when it is given, is the picture for the dark scheme. SCALE is the
+# scale of the picture: 3 for a phone, else 2.
+proc z::sheetCell {top file dark alt caption scale} {
+    variable sizes
+    lassign [dict get $sizes zig-out/fm/$file] w h
+    set f [expr {min(1.0, 112.0 / ($w / double($scale)), 56.0 / ($h / double($scale)))}]
+    set cw [expr {max(1, round($w / double($scale) * $f))}]
+    set ch [expr {max(1, round($h / double($scale) * $f))}]
+    set img "<img src=\"[esc $top$file]\" width=\"$cw\" height=\"$ch\" alt=\"[esc $alt]\">"
+    if {$dark ne ""} {
+        set img "<picture><source srcset=\"[esc $top$dark]\" media=\"(prefers-color-scheme: dark)\">$img</picture>"
+    }
+    return "<li><a href=\"[esc $top$file]\">$img</a><span>[esc $caption]</span></li>"
 }
 
 # ---- source

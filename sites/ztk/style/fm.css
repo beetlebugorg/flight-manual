@@ -20,3 +20,11 @@
 .prose .alert.important, .prose .alert.caution { border-left-color: var(--warn); background: var(--warn-soft); }
 .prose .alert-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .sidebar details.sub li > a { padding-left: 24px; }
+/* The contact sheet of a widget page of the reference (ztk.tcl sheet):
+ * a row of small pictures below the <h1>, each with a one-line caption,
+ * in the first screen at 1280 by 800 and at 390 by 844. */
+.prose .ztk-sheet { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; list-style: none; margin: 4px 0 14px; padding: 0; }
+.prose .ztk-sheet li { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 0; }
+.prose .ztk-sheet a { display: block; line-height: 0; }
+.prose .ztk-sheet img { display: block; margin: 0; max-width: 112px; height: auto; border: 1px solid var(--line); border-radius: 4px; }
+.prose .ztk-sheet span { font-size: 12px; line-height: 1.3; color: var(--text-3); white-space: nowrap; }

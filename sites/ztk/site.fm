@@ -38,5 +38,6 @@ assets {
     docs/site/kit/fonts      assets/kit/fonts
     docs/site/replays        assets/replays
     zig-out/fm/looks         assets/looks
+    zig-out/fm/samples       assets/samples
     docs/site/api.json       ""
 }
