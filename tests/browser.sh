@@ -35,4 +35,9 @@ node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" \
     -panel "http://127.0.0.1:$port/geo/" -command distance -word point
 # The place of the panel with the field at the left, the center, and the
 # right of the top bar (tests/panel-place.tcl).
-ztcl --allow file,channels,socket,package,clock,event,exec --tclsh tests/panel-place.tcl "$browser" "http://127.0.0.1:$port/install/" ins
+# A ztcl with no package ztcl::browser skips it, with a line that says so.
+if echo 'package require ztcl::browser' | ztcl --allow file,channels,socket,package,clock,event,exec --tclsh /dev/stdin > /dev/null 2>&1; then
+    ztcl --allow file,channels,socket,package,clock,event,exec --tclsh tests/panel-place.tcl "$browser" "http://127.0.0.1:$port/install/" ins
+else
+    echo "browser.sh: skip tests/panel-place.tcl: this ztcl has no package ztcl::browser"
+fi

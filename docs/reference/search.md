@@ -15,7 +15,8 @@ With `panel 1`, these parts take the place of `assets/search.js`:
 
 | Part | What it is |
 |---|---|
-| `search.txt` | The plain text of each page on one line, in the order of the pages of the index, for the snippets. |
+| `search.txt` | The plain text of each page on one line, in the order of the pages of the index, for the snippets. The character U+2029 ends each paragraph, item, row, heading, and code block, and " — " separates the cells of a row. |
+| `pane/N.txt` | The parts of the page N of the index for the pane: a Tcl dict of an anchor and HTML. The anchor "" is the top of the page, with its sections Usage, Options, Arguments, Subcommands, and Examples. Each other anchor is its section. A part is about 2,400 characters, and ends at the end of an element. It has no script, no style, no event attribute, and no id. The panel loads the file of a page when the pane first shows a result of the page. |
 | `assets/panel.js` | The loader, a small JavaScript module on each page. It starts ztcl and gives it the files, and has no logic of the search. |
 | `assets/find.tcl` | The search engine in Tcl: the words of a query, the match, the ranking, the groups, and the snippets. |
 | `assets/panel.tcl` | The panel, its pane, and its keys, in Tcl. It fills the search page too. |

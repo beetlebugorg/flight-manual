@@ -73,6 +73,7 @@ namespace eval fm::find {
     variable synonyms {}
     variable text {}
     variable pageOf {}
+    variable panes 0
     variable common {}
     # The words of the line of each entry, and the entry of each page.
     variable lineTokens {}
@@ -163,6 +164,7 @@ proc fm::find::load {json} {
             dict lappend headsOf $hn [list $anchor $htext]
         }
     }
+    variable panes [expr {[dict exists $d panes] && [dict get $d panes]}]
     set lens [expr {[dict exists $d lens] ? [dict get $d lens] : [lrepeat $n 100]}]
     set sum 0
     foreach l $lens { incr sum $l }
@@ -608,6 +610,7 @@ proc fm::find::byScore {a b} {
 proc fm::find::groups {results} {
     variable order
     variable caps
+    set results [tidy $results]
     set by {}
     foreach r $results {
         set g [dict get $r group]
@@ -624,6 +627,55 @@ proc fm::find::groups {results} {
         if {[dict exists $by $g]} { lappend out $g [dict get $by $g] }
     }
     return $out
+}
+
+# The results with no section that repeats its page: a section with the
+# title of its page, or with the title of another result of its page, is
+# not a result. Two results with the same title show the title of their
+# parent first: the page of a section, or the page of the parent folder
+# of a page, such as "Guides › Search".
+proc fm::find::tidy {results} {
+    variable pages
+    variable pageOf
+    set seen {}
+    foreach r $results {
+        if {[dict get $r anchor] eq ""} { dict set seen [dict get $r page]|[string tolower [dict get $r title]] 1 }
+    }
+    set out {}
+    set count {}
+    foreach r $results {
+        set path [dict get $r page]
+        set t [string tolower [dict get $r title]]
+        if {[dict get $r anchor] ne ""} {
+            set pt [expr {[dict exists $pageOf $path] ? [string tolower [lindex $pages [dict get $pageOf $path] 1]] : ""}]
+            if {[dict exists $seen $path|$t] || $t eq $pt} { continue }
+            dict set seen $path|$t 1
+        }
+        lappend out $r
+        dict incr count $t
+    }
+    lmap r $out {
+        if {[dict get $count [string tolower [dict get $r title]]] > 1} {
+            set parent [parent $r]
+            if {$parent ne ""} { dict set r title "$parent › [dict get $r title]" }
+        }
+        set r
+    }
+}
+
+# The title of the parent of the result R: the page of a section, else
+# the page of the parent folder, else the name of the folder.
+proc fm::find::parent {r} {
+    variable pages
+    variable pageOf
+    set path [dict get $r page]
+    if {[dict get $r anchor] ne "" && [dict exists $pageOf $path]} { return [lindex $pages [dict get $pageOf $path] 1] }
+    set parts [lmap x [split [string trimright $path /] /] { if {$x eq ""} continue; set x }]
+    if {[llength $parts] < 2} { return "" }
+    set up [join [lrange $parts 0 end-1] /]/
+    if {[dict exists $pageOf $up]} { return [lindex $pages [dict get $pageOf $up] 1] }
+    set name [string map {- " " _ " "} [lindex $parts end-1]]
+    return [string toupper $name 0 0]
 }
 
 # The count of the results of each group: a dict of the group and the
@@ -735,10 +787,18 @@ proc fm::find::snippet {r {width 90}} {
         }
     }
     if {$at < 0} { return [list [dict get $r line] "" ""] }
-    set from [expr {max(0, $at - $width / 3)}]
+    # The snippet starts at the start of the sentence, the paragraph, or
+    # the row of the match, when it is near; else at a word, after "…".
+    # In search.txt, U+2029 ends a paragraph, an item, or a row.
+    set from [expr {max(0, $at - $width / 2)}]
     set pre [string range $body $from [expr {$at - 1}]]
-    if {$from > 0} { set pre "…[regsub {^\S*\s} $pre {}]" }
+    if {[regexp -indices {.*(?:[.!?:]\s|\u2029\s*)} $pre m]} {
+        set pre [string range $pre [expr {[lindex $m 1] + 1}] end]
+    } elseif {$from > 0} {
+        set pre "…[regsub {^\S*\s} $pre {}]"
+    }
     set post [string range $body [expr {$end + 1}] [expr {$end + $width}]]
     if {$end + $width < [string length $body]} { set post "[regsub {\s\S*$} $post {}]…" }
-    list $pre [string range $body $at $end] $post
+    set map [list \u2029 " · "]
+    list [string map $map [string trimleft $pre]] [string range $body $at $end] [string trimright [string map $map $post] " ·"]
 }

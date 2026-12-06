@@ -4,7 +4,8 @@
 // WebAssembly build of ztcl and gives it the files. The search, the
 // ranking, the panel, its keys, and the previews are Tcl (web/find.tcl,
 // web/panel.tcl, and the extensions of the site), in ztcl with the
-// capabilities "dom" and "event" only.
+// capabilities "dom", "dom-html", and "event" only. "dom-html" puts the
+// parts of the pages of the site (pane/N.txt) in the pane.
 //
 // It starts on the first use: the first focus of the search field, the
 // key "/", Ctrl+K, Cmd+K, or the search button of a narrow screen, which
@@ -54,7 +55,7 @@ function start(first) {
       Promise.all(data.map(([f]) => text(f))),
     ]);
     const tcl = await Interp.create(new URL("ztcl-host.wasm", wasm), {
-      allow: ["dom", "event"], domRoot: document.documentElement, computeLimit: 4_000_000_000,
+      allow: ["dom", "dom-html", "event"], domRoot: document.documentElement, computeLimit: 4_000_000_000,
       onEvents: (r) => { if (!r.ok) console.error("panel.tcl: " + r.result); },
     });
     run = (s) => { const r = tcl.eval(s); if (!r.ok) console.error("panel.tcl: " + r.result); return r; };
@@ -64,6 +65,18 @@ function start(first) {
     narrow.addEventListener("change", () => run(`fm::panel::narrow ${narrow.matches ? 1 : 0}`));
     run(`fm::panel::start ${word(index)} ${word(root)} ${word(first)} ${word(new URLSearchParams(location.search).get("q") ?? "")} ${Math.round(performance.now() - t0)}`);
     removeEventListener("keydown", onKey, true);
+    // The part of a page for the pane: panel.tcl puts the file that it
+    // needs in data-fm-load of the pane, and gets its text.
+    const pane = document.getElementById("fm-pane");
+    const asked = new Set();
+    const load = () => {
+      const f = pane?.dataset.fmLoad;
+      if (!f || asked.has(f)) return;
+      asked.add(f);
+      text(f).then((t) => run(`fm::panel::parts ${f.match(/\d+/)[0]} ${word(t)}`));
+    };
+    if (pane) new MutationObserver(load).observe(pane, { attributes: true, attributeFilter: ["data-fm-load"] });
+    load();
     // The text of the pages, for the snippets, after the first results.
     text("search.txt").then((t) => run(`fm::panel::text ${word(t)}`));
   })();
@@ -100,7 +113,7 @@ function place() {
   const form = field?.form;
   if (!form) return;
   const r = field.getBoundingClientRect();
-  const w = Math.min(832, innerWidth - 16);
+  const w = Math.min(1024, innerWidth - 16);
   const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8));
   form.style.setProperty("--fm-left", `${Math.round(left)}px`);
   form.style.setProperty("--fm-top", `${Math.round(r.bottom + 6)}px`);
