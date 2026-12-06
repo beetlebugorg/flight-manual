@@ -24,7 +24,7 @@ form.fm-search .fm-hint {
 }
 form.fm-search input:focus ~ .fm-hint, form.fm-search input:not(:placeholder-shown) ~ .fm-hint { display: none; }
 .fm-find {
-  display: none; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px;
+  display: none; flex: none; align-items: center; justify-content: center; width: 32px; height: 36px;
   margin-left: auto; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text, CanvasText); cursor: pointer;
 }
 .fm-find:hover { background: var(--bg-soft, Field); }
