@@ -633,7 +633,7 @@ proc fm::find::groups {results} {
 # title of its page, or with the title of another result of its page, is
 # not a result. Two results with the same title show the title of their
 # parent first: the page of a section, or the page of the parent folder
-# of a page, such as "Guides › Search".
+# of a page, such as "Guides › Search". A command keeps its name.
 proc fm::find::tidy {results} {
     variable pages
     variable pageOf
@@ -655,7 +655,10 @@ proc fm::find::tidy {results} {
         dict incr count $t
     }
     lmap r $out {
-        if {[dict get $count [string tolower [dict get $r title]]] > 1} {
+        # A command keeps its name: the parent goes before a section or
+        # a page.
+        if {[dict get $count [string tolower [dict get $r title]]] > 1
+            && ([dict get $r anchor] ne "" || [dict get $r kind] ni {command subcommand option})} {
             set parent [parent $r]
             if {$parent ne ""} { dict set r title "$parent › [dict get $r title]" }
         }

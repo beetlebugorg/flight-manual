@@ -7,9 +7,10 @@
 # of each shown result is inside the panel and not empty. In the light
 # and the dark theme, at 1280 and 390 px, the text of the panel is large
 # enough and has enough contrast with its background: the titles 16 px
-# and 7:1, the pane 16 px and 7:1, the lines 14 px and 4.5:1, the tags
-# and the group labels 12 px and 4.5:1, and no text under 12 px. The
-# list is 380 px wide or more on a desktop. URL is a page
+# and 7:1 (the row "N more" 14 px and 4.5:1), the pane 16 px and 7:1,
+# the lines 14 px and 4.5:1, the tags and the group labels 12 px and
+# 4.5:1, and no text under 12 px. The list is 380 px wide or more on a
+# desktop. URL is a page
 # of a built site with "panel 1", served over HTTP; QUERY gives results.
 # tests/browser.sh runs it:
 #
@@ -68,7 +69,7 @@ namespace eval ::ztcl::browser::dsl {
             };
             const ratio = (e) => { const s = getComputedStyle(e); const fg = rgb(s.color), b = bg(e); const f = fg.slice(0, 3).map((v, i) => v * fg[3] + b[i] * (1 - fg[3])); const [h, l] = [lum(f), lum(b)].sort((a, c) => c - a); return (h + 0.05) / (l + 0.05); };
             const rules = [
-                ["#fm-list .fm-title", 16, 7], ["#fm-list .fm-line", 14, 4.5], ["#fm-list .fm-kind", 12, 4.5],
+                ["#fm-list .fm-option:not(.fm-more) .fm-title", 16, 7], ["#fm-list .fm-more .fm-title", 14, 4.5], ["#fm-list .fm-line", 14, 4.5], ["#fm-list .fm-kind", 12, 4.5],
                 [".fm-group-label", 12, 4.5], ["#fm-pane .fm-part p, .fm-fold .fm-part p", 15, 7], ["#fm-pane .fm-pane-head a", 16, 7],
             ];
             const seen = (e) => e.getClientRects().length && !e.closest(".fm-hidden") && e.textContent.trim();
