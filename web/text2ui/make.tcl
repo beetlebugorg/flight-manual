@@ -12,6 +12,9 @@
 # code in the attribute data-t2u-code of the live box, and
 # web/text2ui/live.js draws it with the WebAssembly build of ztk.
 #
+# Enter on the request lights the widget: the box waits in the dark, and
+# the lamplighter (lamp.tcl) walks in and lights it.
+#
 # A page box (the fence make-widget of plugin.tcl) has its own field,
 # and shows the same pane under it.
 #
@@ -20,6 +23,7 @@
 
 namespace eval t2u::web {
     variable last {}
+    variable lights 0
     variable verbs {make create add build draw show give put render place i i'd we can could please new}
 }
 
@@ -97,6 +101,8 @@ proc t2u::web::preview {el r query} {
     dom attr $live role img
     dom attr $live aria-label "The widget, drawn by ztk"
     dom attr $live data-t2u-code $code
+    # The widget waits in the dark for Enter (lamp.tcl).
+    dom attr $live data-t2u-lamp dark
     dom on $ta input [list t2u::web::edit $live %value]
     # The chips: the program and a second program that is close.
     set alts [regexp -all -inline {\{"describe":"((?:[^"\\]|\\.)*)","probability":([0-9.]+),"code":"((?:[^"\\]|\\.)*)"\}} $json]
@@ -134,14 +140,37 @@ proc t2u::web::preview {el r query} {
     dom append $el $d
 }
 
+# A change of the code draws the widget again at once. After the
+# scene of the lamplighter, the widget stays lit.
 proc t2u::web::edit {live code} {
+    if {[string match go* [dom attr $live data-t2u-lamp]]} {dom attr $live data-t2u-lamp lit}
     dom attr $live data-t2u-code $code
 }
 
 proc t2u::web::pick {bs b ta live code} {
     foreach x $bs {dom attr $x aria-pressed [expr {$x eq $b ? "true" : "false"}]}
     dom value $ta $code
-    dom attr $live data-t2u-code $code
+    edit $live $code
+}
+
+# Enter on a request: the lamplighter lights the widget, one time for
+# each Enter. The counter makes each Enter a new value of the attribute.
+proc t2u::web::light {live} {
+    variable lights
+    if {$live eq ""} return
+    dom attr $live data-t2u-lamp go:[incr lights]
+}
+
+# Enter on the result "Make" of the panel (fm::panel::enter).
+proc t2u::web::enterMake {r query} {
+    light [dom query [dom query #fm-panel] .t2u-live]
+}
+
+# Enter lights the widget, and Escape ends the scene at once.
+proc t2u::web::pageKey {box key} {
+    set live [dom query $box .t2u-live]
+    if {$key eq "Enter"} {light $live} elseif {$key eq "Escape" && $live ne "" &&
+        [string match go* [dom attr $live data-t2u-lamp]]} {dom attr $live data-t2u-lamp lit}
 }
 
 # The box of a page (the fence make-widget of plugin.tcl): a field, and
@@ -151,6 +180,7 @@ proc t2u::web::page {box} {
     set out [dom query $box .t2u-out]
     if {$f eq "" || $out eq ""} return
     dom on $f input [list t2u::web::pageShow $out %value]
+    dom on $f keydown [list t2u::web::pageKey $box %key]
     # A link can give the request: ?make=TEXT.
     if {[regexp {[?&]make=([^&#]*)} [dom location] -> q]} {
         dom value $f [urldecode $q]
@@ -196,4 +226,5 @@ if {[llength [info commands dom]]} {
     foreach box [dom queryAll .t2u-page] {t2u::web::page $box}
     fm::find::hook rank t2u::web::rank
     fm::panel::preview make t2u::web::preview
+    if {[llength [info commands fm::panel::enter]]} {fm::panel::enter make t2u::web::enterMake}
 }
