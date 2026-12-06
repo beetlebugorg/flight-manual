@@ -94,3 +94,15 @@ test text2ui-12 {the shown confidence is the accuracy of its bin} -setup {
     set t2u::calib {{0.0 0.4} {0.9 0.8} {0.99 0.95}}
     lmap c {0.3 0.95 0.999} {t2u::calibrate $c}
 } -result {0.4 0.8 0.95}
+
+test text2ui-14 {the place of the second widget comes from the words and their place} -setup {
+    foreach f {model search} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
+} -body {
+    list \
+        [t2u::search::relOfWords {a button and a label below it} {F K1 F F K2 R R}] \
+        [t2u::search::relOfWords {a button over a label} {F K1 R F K2}] \
+        [t2u::search::relOfWords {a button , underneatrh , a label} {F K1 F R F F K2}] \
+        [t2u::search::relOfWords {a button left of a label} {F K1 R R F K2}] \
+        [t2u::search::relOfWords {a button next to a label} {F K1 R R F K2}]
+} -result {below below below right right}
+

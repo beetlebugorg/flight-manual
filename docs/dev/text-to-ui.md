@@ -174,6 +174,24 @@ With the model S5 and these rules (no new train run):
 
 Fresh 2 is the number of requests that no one tuned for. 8 of its 100 have a count or a thing out of scope. With the check of the scope (the next section), fresh 2 is 84 and the case set is 21 of 25.
 
+### Rules of the search, from the fuzzer
+
+Three classes of the fuzz failures get rules in `program` of `lib/text2ui/search.tcl`:
+
+- **The place comes from the words of the relation and their place.** The model often mixed "below" and "above". Now a relation after the second widget, or with a word that points back ("below that", "under it"), says where the second widget goes. A relation right before the second widget, with no such word and no mark between ("a button over a label"), says where the first widget goes. "next to" and "beside" put the second widget to the right. The words allow typos ("belw", "underneatrh").
+- **"with the label X" names the text of the widget.** With no relation, and a first widget with no text, "a check box with the label Toggle" is one checkbox. "with a label X" stays a second widget.
+- **A text does not end with a word of the relation.** In "the caption Confirm by its side", "by" goes to the relation.
+
+With the model S5:
+
+| Set | Before | After |
+|---|---|---|
+| Held out (200) | 183 | 190 (95.0%) |
+| Fresh 2 (100) | 84 | 87 |
+| Fuzz (300) | 246 | 266 (88.7%) |
+| Fresh 1, for fixes (100) | 90 | 91 |
+| Cases (25) | 21 | 21 |
+
 ### No silent wrong answers
 
 `lib/text2ui/scope.tcl` checks a request before the parse, because the program has one or two widgets of six kinds:
