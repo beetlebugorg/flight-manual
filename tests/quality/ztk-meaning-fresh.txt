@@ -1,0 +1,102 @@
+# A frozen set of 100 questions in plain words for the ztk site, written
+# before the results: the query, a tab, and the pages that are right.
+change the text of a button	reference/button/configure/|reference/button/
+press a button from code	reference/button/invoke/|reference/ttk-button/invoke/
+make a button flash	reference/button/flash/
+is the check box on	reference/checkbutton/|reference/ttk-checkbutton/
+turn a check box off from code	reference/checkbutton/deselect/
+switch a check box on and off	reference/checkbutton/toggle/
+read the text the user typed	reference/entry/get/|reference/ttk-entry/get/
+clear a text field	reference/entry/delete/|reference/ttk-entry/delete/
+only allow digits in a field	reference/entry/validate/|reference/entry/|reference/ttk-entry/validate/
+hide the password as the user types	reference/entry/|reference/ttk-entry/
+move the cursor in a field	reference/entry/icursor/|reference/ttk-entry/icursor/
+add text at the start of a field	reference/entry/insert/|reference/ttk-entry/insert/
+select all the text in a field	reference/entry/selection/|reference/ttk-entry/selection/
+which items of the list are selected	reference/listbox/curselection/
+add a line to a list box	reference/listbox/insert/
+how many items in a list box	reference/listbox/size/
+scroll the list to an item	reference/listbox/see/
+remove all items from a list box	reference/listbox/delete/
+change the color of one list item	reference/listbox/itemconfigure/
+draw a rectangle	reference/canvas/create/|reference/canvas/
+draw a circle on a canvas	reference/canvas/create/|reference/canvas/
+put text on a canvas	reference/canvas/create/|reference/canvas/
+change the color of a shape	reference/canvas/itemconfigure/
+find the items under the mouse	reference/canvas/find/
+rotate a shape	reference/canvas/rotate/
+make a shape bigger	reference/canvas/scale/
+the box around a canvas item	reference/canvas/bbox/
+click on a canvas shape	reference/canvas/bind/
+put one shape on top of another	reference/canvas/raise/
+save a canvas as a postscript file	reference/canvas/postscript/
+read the text of a text widget	reference/text/get/
+make text bold in a text widget	reference/text/tag/
+undo in a text widget	reference/text/edit/|reference/text/
+go to the end of the text	reference/text/see/
+count the lines of a text widget	reference/text/count/
+put an image inside text	reference/text/image/
+put a widget inside a text widget	reference/text/window/
+remember a place in the text	reference/text/mark/
+add a menu item	reference/menu/add/
+a menu with a check mark	reference/menu/add/|reference/menu/
+grey out a menu item	reference/menu/entryconfigure/
+a sub menu	reference/menu/add/|reference/menu/
+a menu that drops from a button	reference/menubutton/|reference/ttk-menubutton/
+right click menu	reference/tk_popup/
+a yes no question box	reference/tk_messageBox/
+an error dialog	reference/tk_messageBox/
+open a file dialog	reference/tk_getOpenFile/
+let the user pick a font	reference/tk/fontchooser/
+make the window full screen	reference/wm/attributes/
+keep a window on top	reference/wm/attributes/
+set the icon of a window	reference/wm/iconphoto/
+a window with no border	reference/wm/overrideredirect/
+the largest size of a window	reference/wm/maxsize/
+make a window transparent	reference/wm/attributes/
+put a window at a position on the screen	reference/wm/geometry/
+show a hidden window again	reference/wm/deiconify/
+is a window minimized	reference/wm/state/
+a dialog that stays over its parent	reference/wm/transient/
+the height of the screen	reference/winfo/screenheight/
+the size of a widget on the screen	reference/winfo/width/|reference/winfo/height/|reference/winfo/geometry/
+does a widget exist	reference/winfo/exists/
+the widget under the mouse	reference/winfo/containing/
+the parent of a widget	reference/winfo/parent/
+the class of a widget	reference/winfo/class/
+is the widget on the screen	reference/winfo/ismapped/|reference/winfo/viewable/
+let a column grow with the window	reference/grid/columnconfigure/
+span two columns	reference/grid/configure/|reference/grid/
+remove a widget from the grid	reference/grid/forget/|reference/grid/remove/
+stop a frame from shrinking to its content	reference/grid/propagate/|reference/pack/propagate/
+fill the window with a widget	reference/pack/configure/|reference/pack/
+add space around a widget	reference/pack/configure/|reference/grid/configure/
+put a widget in the middle of a window	reference/place/configure/|reference/place/
+delete a widget	reference/destroy/
+run code on a mouse click	reference/bind/
+run code on double click	reference/bind/
+press a key from a script	reference/event/generate/
+a virtual event	reference/event/add/
+block input to other windows	reference/grab/set/|reference/grab/
+read the clipboard	reference/clipboard/get/
+make a font bigger	reference/font/configure/|reference/font/create/
+the height of a line of a font	reference/font/metrics/
+change the size of an image	reference/ztk-photo/resize/|reference/image/copy/
+crop a picture	reference/ztk-photo/crop/
+flip an image	reference/ztk-photo/flip/
+save an image to a file	reference/image/write/
+the color of a pixel	reference/image/get/
+the width of an image	reference/image/width/
+add a tab to a notebook	reference/ttk-notebook/add/
+which tab is open	reference/ttk-notebook/select/|reference/ttk-notebook/index/
+a table with columns	reference/ttk-treeview/|reference/ttk-treeview/column/
+add a row to a tree	reference/ttk-treeview/insert/
+the column titles of a tree	reference/ttk-treeview/heading/
+a drop down list	reference/ttk-combobox/
+make a progress bar move	reference/ttk-progressbar/start/|reference/ttk-progressbar/step/
+a line between widgets	reference/ttk-separator/
+a dark theme	reference/ttk-style/theme/|styling/
+the color of a themed button	reference/ttk-style/configure/|styling/
+a notification in the tray	commands/tray/|commands/toast/
+a help text over a widget	commands/tooltip/
+drag a file into the window	drag-and-drop/|commands/dnd/|commands/tkdnd/drop_target/

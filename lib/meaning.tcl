@@ -79,8 +79,10 @@ namespace eval fm::meaning {
     }
     # The stem of each word that `tokens` saw.
     variable stems {}
+    # The subword rows of each word that `grams` saw.
+    variable gramsof {}
     # The options of the model, and their defaults.
-    variable defaults {dims 64 window 5 minc 3 maxv 4096 neg 5 steps 60 rate 0.05 seed 1 weight 0 top 32 sentences 40 synonyms {} pairmax 60 reuse 10 limit 300 tune 1 sharp 10 batch 1024 epochs 4 srate 0.003}
+    variable defaults {dims 64 window 5 minc 3 maxv 4096 neg 5 steps 60 rate 0.05 seed 1 weight 0 top 32 sentences 40 synonyms {} pairmax 60 reuse 10 limit 300 tune 1 enc 0 grams 2048 beta 0.3 typos 3 sharp 10 batch 1024 epochs 4 srate 0.003}
 }
 
 # The stem of a word. web/find.tcl has the same rules.
@@ -683,6 +685,86 @@ proc fm::meaning::commented {code cmds} {
     return $out
 }
 
+# The hash FNV-1a of 32 bits of the text S. web/meaning.tcl has the same
+# proc.
+proc fm::meaning::fnv {s} {
+    set h 2166136261
+    foreach c [split $s ""] {
+        set h [expr {(($h ^ [scan $c %c]) * 16777619) & 0xFFFFFFFF}]
+    }
+    return $h
+}
+
+# The subword rows of the word W: the hash of each group of three letters
+# of "<W>", modulo H, after the V rows of the tokens. web/meaning.tcl has
+# the same proc.
+proc fm::meaning::grams {w V H} {
+    variable gramsof
+    if {[dict exists $gramsof $w]} { return [dict get $gramsof $w] }
+    set t "<$w>"
+    set out {}
+    for {set i 0} {$i + 3 <= [string length $t]} {incr i} {
+        set r [expr {$V + [fnv [string range $t $i $i+2]] % $H}]
+        if {$r ni $out} { lappend out $r }
+    }
+    dict set gramsof $w $out
+    return $out
+}
+
+# The features of a text for the encoder: the list of `sparse` for its
+# TOKENS, times 1 − beta, and the subword rows of each word of TEXT that
+# is not a common English word, with the weight beta shared among the
+# words and their rows. With enc 0, the list of `sparse`.
+proc fm::meaning::feats {model ids tokens text o} {
+    variable stop
+    set sp [sparse $model $ids $tokens]
+    if {![dict get $o enc]} { return $sp }
+    set V [llength [dict get $model words]]
+    set H [dict get $o grams]
+    set beta [dict get $o beta]
+    set words {}
+    foreach w [regexp -all -inline {[a-z_][a-z0-9_]*} [string tolower $text]] {
+        if {[string length $w] >= 3 && ![dict exists $stop $w] && $w ni $words} { lappend words $w }
+    }
+    if {![llength $words]} { return $sp }
+    if {$sp eq ""} { set beta 1.0 }
+    set out {}
+    foreach {r w} $sp { lappend out $r [expr {$w * (1.0 - $beta)}] }
+    set each [expr {$beta / [llength $words]}]
+    set g {}
+    foreach w $words {
+        set rs [grams $w $V $H]
+        foreach r $rs {
+            dict set g $r [expr {([dict exists $g $r] ? [dict get $g $r] : 0.0) + $each / [llength $rs]}]
+        }
+    }
+    dict for {r w} $g { lappend out $r $w }
+    return $out
+}
+
+# The typos of a name for the examples of the encoder: N texts, each with
+# one change: two letters in the other order, a letter less, or a letter
+# twice. The first word of a name of two words gets the change.
+proc fm::meaning::misspell {name n} {
+    set ws [split $name " "]
+    set w [lindex $ws 0]
+    set rest [lrange $ws 1 end]
+    set L [string length $w]
+    if {$L < 4} { return {} }
+    set out {}
+    for {set k 0} {[llength $out] < $n && $k < 3 * $n} {incr k} {
+        set i [expr {1 + ($k * 7) % ($L - 2)}]
+        switch -- [expr {$k % 3}] {
+            0 { set t "[string range $w 0 $i-1][string index $w $i+1][string index $w $i][string range $w $i+2 end]" }
+            1 { set t "[string range $w 0 $i-1][string range $w $i+1 end]" }
+            2 { set t "[string range $w 0 $i][string index $w $i][string range $w $i+1 end]" }
+        }
+        set t [join [concat [list $t] $rest] " "]
+        if {$t ne $name && $t ni $out} { lappend out $t }
+    }
+    return $out
+}
+
 # The text of meaning.json and the counts, from the parsed index D and
 # the MODEL of `train`.
 #
@@ -728,12 +810,19 @@ proc fm::meaning::model {d model pages o {docs {}}} {
         dict set class $path $c
         lappend rows $v
         lappend nums $n
-        lappend train [list $c $v]
+        lappend train [list $c [feats $model $ids $ht "$title $head $line" $o]]
+        # The typos of the name of a command, for the subword rows.
+        if {[dict get $o enc] && $kind in {command subcommand}} {
+            foreach t [misspell [string tolower $title] [dict get $o typos]] {
+                set q [feats $model $ids [tokens $t $names $phrases] $t $o]
+                if {$q ne ""} { lappend train [list $c $q] }
+            }
+        }
         set j 0
         foreach sent [sentences [dict get $pages $path]] {
             set ts [tokens $sent $names $phrases]
             if {[llength $ts] < 2} { continue }
-            set q [sparse $model $ids $ts]
+            set q [feats $model $ids $ts $sent $o]
             if {$q eq ""} { continue }
             if {$j % 10 == 9} { lappend hold [list $c $q] } else { lappend train [list $c $q] }
             if {[incr j] >= [dict get $o sentences]} { break }
@@ -748,7 +837,7 @@ proc fm::meaning::model {d model pages o {docs {}}} {
         if {[dict exists $count $c] && [dict get $count $c] >= [dict get $o pairmax]} { continue }
         set ts [tokens $text $names $phrases]
         if {[llength $ts] < 2} { continue }
-        set q [sparse $model $ids $ts]
+        set q [feats $model $ids $ts $text $o]
         if {$q eq ""} { continue }
         dict incr count $c
         lappend train [list $c $q]
@@ -763,13 +852,28 @@ proc fm::meaning::model {d model pages o {docs {}}} {
     set sharp [dict get $o sharp]
     set V [llength [dict get $model words]]
     set E [dict get $model vec]
+    # The encoder: subword rows after the token rows, and a layer of
+    # `enc` units with relu, whose output adds to x·M. W2 starts at 0, so
+    # the encoder starts as the linear model.
+    set enc [dict get $o enc]
+    if {$enc} {
+        set H [dict get $o grams]
+        set E [$T concat $E [$T randn [list $H $dims] -seed [expr {[dict get $o seed] + 7}] -std 0.01]]
+        set W1 [$T randn [list $dims $enc] -seed [expr {[dict get $o seed] + 8}] -std [expr {1.0 / sqrt($dims)}]]
+        set b1 [$T zeros [list 1 $enc]]
+        set W2 [$T zeros [list $enc $dims]]
+        set mW1 [$T zeros [list $dims $enc]]; set vW1 $mW1
+        set mb1 [$T zeros [list 1 $enc]]; set vb1 $mb1
+        set mW2 [$T zeros [list $enc $dims]]; set vW2 $mW2
+    }
+    set VE [lindex [$T shape $E] 0]
     set X [lmap x $train { lindex $x 1 }]
     set Y [lmap x $train { lindex $x 0 }]
     set ns [llength $Y]
     set B [dict get $o batch]
     set mU [$T zeros [list $N $dims]]; set vU $mU
     set mM [$T zeros [list $dims $dims]]; set vM $mM
-    set mE [$T zeros [list $V $dims]]; set vE $mE
+    set mE [$T zeros [list $VE $dims]]; set vE $mE
     # With tune 0 the token vectors stay as they are.
     set tune [dict get $o tune]
     set rate [dict get $o srate]
@@ -781,17 +885,35 @@ proc fm::meaning::model {d model pages o {docs {}}} {
             lassign [pad [lmap i $idx { lindex $X $i }]] ids ws
             set q [pool $E {} $ids $ws]
             set Q [$T matmul $q $M]
+            if {$enc} {
+                set A [$T add [$T matmul $q $W1] $b1]
+                set Hd [$T relu $A]
+                set Q [$T add $Q [$T matmul $Hd $W2]]
+            }
             set y [lmap i $idx { lindex $Y $i }]
             set P [$T softmax [$T mul [$T linear $Q $U] $sharp]]
             set G [$T mul [$T sub $P [$T onehot $y $N f32]] [expr {double($sharp) / [llength $idx]}]]
             set GU [$T matmul $G $U]
             set gU [$T matmul [$T transpose $G] $Q]
             set gM [$T matmul [$T transpose $q] $GU]
-            if {$tune} { set gE [spread [$T linear $GU $M] $ids $ws $V] }
+            set gx [$T linear $GU $M]
+            set params {U gU mU vU M gM mM vM}
+            if {$enc} {
+                set gW2 [$T matmul [$T transpose $Hd] $GU]
+                set gA [$T mul [$T linear $GU $W2] [$T step $A]]
+                set gW1 [$T matmul [$T transpose $q] $gA]
+                set gb1 [$T sum $gA -axis 0 -keepdims]
+                set gx [$T add $gx [$T linear $gA $W1]]
+                lappend params W1 gW1 mW1 vW1 b1 gb1 mb1 vb1 W2 gW2 mW2 vW2
+            }
+            if {$tune} {
+                set gE [spread $gx $ids $ws $VE]
+                lappend params E gE mE vE
+            }
             incr step
             set c1 [expr {$rate / (1.0 - pow(0.9, $step))}]
             set c2 [expr {1.0 / (1.0 - pow(0.999, $step))}]
-            foreach {P_ g m v} [expr {$tune ? {U gU mU vU M gM mM vM E gE mE vE} : {U gU mU vU M gM mM vM}}] {
+            foreach {P_ g m v} $params {
                 set $m [$T axpby 0.9 [set $m] 0.1 [set $g]]
                 set $v [$T axpby 0.999 [set $v] 0.001 [$T square [set $g]]]
                 set $P_ [$T sub [set $P_] [$T div [$T mul [set $m] $c1] [$T add [$T sqrt [$T mul [set $v] $c2]] 1e-8]]]
@@ -801,19 +923,27 @@ proc fm::meaning::model {d model pages o {docs {}}} {
     # The part of the held-out sentences with the right entry first.
     set right 0
     if {[llength $hold]} {
-        set H [$T matmul [pool $E [lmap x $hold { lindex $x 1 }]] $M]
-        foreach got [$T flat [$T argmax [$T linear $H $U] -axis 1]] x $hold {
+        set hx [pool $E [lmap x $hold { lindex $x 1 }]]
+        set HQ [$T matmul $hx $M]
+        if {$enc} { set HQ [$T add $HQ [$T matmul [$T relu [$T add [$T matmul $hx $W1] $b1]] $W2]] }
+        foreach got [$T flat [$T argmax [$T linear $HQ $U] -axis 1]] x $hold {
             if {$got == [lindex $x 0]} { incr right }
         }
     }
-    # The rows of T and of P at 8 bits.
-    set TM [$T matmul $E $M]
+    # The rows of T and of P at 8 bits. With the encoder, T is E, and the
+    # file has M and the layer as 32-bit floats.
+    set TM [expr {$enc ? $E : [$T matmul $E $M]}]
     lassign [q8 $TM] tok tokscale
     lassign [q8 $U] page pagescale
     set words [lmap w [dict get $model words] { string cat \" [string map {\\ \\\\ \" \\\"} $w] \" }]
     set idf [lmap x [dict get $model idf] { expr {round(10 * $x)} }]
     set b64 {x { binary encode base64 $x }}
-    set json "{\"v\":3,\"weight\":[dict get $o weight],\"dims\":$dims,\n\"words\":\[[join $words ,]\],\n\"idf\":\[[join $idf ,]\],\n\"tok\":\"[apply $b64 $tok]\",\n\"tokscale\":\"[apply $b64 $tokscale]\",\n\"entries\":\"[apply $b64 [binary format s* $nums]]\",\n\"page\":\"[apply $b64 $page]\",\n\"pagescale\":\"[apply $b64 $pagescale]\"}\n"
+    set encj ""
+    if {$enc} {
+        set f32 {X { binary encode base64 [binary format f* [::ztcl::tensor flat $X]] }}
+        set encj "\"enc\":$enc,\"grams\":$H,\"beta\":[dict get $o beta],\n\"M\":\"[apply $f32 $M]\",\n\"W1\":\"[apply $f32 $W1]\",\n\"b1\":\"[apply $f32 $b1]\",\n\"W2\":\"[apply $f32 $W2]\",\n"
+    }
+    set json "{\"v\":[expr {$enc ? 4 : 3}],\"weight\":[dict get $o weight],\"dims\":$dims,\n$encj\"words\":\[[join $words ,]\],\n\"idf\":\[[join $idf ,]\],\n\"tok\":\"[apply $b64 $tok]\",\n\"tokscale\":\"[apply $b64 $tokscale]\",\n\"entries\":\"[apply $b64 [binary format s* $nums]]\",\n\"page\":\"[apply $b64 $page]\",\n\"pagescale\":\"[apply $b64 $pagescale]\"}\n"
     set stats [dict get $model stats]
     dict set stats entries $N
     dict set stats examples $ns

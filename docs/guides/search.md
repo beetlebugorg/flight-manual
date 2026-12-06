@@ -186,6 +186,25 @@ ztcl --allow file,channels,clock --tclsh tools/meaning-quality.tcl _site/search.
 
 To turn the model off, write `meaning 0` in the site file.
 
+`tools/meaning-all.tcl` makes the queries from the index of a built site, each with its right page, and prints the counts of each class with no model and with the model:
+
+```sh
+ztcl --allow file,channels,clock --tclsh tools/meaning-all.tcl _site/search.json _site/search.txt _site/meaning.json -weight 0.9 -out disagree.tsv -min name=100
+```
+
+| Class | The queries |
+|---|---|
+| `name` | The title of each command, subcommand, option, and guide page that no other entry has. |
+| `typo` | Typos of each name of 5 letters or more: two letters in the other order, a letter less, or a letter twice. For a name with `::`, the typos change the last part. A typo that is at one edit from another title is not used. |
+| `prefix` | Each name of 6 letters or more less its last letter, when no other title starts with it. |
+| `question` | `how do I` and the description of each command, subcommand, and option, with its verb in the base form: "Sorts a list." gives `how do I sort a list`. |
+
+`-out FILE` writes each query where the engine and the model give a different first page. Each line of the file is a place where a better description or a synonym can help. `-min CLASS=PERCENT` gives the exit code 1 when the right first results of a class with the model are below PERCENT.
+
+The files `tests/quality/ztcl-meaning-fresh.txt` and `tests/quality/ztk-meaning-fresh.txt` have 100 questions in plain words for each site. They were written before the results, and they do not change. Use them for the true count of a change.
+
+The model can also have an encoder of subwords: set `enc` to the size of its layer (128) in the options of `fm::meaning::model`. The encoder adds hashed letter trigrams of each word and one layer with ReLU, and gives format 4. It is off by default: on the ztcl site it did not do better than format 3 (the fresh questions: 37 of 100 first, against 41 of 100).
+
 ## Test the quality
 
 `tools/search-quality.tcl` runs the queries of a file on the index of a built site, with the search engine of the panel, and checks the first result of each:

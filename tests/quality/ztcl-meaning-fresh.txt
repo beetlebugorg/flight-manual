@@ -1,0 +1,100 @@
+how do I sort numbers in a list	reference/lsort/
+sort a list by the second element	reference/lsort/
+find the index of an item in a list	reference/lsearch/
+get the last element of a list	reference/lindex/
+append items to a list variable	reference/lappend/
+remove an element from a list	reference/lremove/|reference/lreplace/
+reverse the order of a list	reference/lreverse/
+how many items are in a list	reference/llength/
+make a list of numbers from 1 to 10	reference/lseq/
+repeat a value many times in a list	reference/lrepeat/
+assign list elements to variables	reference/lassign/
+apply a function to each element of a list	reference/lmap/
+filter the items of a list	reference/lfilter/|reference/lmap/
+take the first item off a list	reference/lpop/
+join list items with a comma	reference/join/
+split a line on commas	reference/split/
+concatenate two lists	reference/concat/
+length of a string	reference/string/length/
+make a string upper case	reference/string/toupper/
+make a string lower case	reference/string/tolower/
+trim whitespace from a string	reference/string/trim/
+replace all occurrences of a word in a string	reference/string/map/|reference/regsub/
+find a substring in a string	reference/string/first/
+get a character at a position in a string	reference/string/index/
+take part of a string by index	reference/string/range/
+compare two strings for equality	reference/string/equal/|reference/string/compare/
+check if a string starts with a prefix	reference/string/match/|reference/string/equal/
+check if a string is a number	reference/string/is/
+repeat a string	reference/string/repeat/
+reverse a string	reference/string/reverse/
+format a number with leading zeros	reference/format/
+parse numbers out of a string	reference/scan/
+match a string against a pattern with wildcards	reference/string/match/
+search text with a regular expression	reference/regexp/
+replace text with a regular expression	reference/regsub/
+create a dictionary from keys and values	reference/dict/create/
+get the value of a key in a dict	reference/dict/get/
+set a value in a dict variable	reference/dict/set/
+does a dict have a key	reference/dict/exists/
+list the keys of a dictionary	reference/dict/keys/
+iterate over a dictionary	reference/dict/for/
+remove a key from a dict	reference/dict/unset/|reference/dict/remove/
+merge two dictionaries	reference/dict/merge/
+count words with a dict	reference/dict/incr/
+use an associative array	reference/array/
+get all the names in an array	reference/array/names/
+define a procedure with default arguments	reference/proc/
+return a value from a procedure	reference/return/
+loop a fixed number of times	reference/for/
+loop while a condition is true	reference/while/
+break out of a loop	reference/break/
+skip to the next iteration of a loop	reference/continue/
+if else condition	reference/if/
+switch on the value of a string	reference/switch/
+evaluate a math expression	reference/expr/
+increment a counter	reference/incr/
+square root of a number	reference/tcl-mathfunc/|reference/expr/
+random number	reference/tcl-mathfunc/|reference/expr/
+catch an error and continue	reference/catch/|reference/try/
+throw an error with a message	reference/error/|reference/throw/
+clean up with finally	reference/try/
+open a file and read it all	reference/open/|reference/read/|reference/readFile/
+read a file one line at a time	reference/gets/
+write a string to a file	reference/puts/|reference/writeFile/
+close a file channel	reference/close/
+list files matching a pattern	reference/glob/
+does a file exist	reference/file/exists/
+delete a directory	reference/file/delete/
+create a folder	reference/file/mkdir/
+get the extension of a file name	reference/file/extension/
+the directory part of a path	reference/file/dirname/
+join path parts	reference/file/join/
+size of a file	reference/file/size/
+current working directory	reference/pwd/
+change directory	reference/cd/
+copy data from one channel to another	reference/fcopy/
+set the encoding of a channel	reference/fconfigure/|reference/chan/configure/
+run an external program and get its output	reference/exec/
+current time in seconds	reference/clock/seconds/
+format a date and time	reference/clock/format/
+parse a date string	reference/clock/scan/
+measure how long a script takes	reference/time/|reference/timerate/
+wait for one second	reference/after/
+run a command later	reference/after/
+wait for an event	reference/vwait/
+connect to a server over tcp	reference/socket/
+make an http request	reference/http/
+parse json	reference/ztcl-json/
+convert a dict to json	reference/ztcl-json/
+hash a string with sha256	reference/ztcl-crypto/
+encode bytes as hex or base64	reference/binary/encode/
+convert text to utf-8 bytes	reference/encoding/convertto/
+call a procedure in the caller's scope	reference/uplevel/
+link to a variable in another scope	reference/upvar/
+access a global variable	reference/global/
+create a namespace	reference/namespace/eval/
+define a class	reference/oo-class/|reference/oo-define/
+run code in a separate thread	reference/thread/
+watch a variable for changes	reference/trace/add/|reference/trace/
+does a command exist	reference/info/commands/
