@@ -919,6 +919,10 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         }
         set html [document $site $tpl $p $menuhtml $pager $extra]
         if {$html eq ""} { break }
+        if {[catch {fm::plugin::call page [dict get $st cur] $html} html]} {
+            fault $html
+            break
+        }
         lappend write [fm::url::outfile [dict get $p page]] $html
     }
     if {[dict get $site search] && [llength $done]} {

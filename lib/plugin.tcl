@@ -23,6 +23,8 @@
 #   html PAGE BODY      the HTML of a page; gives the HTML
 #   nav PAGE NAV        the HTML of the menu of a page; gives the HTML
 #   head PAGE           more lines for the <head> of a page
+#   page PAGE HTML      the whole HTML of a page, after the templates;
+#                       gives the HTML
 #   files               more files of the output: a list of paths and
 #                       their text
 #
@@ -32,7 +34,7 @@
 namespace eval fm::plugin {
     # Each plugin: its name, its command prefix, and its hooks.
     variable all {}
-    variable hooks {pages source fence link html nav head files}
+    variable hooks {pages source fence link html nav head page files}
 }
 
 proc fm::plugin::load {names io allow} {
@@ -74,7 +76,7 @@ proc fm::plugin::call {hook args} {
             foreach p $all { if {"pages" in [lindex $p 2]} { set value [run $p pages $value] } }
             return $value
         }
-        source - html - nav {
+        source - html - nav - page {
             lassign $args page value
             foreach p $all { if {$hook in [lindex $p 2]} { set value [run $p $hook $page $value] } }
             return $value
