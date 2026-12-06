@@ -94,6 +94,65 @@ namespace eval fm::find {
     variable groupOf {command Commands subcommand Commands guide Guides option Options heading Sections text Text}
     variable order {Commands Guides Options Sections Text}
     variable caps {Commands 6 Guides 4 Options 3 Sections 4 Text 3}
+    # The weights of the ranking, in one place. The comment at the top of
+    # this file and of `find` tells the use of each one. `tune` changes
+    # them. tools/search-tune.tcl fits them on the queries of the sites.
+    #
+    # The forms of a word of a query (`expand`). A typo form must stay
+    # under the form part: `expand` uses that to find a typo.
+    #   exact synonym stem prefix part
+    #   typo1, typo2      a typo of the whole word at 1 or 2 edits
+    #   abbrev            each letter in order ("lsrch" for lsearch)
+    #   start1, start2    a typo of the start of the word at 1 or 2 edits
+    # BM25: k1 and b. The score of an entry (`find`):
+    #   title.query       the title is the query (head.query: a heading)
+    #   title.name        the title is the query with no common words
+    #                     (head.name: a heading)
+    #   ns.tail           the name after a namespace is the query
+    #   name.in.query     the name of a command is a word of the query
+    #   typo.one          a title of one word, and a typo or part query
+    #   phrase            the title has the query as a phrase
+    #   title.all         times the mean weight of the words in the title,
+    #                     when the title has each word (title.some: not)
+    #   line              times the part of the words in the line
+    #   all.words         each word in the title or the line
+    #   bm25              times the BM25 score of the page over the best
+    #   command           a command or a subcommand
+    #   option            less for an option, when the query has no "-"
+    #   len.cap, len.div  less min(length of the title, cap) / div
+    #   start.command     the title starts with the open query: a command
+    #   start.word        a title of one word that is not a command
+    #   start.more        a name of more words, and a query of more words
+    #   start.other       another title
+    # The merge with the ranking by meaning (web/meaning.tcl):
+    #   merge.k           the constant K of the reciprocal rank fusion
+    #   merge.words       the count of words of a question in plain words
+    #   merge.few         the least weight when the engine has no result
+    #   merge.extra       the count of pages by meaning that join
+    variable w {
+        exact 1.0 synonym 0.8 stem 0.9 prefix 0.7 part 0.5
+        typo1 0.4 typo2 0.3 abbrev 0.3 start1 0.35 start2 0.25
+        k1 1.2 b 0.75
+        title.query 2000 head.query 450 title.name 1000 head.name 400
+        ns.tail 500 name.in.query 200 typo.one 300 phrase 100
+        title.all 60 title.some 40 line 15 all.words 20 bm25 10
+        command 5 option 15 len.cap 40 len.div 20
+        start.command 120 start.word 60 start.more 250 start.other 30
+        merge.k 10 merge.words 3 merge.few 0.5 merge.extra 12
+    }
+}
+
+# Changes the weights of the table `w` with the dict D, and clears the
+# caches that depend on them. Gives the table.
+proc fm::find::tune {d} {
+    variable w
+    variable expanded {}
+    variable bmCache {}
+    dict for {k v} $d {
+        if {![dict exists $w $k]} { error "no weight $k" }
+        dict set w $k $v
+    }
+    return $w
 }
 
 # The words of a text.
@@ -250,8 +309,10 @@ proc fm::find::bm25 {w} {
     if {$df} {
         set npages [llength $pages]
         set idf [expr {log(1.0 + ($npages - $df + 0.5) / ($df + 0.5))}]
+        set k1 [dict get $::fm::find::w k1]
+        set b [dict get $::fm::find::w b]
         dict for {n tf} $post {
-            dict set out $n [expr {$idf * $tf * 2.2 / ($tf + 1.2 * (0.25 + 0.75 * [lindex $lens $n] / $avglen))}]
+            dict set out $n [expr {$idf * $tf * ($k1 + 1.0) / ($tf + $k1 * (1.0 - $b + $b * [lindex $lens $n] / $avglen))}]
         }
     }
     dict set bmCache $w $out
@@ -313,16 +374,17 @@ proc fm::find::expand {w open} {
     variable byToken
     set key $w/$open
     if {[dict exists $expanded $key]} { return [dict get $expanded $key] }
+    array set W $::fm::find::w
     set out {}
     set exact [expr {[dict exists $words $w] || [dict exists $common $w] || [dict exists $byToken $w]}]
-    if {$exact} { dict set out $w 1.0 }
+    if {$exact} { dict set out $w $W(exact) }
     if {[dict exists $synonyms $w]} {
-        foreach s [dict get $synonyms $w] { if {![dict exists $out $s]} { dict set out $s 0.8 } }
+        foreach s [dict get $synonyms $w] { if {![dict exists $out $s]} { dict set out $s $W(synonym) } }
     }
     set st [stem $w]
-    if {$st ne $w && [dict exists $words $st] && ![dict exists $out $st]} { dict set out $st 0.9 }
+    if {$st ne $w && [dict exists $words $st] && ![dict exists $out $st]} { dict set out $st $W(stem) }
     if {[dict exists $stems $st]} {
-        foreach s [dict get $stems $st] { if {![dict exists $out $s]} { dict set out $s 0.9 } }
+        foreach s [dict get $stems $st] { if {![dict exists $out $s]} { dict set out $s $W(stem) } }
     }
     if {$open} {
         # A word of one or two letters: the words of the titles only. A
@@ -339,7 +401,7 @@ proc fm::find::expand {w open} {
                 lappend found [list $k [expr {[dict exists $words $k] ? [string length [dict get $words $k]] : 0}]]
             }
         }
-        foreach kc [lrange [lsort -integer -decreasing -index 1 $found] 0 9] { dict set out [lindex $kc 0] 0.7 }
+        foreach kc [lrange [lsort -integer -decreasing -index 1 $found] 0 9] { dict set out [lindex $kc 0] $W(prefix) }
         # The words of the titles that start with W count too.
         if {$from ne $tkeys} {
             set i [lsearch -sorted -bisect $tkeys $w]
@@ -347,7 +409,7 @@ proc fm::find::expand {w open} {
             for {set c 0} {$i < [llength $tkeys] && $c < 16} {incr i; incr c} {
                 set k [lindex $tkeys $i]
                 if {[string first $w $k] != 0} { break }
-                if {![dict exists $out $k]} { dict set out $k 0.7 }
+                if {![dict exists $out $k]} { dict set out $k $W(prefix) }
             }
         }
     }
@@ -390,13 +452,13 @@ proc fm::find::expand {w open} {
             # A typo of the whole word counts more than a typo of its start.
             set whole [expr {abs($kn - $n) <= $max ? [distance $w $k $max] : $max + 1}]
             if {$whole <= $max} {
-                dict set out $k [expr {$whole == 1 ? 0.4 : 0.3}]
+                dict set out $k [expr {$whole == 1 ? $W(typo1) : $W(typo2)}]
                 continue
             }
             # An abbreviation: each letter of W in order in a word of at
             # most twice its length, such as "lsrch" for lsearch.
             if {$kn > $n && $kn <= 2 * $n && [dict exists $abbrev $k]} {
-                dict set out $k 0.3
+                dict set out $k $W(abbrev)
                 continue
             }
             if {!$open || $kn <= $n} { continue }
@@ -405,12 +467,12 @@ proc fm::find::expand {w open} {
                 if {$len > $kn} { continue }
                 set d [expr {min($d, [distance $w [string range $k 0 $len-1] $max])}]
             }
-            if {$d <= $max} { dict set out $k [expr {$d == 1 ? 0.35 : 0.25}] }
+            if {$d <= $max} { dict set out $k [expr {$d == 1 ? $W(start1) : $W(start2)}] }
         }
         # A name with a part that the typo found: tk_messagebox for
         # "messgebox".
         foreach {k wt} $out {
-            if {$wt >= 0.5 || ![dict exists $partOf $k]} { continue }
+            if {$wt >= $W(part) || ![dict exists $partOf $k]} { continue }
             foreach t [dict get $partOf $k] {
                 if {![dict exists $out $t]} { dict set out $t $wt }
             }
@@ -420,7 +482,7 @@ proc fm::find::expand {w open} {
         foreach part [lsort -unique [list $w $st]] {
             if {[string length $part] < 3} { continue }
             foreach t $nameTokens {
-                if {$t ne $part && [string first $part $t] >= 0 && ![dict exists $out $t]} { dict set out $t 0.5 }
+                if {$t ne $part && [string first $part $t] >= 0 && ![dict exists $out $t]} { dict set out $t $W(part) }
             }
         }
     }
@@ -457,6 +519,7 @@ proc fm::find::find {query {limit 20}} {
     variable groupOf
     variable lineTokens
     variable pageEntry
+    array set W $::fm::find::w
     foreach h [dict get $hooks query] { set query [$h $query] }
     set q [string trim [regsub -all {\s+} [string tolower $query] " "]]
     set qs [words $q]
@@ -502,11 +565,11 @@ proc fm::find::find {query {limit 20}} {
         set inText {}
         if {$isOpen} {
             set pre {}
-            dict for {k wt} $exp { if {$wt == 0.7} { lappend pre [list $k [dict size [postings $k]]] } }
+            dict for {k wt} $exp { if {$wt == $W(prefix)} { lappend pre [list $k [dict size [postings $k]]] } }
             foreach kc [lrange [lsort -integer -decreasing -index 1 $pre] 0 2] { dict set inText [lindex $kc 0] 1 }
         }
         dict for {k wt} $exp {
-            if {$isOpen && $wt == 0.7 && ![dict exists $inText $k]} { continue }
+            if {$isOpen && $wt == $W(prefix) && ![dict exists $inText $k]} { continue }
             set b [bm25 $k]
             if {$within ne "" && [dict size $within] < [dict size $b]} {
                 dict for {n -} $within {
@@ -597,36 +660,36 @@ proc fm::find::find {query {limit 20}} {
         set tn [join [lmap w $tw { if {$w in $stop} continue; set w }] " "]
         set tail [string map {" " ""} [regsub {^.*::} $lt ""]]
         if {$lt eq $q} {
-            set score [expr {$score + ($kind eq "heading" ? 450 : 2000)}]
+            set score [expr {$score + ($kind eq "heading" ? $W(head.query) : $W(title.query))}]
         } elseif {$tn eq $qn || ($nq > 1 && $tail eq $glued)} {
-            set score [expr {$score + ($kind eq "heading" ? 400 : 1000)}]
+            set score [expr {$score + ($kind eq "heading" ? $W(head.name) : $W(title.name))}]
         }
         # The name after a namespace is the query: "json" is ztcl::json.
-        if {$lt ne $q && [string match *::$q $lt]} { set score [expr {$score + 500}] }
+        if {$lt ne $q && [string match *::$q $lt]} { set score [expr {$score + $W(ns.tail)}] }
         # The name of a command is a word of the query: "read" of "read a
         # file".
-        if {$nq > 1 && $kind in {command subcommand} && $lt in $qs} { set score [expr {$score + 200}] }
-        if {[llength $tw] == 1 && $tall && $nq == 1 && ($tsum == 0.4 || $tsum == 0.3 || $tsum == 0.5) && [string length [lindex $qs 0]] >= 4} {
-            set score [expr {$score + 300}]
+        if {$nq > 1 && $kind in {command subcommand} && $lt in $qs} { set score [expr {$score + $W(name.in.query)}] }
+        if {[llength $tw] == 1 && $tall && $nq == 1 && ($tsum == $W(typo1) || $tsum == $W(typo2) || $tsum == $W(abbrev) || $tsum == $W(part)) && [string length [lindex $qs 0]] >= 4} {
+            set score [expr {$score + $W(typo.one)}]
         }
-        if {$lt ne $q && [string first $q $lt] >= 0} { set score [expr {$score + 100}] }
-        set score [expr {$score + ($tall ? 60.0 : 40.0) * $tsum / $nq}]
-        set score [expr {$score + 15.0 * $lhit / $nq}]
+        if {$lt ne $q && [string first $q $lt] >= 0} { set score [expr {$score + $W(phrase)}] }
+        set score [expr {$score + double($tall ? $W(title.all) : $W(title.some)) * $tsum / $nq}]
+        set score [expr {$score + double($W(line)) * $lhit / $nq}]
         # Each word in the title or the line: "sort a list" and lsort,
         # whose line is "lsort ?OPTION ...? LIST".
-        if {$any && $nq > 1} { set score [expr {$score + 20}] }
-        if {$top > 0} { set score [expr {$score + 10.0 * $ps / $top}] }
-        if {$kind in {command subcommand}} { set score [expr {$score + 5}] }
+        if {$any && $nq > 1} { set score [expr {$score + $W(all.words)}] }
+        if {$top > 0} { set score [expr {$score + double($W(bm25)) * $ps / $top}] }
+        if {$kind in {command subcommand}} { set score [expr {$score + $W(command)}] }
         # An option comes after a command, unless the query names an option.
-        if {$kind eq "option" && [string first - $q] < 0} { set score [expr {$score - 15}] }
-        set score [expr {$score - min([string length $lt], 40) / 20.0}]
+        if {$kind eq "option" && [string first - $q] < 0} { set score [expr {$score - $W(option)}] }
+        set score [expr {$score - min([string length $lt], $W(len.cap)) / double($W(len.div))}]
         # A title that starts with the query that the reader still types:
         # a name, such as array for "arr", more than a title of words.
         if {$open && [string first $q $lt] == 0} {
             # A name of more words that the query starts ("canvas creat"
             # for canvas create) comes before the command of its first
             # word, which has the bonus of a name in the query.
-            set score [expr {$score + ([string first " " $lt] < 0 ? ($kind eq "command" ? 120 : 60) : ([string first " " $q] > 0 && $kind in {subcommand option command} ? 250 : 30))}]
+            set score [expr {$score + ([string first " " $lt] < 0 ? ($kind eq "command" ? $W(start.command) : $W(start.word)) : ([string first " " $q] > 0 && $kind in {subcommand option command} ? $W(start.more) : $W(start.other)))}]
         }
         set group [dict get $groupOf [expr {[dict exists $groupOf $kind] ? $kind : "guide"}]]
         if {!$hit} { set group Text }

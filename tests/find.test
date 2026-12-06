@@ -120,3 +120,22 @@ test find-16 {the puts of "Run it here" puts the text in the output of the box} 
     fm::panel::runPuts stdout c
     list [string map {\n \\n} $fm::panel::runOut] [catch {fm::panel::runPuts} m] $m
 } -result {{a\nbc\n} 1 {wrong # args: should be "puts ?-nonewline? ?channelId? string"}}
+
+# The results of the table of weights at its defaults are the results of
+# the engine before the table, with the same scores.
+test find-17 {the default weights give the scores of the engine before the table} -body {
+    findIndex
+    lmap q {list lso lsrot sorting "sort list" "how do I sort a list" "wm tit" combobx lsrch ttk::co "sets the title" element lists "fuel lox" -option} {
+        lmap r [fm::find::flat $q] { list [dict get $r page] [format %.4f [dict get $r score]] }
+    }
+} -result {{{ref/list/ 2204.1956} {ref/lsort/ 23.0636} {notes/ 178.3000} {guide/lists/ 162.4792} {ref/lset/ 7.8540}} {{ref/lsort/ 291.7500} {guide/lists/ 141.5500} {guide/lists/ 8.5919}} {{ref/lsort/ 353.7500} {guide/lists/ 23.5500} {guide/lists/ 8.5919}} {{ref/lsort/ 359.7500} {guide/lists/ 77.7010} {guide/lists/ 44.5500}} {{guide/lists/ 1094.9011} {ref/lsort/ 59.7500} {guide/lists/ 44.5500}} {{guide/lists/ 1094.9011} {ref/lsort/ 59.7500} {guide/lists/ 44.5500}} {{ref/wm/title/ 450.6000}} {{ref/ttk-combobox/ 53.3500}} {} {{ref/ttk-combobox/ 320.3500}} {} {{ref/lset/ 14.8000}} {{notes/ 184.3000} {guide/lists/ 55.9037} {ref/list/ 77.3604} {ref/lsort/ 22.4340} {ref/lset/ 7.2737}} {{{} 9.8500}} {}}
+
+test find-18 {tune changes a weight, clears the caches, and refuses a name that is not in the table} -body {
+    findIndex
+    set old $fm::find::w
+    set a [format %.4f [dict get [lindex [fm::find::flat lsrot] 0] score]]
+    fm::find::tune {typo.one 0}
+    set b [format %.4f [dict get [lindex [fm::find::flat lsrot] 0] score]]
+    fm::find::tune $old
+    list $a $b [catch {fm::find::tune {nothing 1}} m] $m
+} -result {353.7500 53.7500 1 {no weight nothing}}

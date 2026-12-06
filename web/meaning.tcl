@@ -23,7 +23,8 @@
 # `rank` merges the list of the engine and the list of `search` by
 # reciprocal rank fusion: the score of a result is
 # (1−w)/(K+rank in the engine) + w/(K+rank by meaning), with the weight w
-# of the file and K `rrf`. A heading or an option has no rank by meaning.
+# of the file and K the weight merge.k of the engine (web/find.tcl). The
+# other weights of the merge are in that table too. A heading or an option has no rank by meaning.
 # The best pages by meaning that the engine did not find join the
 # results with the key model. The weight is for a question in plain
 # words (3 words or more); a query of 1 or 2 words keeps the order of the
@@ -52,10 +53,6 @@ namespace eval fm::meaning {
     variable busy 0
     variable gramsof {}
     variable qwords {}
-    # The count of entries by meaning that join the results.
-    variable extra 12
-    # The constant K of the reciprocal rank fusion.
-    variable rrf 10
     # The score of the engine for a title that is the query: a result
     # with this score or more keeps the order of the engine.
     variable strong 1000
@@ -661,10 +658,12 @@ proc fm::meaning::search {query args} {
 proc fm::meaning::rank {query results} {
     variable weight
     variable cache
-    variable extra
     variable strong
-    variable rrf
     variable busy
+    # The weights of the merge: the table of the engine.
+    set rrf [dict get $::fm::find::w merge.k]
+    set extra [dict get $::fm::find::w merge.extra]
+    set words [dict get $::fm::find::w merge.words]
     if {$busy} { return $results }
     # A query with a typo that the model corrects ("lsarch -regexp"): the
     # engine runs again on the corrected query, and its results replace
@@ -711,9 +710,9 @@ proc fm::meaning::rank {query results} {
         if {[dict get $r score] >= $strong} { return $results }
     }
     set few [expr {[llength $results] == 0}]
-    if {$nq < 3 && !$few} { return $results }
-    set w [expr {$nq >= 3 ? $weight : 0.0}]
-    if {$few} { set w [expr {max($w, 0.5)}] }
+    if {$nq < $words && !$few} { return $results }
+    set w [expr {$nq >= $words ? $weight : 0.0}]
+    if {$few} { set w [expr {max($w, [dict get $::fm::find::w merge.few])}] }
     if {$w <= 0} { return $results }
     if {![llength $hits]} { return $results }
     # The rank of each page by meaning, from 1.
@@ -743,7 +742,7 @@ proc fm::meaning::rank {query results} {
     }
     # The best pages by meaning that the engine did not find: for a
     # question in plain words, or a query with no result of the engine.
-    if {$few || $nq >= 3} {
+    if {$few || $nq >= $words} {
         set n 0
         foreach h $hits {
             if {$n >= $extra} { break }

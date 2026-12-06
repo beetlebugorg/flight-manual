@@ -44,7 +44,7 @@ if {$txt ne "-"} { fm::find::text [slurp $txt] }
 set t0 [clock milliseconds]
 fm::meaning::load [slurp $model]
 set loadms [expr {[clock milliseconds] - $t0}]
-if {[dict get $opts -rrf] ne ""} { set fm::meaning::rrf [dict get $opts -rrf] }
+if {[dict get $opts -rrf] ne ""} { fm::find::tune [list merge.k [dict get $opts -rrf]] }
 set w [expr {[dict get $opts -weight] ne "" ? [dict get $opts -weight] : $fm::meaning::weight}]
 
 # The place of the first right page in the first three results, or -1.
