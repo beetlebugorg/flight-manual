@@ -187,7 +187,10 @@ proc fm::panel::label {group} {
 # and the text after it. The usage line of a command, else the snippet
 # of the text of the page, else the line of the entry.
 proc fm::panel::lineOf {r {width 90}} {
-    if {[dict get $r kind] in {command subcommand option}} {
+    # A command that matches by the text of its page, not by its name,
+    # shows the text of the match, not its usage line.
+    set text [expr {[dict get $r group] eq [dict get $::fm::find::groupOf text]}]
+    if {!$text && [dict get $r kind] in {command subcommand option}} {
         return [list "" "" [dict get $r line]]
     }
     fm::find::snippet $r $width
@@ -226,7 +229,8 @@ proc fm::panel::fill {i r} {
     dom text $tb $c
     dom text $k [expr {$more ? "" : [label [dict get $r group]]}]
     hide $k $more
-    dom class $l [expr {[dict get $r kind] in {command subcommand option} ? "add" : "remove"}] fm-usage
+    set usage [expr {[dict get $r kind] in {command subcommand option} && [dict get $r group] ne [dict get $::fm::find::groupOf text]}]
+    dom class $l [expr {$usage ? "add" : "remove"}] fm-usage
     lassign [expr {$more ? {"" "" ""} : [lineOf $r]}] a b c
     dom text $pre $a
     dom text $m $b
