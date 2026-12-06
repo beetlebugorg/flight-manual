@@ -131,6 +131,7 @@ proc fm::search::str {text} {
 # The plain text of HTML: no tags, and the entities of ztcl::markdown as
 # their characters.
 proc fm::search::text {html} {
+    regsub -all {<a class="anchor"[^>]*>#</a>} $html "" html
     regsub -all {<[^>]*>} $html " " text
     return [string map {&lt; < &gt; > &quot; \" &#39; ' &amp; &} $text]
 }
