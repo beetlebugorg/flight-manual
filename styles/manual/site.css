@@ -159,7 +159,7 @@ pre { overflow-x: auto; margin: 1rem 0 1.25rem; padding: .8rem 1rem; color: var(
 code { font-family: var(--mono); font-size: .95em; }
 
 /* The caption of a code block with a title: a form label over the box. */
-.code-label { margin: 1rem 0 .2rem; color: var(--text); font-size: .95rem; font-weight: 700; font-variant-caps: all-small-caps; letter-spacing: .08em; font-synthesis: small-caps; break-after: avoid; }
+.code-label { margin: 1rem 0 6px; color: var(--text); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; line-height: 1.3; break-after: avoid; }
 .code-label + pre { margin-top: 0; }
 :not(pre) > code { padding: 0 .25em; background: var(--code-bg); border-bottom: 1px solid var(--line); }
 .tok-c { color: var(--tok-c); font-style: italic; }

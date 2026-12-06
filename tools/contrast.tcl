@@ -14,6 +14,10 @@ foreach path $argv {
     set f [open $path r]
     set css [read $f]
     close $f
+    foreach m [fm::contrast::labelfaults $css $path] {
+        puts $m
+        set low 1
+    }
     foreach row [fm::contrast::check $css] {
         lassign $row theme fg bg r min state
         incr count

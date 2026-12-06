@@ -145,6 +145,7 @@ proc fm::checks::contrast {css where} {
             lappend out "$where: $theme theme: --$fg on --$bg is $r to 1: must be $min to 1 or more"
         }
     }
+    lappend out {*}[fm::contrast::labelfaults $css $where]
     return $out
 }
 
