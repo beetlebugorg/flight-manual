@@ -24,8 +24,7 @@
 # - head: the scripts of a page;
 # - files: the redirects of old page paths;
 # - search: a short example of each command as the data of its entry;
-# - searchext: the preview of a command, with its example and the
-#   result, and a query hook for the clock.
+# - searchext: a query hook for the clock.
 #
 # It runs in a safe interpreter with the capability file of site.fm, so
 # it reads the files of the ztcl checkout with fm::read and fm::files.
@@ -905,9 +904,9 @@ proc z::search {index} {
     return $index
 }
 
-# The hook searchext: the preview of a command shows its example and the
-# result, and a query hook sends phrases of the clock to the command
-# clock.
+# The hook searchext: a query hook sends phrases of the clock to the
+# command clock. The default preview of the panel shows the example of a
+# command and its result.
 proc z::searchext {} {
     return [dict create script {
 namespace eval ztcl::search {}
@@ -916,15 +915,5 @@ proc ztcl::search::query {q} {
 }
 fm::find::hook query ztcl::search::query
 
-proc ztcl::search::preview {el r query} {
-    set x [dict get $r data]
-    if {$x eq ""} { return }
-    regexp {^(.*?)(?: => (.*))?$} $x -> code out
-    set pre [dom create pre]
-    dom text $pre [expr {$out eq "" ? $code : "$code\n→ $out"}]
-    dom append $el $pre
-}
-fm::panel::preview command ztcl::search::preview
-fm::panel::preview subcommand ztcl::search::preview
 }]
 }

@@ -12,6 +12,14 @@
 // module comes from <meta name="fm-wasm"> when the site serves its own
 // ztcl (the key wasm of the site file), else from assets/.
 //
+// The loader also gives the services that the sandbox of ztcl does not
+// have: Ctrl+Enter or Cmd+Enter opens the selected result in a new tab,
+// a button with data-fm-copy copies its value to the clipboard (also the
+// key "c" in the pane, and Ctrl+C or Cmd+C in the field with no selected
+// text), Right with the caret at the end of the field calls
+// fm::panel::intoPane, and a change of the width of the screen calls
+// fm::panel::narrow.
+//
 // <meta name="fm-search-ext"> lists the extensions of the site (the hook
 // searchext of a plugin) as JSON: "tcl", the Tcl files to run after
 // web/find.tcl and web/panel.tcl, and "data", pairs of a file and a proc
@@ -30,6 +38,8 @@ const word = (s) => '"' + s.replace(/[\\$\[\]"{}]/g, "\\$&") + '"';
 const text = (u) => fetch(new URL(u, root)).then((r) => (r.ok ? r.text() : ""));
 const typing = (e) => e.matches?.("input, textarea, select, [contenteditable], [contenteditable] *");
 let started = null;
+let run = null;
+const narrow = matchMedia("(max-width: 720px)");
 
 function start(first) {
   started ??= (async () => {
@@ -46,14 +56,41 @@ function start(first) {
       allow: ["dom", "event"], domRoot: document.documentElement, computeLimit: 4_000_000_000,
       onEvents: (r) => { if (!r.ok) console.error("panel.tcl: " + r.result); },
     });
-    const run = (s) => { const r = tcl.eval(s); if (!r.ok) console.error("panel.tcl: " + r.result); return r; };
+    run = (s) => { const r = tcl.eval(s); if (!r.ok) console.error("panel.tcl: " + r.result); return r; };
     scripts.forEach((s) => run(`namespace eval :: ${word(s)}`));
     data.forEach(([, proc], i) => run(`${proc} ${word(texts[i])}`));
+    run(`fm::panel::narrow ${narrow.matches ? 1 : 0}`);
+    narrow.addEventListener("change", () => run(`fm::panel::narrow ${narrow.matches ? 1 : 0}`));
     run(`fm::panel::start ${word(index)} ${word(root)} ${word(first)} ${word(new URLSearchParams(location.search).get("q") ?? "")} ${Math.round(performance.now() - t0)}`);
     removeEventListener("keydown", onKey, true);
     // The text of the pages, for the snippets, after the first results.
     text("search.txt").then((t) => run(`fm::panel::text ${word(t)}`));
   })();
+}
+
+// Copies the example of the pane, or the value of the button B.
+function copy(b) {
+  b ??= document.querySelector("#fm-panel [data-fm-copy]:not(.fm-hidden *)");
+  if (!b) return false;
+  navigator.clipboard?.writeText(b.dataset.fmCopy).then(() => {
+    b.textContent = "Copied";
+    setTimeout(() => { b.textContent = "Copy"; }, 1200);
+  });
+  return true;
+}
+
+function onFieldKey(e) {
+  const open = field.getAttribute("aria-expanded") === "true";
+  if (!open || !run) return;
+  const sel = document.getElementById(field.getAttribute("aria-activedescendant") || "-");
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && sel) {
+    e.preventDefault();
+    window.open(sel.href, "_blank", "noopener");
+  } else if (e.key === "ArrowRight" && !e.shiftKey && field.selectionStart === field.value.length && field.selectionEnd === field.value.length) {
+    if (run("fm::panel::intoPane").result === "1") e.preventDefault();
+  } else if (e.key.toLowerCase() === "c" && (e.ctrlKey || e.metaKey) && field.selectionStart === field.selectionEnd) {
+    if (copy()) e.preventDefault();
+  }
 }
 
 function open() {
@@ -70,7 +107,18 @@ function onKey(e) {
   open();
 }
 
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("#fm-panel [data-fm-copy]");
+  if (b) { e.preventDefault(); copy(b); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "c" && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.closest?.("#fm-pane, .fm-fold") && !typing(e.target)) {
+    if (copy(e.target.closest("#fm-pane, .fm-fold").querySelector("[data-fm-copy]"))) e.preventDefault();
+  }
+});
+
 if (field) {
+  field.addEventListener("keydown", onFieldKey);
   field.addEventListener("focus", () => start("focus"), { once: true });
   addEventListener("keydown", onKey, true);
   document.querySelector(".fm-find")?.addEventListener("click", open);

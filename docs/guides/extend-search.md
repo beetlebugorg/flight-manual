@@ -68,24 +68,34 @@ proc my::rank {query results} {
 fm::find::hook rank my::rank
 ```
 
-## Add a preview for a kind of result
+## Change the pane of a kind of result
 
-`fm::panel::preview KIND PROC` sets the preview of each result of a kind. The panel calls PROC with an empty element below the line of the result, the result, and the query. PROC fills the element with `dom`. The panel shows the text of the results first, and draws the previews at the next turn of the event loop, for the shown results only. Without a preview, a result shows its line: the usage line of a command, or the snippet of the text of its page.
+`fm::panel::preview KIND PROC` sets the pane of each result of a kind. The panel calls PROC with the element of the pane, the result, and the query. PROC fills the element with `dom`. The pane already has the title and the group of the result. The panel calls PROC for the selected result only, 50 ms after the last move of the selection.
+
+The defaults of Flight Manual:
+
+- `command`, `subcommand`, and `option`: the usage line, and the `data` of the entry as a terminal. A `data` of the form `CODE => RESULT` shows the code after a prompt, and the result below it.
+- Each other kind: a snippet of the text of the page with the match marked, and the `data` of the entry as a code block. The build puts the first code block of each page and section in its `data`.
+
+`fm::panel::codeBlock EL TEXT ?TERM? ?OUT?` adds a code block with a button Copy to EL, as a terminal with TERM 1. A button with the attribute `data-fm-copy` copies the value of the attribute, and the key `c` in the pane copies the first one. Give each part that the reader can use a place in the order of Tab, such as `tabindex 0`, so that the keyboard reaches it.
+
+This preview shows the data of an entry of the kind `recipe` as a code block, and a line below it:
 
 ```tcl
 proc my::preview {el r query} {
-    set pre [dom create pre]
-    dom text $pre [dict get $r data]
-    dom append $el $pre
+    fm::panel::codeBlock $el [dict get $r data]
+    set p [dom create p]
+    dom text $p "Ingredients: [dict get $r line]"
+    dom append $el $p
 }
-fm::panel::preview command my::preview
+fm::panel::preview recipe my::preview
 ```
 
-An error of a preview goes to the console of the browser, and the result stays.
+An error of a preview goes to the console of the browser, and the pane keeps the title.
 
 ## The extensions of the ztcl site and the ztk site
 
-- The ztcl site ([sites/ztcl/ztcl.tcl](https://github.com/beetlebugorg/flight-manual/blob/main/sites/ztcl/ztcl.tcl), the procs `z::search` and `z::searchext`): the data of each command is a short example of the reference with its result. The preview of a command shows the example and the result. A query hook sends "current time" and "now" to `clock`.
+- The ztcl site ([sites/ztcl/ztcl.tcl](https://github.com/beetlebugorg/flight-manual/blob/main/sites/ztcl/ztcl.tcl), the procs `z::search` and `z::searchext`): the data of each command is a short example of the reference with its result, which the default pane shows as a terminal. A query hook sends "current time" and "now" to `clock`.
 - The ztk site: the preview of a widget command draws the widget with ztk, and the static picture of the widget is the fallback.
 
 Next: [Search](../reference/search.md).

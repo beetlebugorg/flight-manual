@@ -6,12 +6,28 @@ This guide shows what the search gives a reader, how a site turns it on, and how
 
 Each page of a site with the panel has a search field at the center of the top bar. Try it on this site: press `/` and type `serach panel`.
 
-- `/`, Ctrl+K, and Cmd+K put the focus in the field from each page. On a screen of 720 px or less, a search button opens the field over the full width of the top bar.
 - The results drop down while the reader types, with no page load and no server.
 - The results are in groups: Commands, Guides, Options, Sections, then Text. An exact name, such as `lsort` or `wm title`, is always the first result.
-- A result shows its title, its group, and one line: the usage line of a command, or a snippet of the text of its page with the match marked. A site can add a preview for a kind of result ([Extend the search](extend-search.md)).
-- Down and Up (also Ctrl+N and Ctrl+P) move, Enter opens the selected result, and Escape closes the panel. Enter with no result opens the search page, `search/?q=...`, with all the results.
+- Each result shows its title, its group, and one line: the usage line of a command, or a snippet of the text of its page with the match marked.
+- The pane at the right of the list shows the selected result: the usage line and the example of a command as a terminal, with its result; or a longer snippet and the first code block of a section. The pane follows the selection with no click, so the reader can move through the results and see each one. A site can change the pane of a kind of result ([Extend the search](extend-search.md)).
+- On a screen of 720 px or less, a search button opens the field over the full width of the top bar, and the pane folds below the selected result.
 - With no JavaScript or no WebAssembly, the field is a form that goes to the search page.
+
+The keyboard does each step. No mouse is necessary:
+
+| Key | What it does |
+|---|---|
+| `/`, Ctrl+K, Cmd+K | Puts the focus in the field from each page. |
+| Down, Up, Ctrl+N, Ctrl+P | Selects the next or the previous result. The list scrolls to keep it in view. |
+| Home, End, Page Down, Page Up | Selects the first or the last result, or the result 5 down or up. |
+| Tab, Shift+Tab | Selects the first result of the next or the previous group. |
+| Enter | Opens the selected result, or the search page `search/?q=...` with no result. |
+| Ctrl+Enter, Cmd+Enter | Opens the selected result in a new tab. |
+| Right, at the end of the text | Puts the focus in the pane. There, Tab moves through its parts, and Left or Escape goes back to the field. |
+| `c` in the pane, Ctrl+C in the field with no selected text | Copies the example of the pane. The button Copy does the same. |
+| Escape | Clears the field. A second Escape closes the panel and puts the focus back where it was. |
+
+The field and the list follow the combobox pattern of ARIA, so a screen reader reads the selected result and its line. A line at the bottom of the panel shows the keys.
 
 The search finds a page from what a reader types:
 
@@ -52,9 +68,9 @@ flight-manual serve
 
 ## How it works
 
-The build writes the index `search.json` and the text `search.txt` ([Search](../reference/search.md) has their format). The index has an entry for each page, each heading, and each command, option, and subcommand of a reference. It also has the pages of each word with its count on each page, the length of each page, the stems, and the synonyms.
+The build writes the index `search.json` and the text `search.txt` ([Search](../reference/search.md) has their format). The index has an entry for each page, each heading, and each command, option, and subcommand of a reference. It also has the pages of each word with its count on each page, the length of each page, the stems, the synonyms, and the first code block of each page and section.
 
-The panel is Tcl. `assets/find.tcl` is the search engine: it parses the query, finds the words of the index for each word of the query, and ranks the entries. `assets/panel.tcl` is the view: the field, the panel, the keys, and the previews. Both run in the WebAssembly build of ztcl in the browser, with the capabilities `dom` and `event` only. A small JavaScript file, `assets/panel.js`, starts ztcl and gives it the files. The same `find.tcl` runs in the `ztcl` program for the quality test.
+The panel is Tcl. `assets/find.tcl` is the search engine: it parses the query, finds the words of the index for each word of the query, and ranks the entries. `assets/panel.tcl` is the view: the field, the list, the pane, and the keys. The pane draws 50 ms after the last move of the selection, so a fast move through the list draws only the last result. Both run in the WebAssembly build of ztcl in the browser, with the capabilities `dom` and `event` only. A small JavaScript file, `assets/panel.js`, starts ztcl and gives it the files. It also gives the services that ztcl in the browser does not have: the clipboard and a new tab. The same `find.tcl` runs in the `ztcl` program for the quality test.
 
 The browser loads ztcl, the index, and the Tcl files on the first use: the first focus of the field, `/`, Ctrl+K, or the search button. It loads `search.txt` after the first results, for the snippets. The other page loads need no file of the search.
 
