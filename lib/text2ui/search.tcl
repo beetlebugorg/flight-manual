@@ -262,11 +262,26 @@ proc t2u::search::run {toks P Sp} {
 # The program of the labels, or "" when a widget has no kind and no text,
 # or kind words that name no kind.
 proc t2u::search::program {toks labels P} {
+    # A text does not end with a word of a relation that the relation
+    # goes on with: "Confirm by its side", "Username2 up above".
+    set n [llength $toks]
+    for {set i [expr {$n - 2}]} {$i >= 0} {incr i -1} {
+        set l [lindex $labels $i]
+        if {![string match T? $l] || [lindex $labels $i+1] eq $l} continue
+        if {$i == 0 || [lindex $labels $i-1] ne $l} continue
+        set w [string tolower [lindex $toks $i]]
+        set nx [string tolower [lindex $toks $i+1]]
+        if {$w in {by up before after over under below above beside next} &&
+            ([lindex $labels $i+1] eq "R" || $nx in {its it that the})} {
+            lset labels $i R
+        }
+    }
     set slots [dict create]
     set relp [dict create RB 0.0 RA 0.0 RL 0.0 RR 0.0]
     foreach t $toks l $labels probs $P {
         if {$l eq "F"} continue
         if {$l eq "R"} {
+            dict set slots R 1
             foreach r {RB RA RL RR} {
                 dict set relp $r [expr {[dict get $relp $r] + [lindex $probs [lsearch -exact $::t2u::tags $r]]}]
             }
@@ -308,6 +323,21 @@ proc t2u::search::program {toks labels P} {
             incr i
         }
     }
+    # "a check box with the label Toggle": with no relation, "with the
+    # label" names the text of the first widget, not a second widget.
+    if {$w2 ne "" && ![dict exists $slots R] && [dict get $w1 text] eq "" &&
+        [dict exists $slots K2] && [dict exists $slots T2] && [dict get $w2 kind] eq "label"} {
+        set k2 [lsearch -exact $labels K2]
+        if {$k2 >= 2 && [string tolower [lindex $toks $k2-2]] in {with having} &&
+            [string tolower [lindex $toks $k2-1]] eq "the"} {
+            dict set w1 text [dict get $w2 text]
+            # The look words of the request go to the one widget.
+            foreach {k none} {color "" size normal weight normal} {
+                if {[dict get $w1 $k] eq $none} {dict set w1 $k [dict get $w2 $k]}
+            }
+            set w2 ""
+        }
+    }
     set rel none
     if {$w2 ne ""} {
         set rel below
@@ -315,8 +345,68 @@ proc t2u::search::program {toks labels P} {
         foreach r {RB RA RL RR} name {below above left right} {
             if {[dict get $relp $r] > $bp} {set bp [dict get $relp $r]; set rel $name}
         }
+        set lr [relOfWords $toks $labels]
+        if {$lr ne ""} {set rel $lr}
     }
     t2u::canon $w1 $w2 $rel
+}
+
+# The place of the second widget from the words of the relation and their
+# place in the request, or "" when the words name no place. A relation
+# after the second widget, or with a word that points back ("below it",
+# "under that"), says where the second widget goes: "a button and a label
+# below it". A relation right before the second widget, with no such word,
+# says where the first one goes: "a button over a label" puts the label
+# below. "next to" and "beside" put the second widget to the right.
+proc t2u::search::relOfWords {toks labels} {
+    set rs -1; set re -1; set w1s -1; set w2s -1
+    set i 0
+    foreach l $labels {
+        if {$l eq "R"} {if {$rs < 0} {set rs $i}; set re $i}
+        if {[string index $l end] eq "1" && $w1s < 0} {set w1s $i}
+        if {[string index $l end] eq "2" && $w2s < 0} {set w2s $i}
+        incr i
+    }
+    if {$rs < 0 || $w2s < 0 || $rs < $w1s} {return ""}
+    set v ""; set h ""; set back 0
+    foreach t [lrange $toks $rs $re] l [lrange $labels $rs $re] {
+        set w [string tolower $t]
+        if {$w in {it that its this first one them}} {set back 1}
+        if {$l ne "R"} continue
+        set d [relWord $w]
+        if {$d in {below above}} {if {$v eq ""} {set v $d}} elseif {$d ne "" && $h eq ""} {set h $d}
+    }
+    set d [expr {$v ne "" ? $v : $h}]
+    if {$d eq ""} {return ""}
+    if {$re > $w2s || $back} {
+        return [expr {$d eq "side" ? "right" : $d}]
+    }
+    # Before the second widget: only filler words, with no mark, between.
+    foreach t [lrange $toks $re+1 $w2s-1] {
+        if {[regexp {^[[:punct:]]+$} $t]} {return [expr {$d eq "side" ? "right" : $d}]}
+    }
+    dict get {below above above below left right right left side right} $d
+}
+
+# The place that a word of a relation names: below, above, left, right,
+# side (next to), or "". It allows typos, as the lexicon does.
+proc t2u::search::relWord {w} {
+    variable relWords
+    if {[dict exists $relWords $w]} {return [dict get $relWords $w]}
+    if {[string length $w] < 4} {return ""}
+    dict for {k d} $relWords {
+        if {[string length $k] >= 5 && [t2u::edits $w $k] <= ([string length $k] >= 7 ? 2 : 1)} {return $d}
+    }
+    return ""
+}
+
+namespace eval t2u::search {
+    variable relWords {
+        below below under below beneath below underneath below bottom below
+        down below above above over above top above atop above up above
+        left left before left right right after right
+        next side beside side alongside side by side
+    }
 }
 
 # The English of a program, for a chip and for the round trip: "a blue
