@@ -5,6 +5,7 @@
 - The files of the ztk site (`sites/ztk/`) and its check `tests/ztk-sheet.tcl` moved to the ztk repository (`docs/site/fm/`, `tools/site.tcl`, `tools/site-sheet.tcl`). ztk builds its site with Flight Manual at a pinned commit.
 - `sitemap.xml` lists the pages that a plugin writes with the hook `files`, such as a landing page: each `index.html` with a `<title>` that is not a redirect.
 - The GitHub Action of `action.yml`: `uses: beetlebugorg/flight-manual@VERSION` downloads the program of the release for the runner, checks it against `SHA256SUMS`, keeps it in the cache, and builds the site, with the inputs `version`, `site`, `out`, `args`, `check`, and `archive`. A release with no `-` in its version moves the major tag, such as `v1`. The guide "Deploy to GitHub Pages" has the workflow of a site.
+- Filters in the search field: `command:lsort`, `opt:-u`, `in:reference`, and the filters of a site (`fm::find::filter`). A filter becomes a pill in the field. The field completes the text from the filter, as gray text that Tab or Right accepts. The URL of the search page keeps the filters. `flight-manual search` takes the same filters, and `flight-manual search -complete` gives the completions.
 
 ## v1.0.0-alpha.1
 

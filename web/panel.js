@@ -24,7 +24,9 @@
 // a button with data-fm-copy copies its value to the clipboard (also the
 // key "c" in the pane, and Ctrl+C or Cmd+C in the field with no selected
 // text), Right with the caret at the end of the field calls
-// fm::panel::intoPane, and a change of the width of the screen calls
+// fm::panel::intoPane, Tab calls fm::panel::accept (the ghost of the
+// field or a filter row), Backspace with the caret at the start of the
+// field calls fm::panel::unpill, and a change of the width of the screen calls
 // fm::panel::narrow. It also puts the panel below the field and inside
 // the window, and on the search page puts the query in the URL from the
 // attribute data-fm-url of #fm-page.
@@ -141,6 +143,12 @@ function onFieldKey(e) {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && sel) {
     e.preventDefault();
     window.open(sel.href, "_blank", "noopener");
+  } else if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    // The ghost of the field, or the pill of a filter row.
+    if (run("fm::panel::accept").result === "1") e.preventDefault();
+  } else if (e.key === "Backspace" && f.selectionStart === 0 && f.selectionEnd === 0) {
+    // Backspace at the start of the text takes the last pill away.
+    if (run("fm::panel::unpill").result === "1") e.preventDefault();
   } else if (e.key === "ArrowRight" && !e.shiftKey && f.selectionStart === f.value.length && f.selectionEnd === f.value.length) {
     if (run("fm::panel::intoPane").result === "1") e.preventDefault();
   } else if (e.key.toLowerCase() === "c" && (e.ctrlKey || e.metaKey) && f.selectionStart === f.selectionEnd) {

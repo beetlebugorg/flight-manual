@@ -49,4 +49,4 @@ test cli-6 {serve: the site, the root, the port, and -no-watch} -body {
 test cli-7 {search: the mode, the count, the weight, the folder, and the query} -body {
     list [fm::cli::parse {search _site "sort a list"}] [fm::cli::parse {search -meaning -k 3 -weight 0.5 _site lsrch}] \
         [dict get [fm::cli::parse {search -k 0 _site x}] text] [dict get [fm::cli::parse {search _site}] text]
-} -result {{do search mode both k 10 weight {} out _site query {sort a list}} {do search mode meaning k 3 weight 0.5 out _site query lsrch} {search: -k needs an integer of 1 or more} {usage: flight-manual search ?-meaning|-keyword? ?-k N? ?-weight W? OUT QUERY}}
+} -result {{do search mode both k 10 weight {} out _site query {sort a list}} {do search mode meaning k 3 weight 0.5 out _site query lsrch} {search: -k needs an integer of 1 or more} {usage: flight-manual search ?-meaning|-keyword|-complete? ?-k N? ?-weight W? OUT QUERY}}

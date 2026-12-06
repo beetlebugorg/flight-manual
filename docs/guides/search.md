@@ -83,6 +83,29 @@ To test the search, open the site from a server, because the panel loads its fil
 flight-manual serve
 ```
 
+## Filters
+
+A word `KIND:` in the field keeps the results of one kind. When the reader types the colon, the word becomes a pill in the field, before the text: a button with the name of the filter and ×. The text after the pill searches inside the filter.
+
+| Filter | What it keeps |
+|---|---|
+| `command:`, `cmd:` | The commands. |
+| `subcommand:`, `sub:` | The subcommands. |
+| `option:`, `opt:` | The options. |
+| `guide:`, `page:` | The pages. |
+| `heading:`, `section:` | The sections of the pages. |
+| `in:GROUP` | The pages of a group of the menu, such as `in:reference`. It becomes a pill at the space after it. |
+
+A site adds its own filters with `fm::find::filter NAME PROC` in its extension: `NAME:` keeps the results for which `PROC` gives 1. A word with a name that is not a filter stays a word of the query, and a name with `::`, such as `ztcl::json`, is no filter. Two filters of the same sort (two kinds, two groups) keep a result that one of them keeps. Filters of two sorts keep a result that both keep.
+
+- The first letters of the name of a filter, such as `com`, give the rows "Filter: command" first. Enter, Tab, or a click on the row makes the pill.
+- With a filter, the field completes the text: the best completion shows in gray after the text, and Tab or Right puts it in the field. The rows are the completions of the filter: the titles that start with the text first, then the typo matches of the engine. With `option:`, the text `lsort -n` gives the options of `lsort`.
+- Backspace at the start of the text, or a click on a pill, takes the pill away. Escape in an empty field takes all the pills away.
+- The URL of the search page keeps the filters (`search/?q=command:lsort`), and the search page shows them as pills.
+- The label of a pill for a screen reader is "Filter: command, remove".
+
+The program does the same: `flight-manual search _site "command:lsort"` gives the results of the filter, and `flight-manual search -complete _site "command:lso"` gives the completions ([Commands](../reference/commands.md#search)).
+
 ## How it works
 
 The build writes the index `search.json` and the text `search.txt` ([Search](../reference/search.md) has their format). The index has an entry for each page, each heading, and each command, option, and subcommand of a reference. It also has the pages of each word with its count on each page, the length of each page, the stems, the synonyms, and the first code block of each page and section.

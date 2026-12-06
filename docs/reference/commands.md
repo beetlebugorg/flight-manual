@@ -131,7 +131,7 @@ checked 4 pages: 1 warning
 ## search
 
 ```sh title="Shell"
-flight-manual search ?-meaning|-keyword? ?-k N? ?-weight W? OUT QUERY
+flight-manual search ?-meaning|-keyword|-complete? ?-k N? ?-weight W? OUT QUERY
 ```
 
 Searches the built site in the folder `OUT` as the search panel does, and prints the best `N` results (default: 10) as JSON. It reads `search.json`, `search.txt`, and `meaning.json` of `OUT`, and runs the engine and the model of the panel (`web/find.tcl` and `web/meaning.tcl`).
@@ -142,10 +142,16 @@ Searches the built site in the folder `OUT` as the search panel does, and prints
 | `-meaning` | The model alone. Each object has the keys `kind`, `page`, `anchor`, `title`, `score`, and `why` ([Ranking by meaning](../guides/search.md#ranking-by-meaning)). |
 | `-keyword` | The engine alone. `meaning.json` is not necessary. |
 | `-weight W` | The weight of the model, from 0 to 1, in place of the weight of `meaning.json`. |
+| `-complete` | The best `N` completions of the text after the filters of the query, one on each line: the titles of the results of the filters (the titles that start with the text first, then the typo matches), the filters for the start of the name of one, or the groups of the menu for `in:`. `meaning.json` is not necessary. |
+
+A query can have filters, as in the panel: `command:lsort` (a kind of the index, or a short form such as `cmd:`, `opt:`, `sub:`), `in:reference` (a group of the menu), and the filters of the site ([Search](../guides/search.md#filters)).
 
 ```console title="Shell"
 $ flight-manual search -meaning -k 1 _site "lsrch"
 [{"kind":"command","page":"reference/lsearch/","anchor":"","title":"lsearch","score":1.000,"why":["typo: lsrch→lsearch","lsearch"]}]
+$ flight-manual search -complete -k 3 _site "sub:string ma"
+string map
+string match
 ```
 
 | Exit code | Meaning |
