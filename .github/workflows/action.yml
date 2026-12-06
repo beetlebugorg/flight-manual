@@ -1,0 +1,155 @@
+name: Action
+# Tests the action of action.yml from the ref of the run (uses: ./) on
+# Linux x86_64, Linux arm64, and macOS arm64. The job archives builds the
+# release archives as release.yml does, and the job archive gives each one
+# to the action with the input archive. The job release uses the download
+# of a release, and skips its steps while the repository has no
+# release.
+on:
+  pull_request:
+    paths:
+      - action.yml
+      - action/**
+      - .github/workflows/action.yml
+      - .github/actions/setup-ztcl/**
+  push:
+    branches: [main]
+    paths:
+      - action.yml
+      - action/**
+      - .github/workflows/action.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archives:
+    name: Build the archives
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: ./.github/actions/setup-ztcl
+        with:
+          runtimes: 'true'
+      - name: Build the program for each platform
+        id: pack
+        run: |
+          version=$(sed -n 's/^ *variable version \(.*\)$/\1/p' lib/cli.tcl)
+          ztcl_dir=$(dirname "$(command -v ztcl)")
+          for target in x86_64-linux aarch64-linux aarch64-macos; do
+            rm -f build/flight-manual
+            if [ "$target" = x86_64-linux ]; then
+              ztcl build
+            else
+              ZTCL_RUNTIME_DIR="$ZTCL_RUNTIME_DIR_ALL" ztcl build --target "$target"
+            fi
+            name="flight-manual-$version-$target"
+            mkdir -p "dist/$name/licenses"
+            cp build/flight-manual LICENSE README.md CHANGELOG.md "dist/$name/"
+            cp "$ztcl_dir"/licenses/* "dist/$name/licenses/"
+            tar -C dist -czf "dist/$name.tar.gz" "$name"
+            rm -r "dist/$name"
+          done
+          (cd dist && sha256sum flight-manual-*.tar.gz > SHA256SUMS)
+          cat dist/SHA256SUMS
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+  archive:
+    name: Archive on ${{ matrix.target }}
+    needs: archives
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-linux
+            os: ubuntu-latest
+          - target: aarch64-linux
+            os: ubuntu-24.04-arm
+          - target: aarch64-macos
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist
+      # The docs site of this repository, with its PDF book.
+      - id: docs
+        uses: ./
+        with:
+          archive: ${{ runner.temp }}/dist/flight-manual-${{ needs.archives.outputs.version }}-${{ matrix.target }}.tar.gz
+          args: -strict
+          check: 'true'
+      - name: Check the docs site
+        env:
+          OUT: ${{ steps.docs.outputs.out }}
+          VERSION: ${{ steps.docs.outputs.version }}
+          WANT: ${{ needs.archives.outputs.version }}
+        run: |
+          test "$VERSION" = "$WANT"
+          test "$OUT" = "$GITHUB_WORKSPACE/_site"
+          test -f "$OUT/index.html"
+          test -f "$OUT/flight-manual.pdf"
+          flight-manual version
+      # A site of one page in a folder of its own.
+      - name: Write a site of one page
+        run: |
+          mkdir -p one/docs
+          printf 'format  1\ntitle   One\nurl     https://example.com/one/\n' > one/site.fm
+          printf '# One\n\nA site of one page.\n' > one/docs/index.md
+      - id: one
+        uses: ./
+        with:
+          archive: ${{ runner.temp }}/dist/flight-manual-${{ needs.archives.outputs.version }}-${{ matrix.target }}.tar.gz
+          site: one
+          out: one-site
+      - name: Check the site of one page
+        env:
+          OUT: ${{ steps.one.outputs.out }}
+        run: |
+          test "$OUT" = "$GITHUB_WORKSPACE/one-site"
+          grep -q 'A site of one page.' "$OUT/index.html"
+  release:
+    name: Release on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Find a release
+        id: has
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" --jq length)
+          echo "release=$([ "$n" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          [ "$n" -gt 0 ] || echo "::notice::the repository has no release: the steps of the download are skipped"
+      - name: Write a site of one page
+        if: steps.has.outputs.release == 'true'
+        run: |
+          mkdir -p one/docs
+          printf 'format  1\ntitle   One\nurl     https://example.com/one/\n' > one/site.fm
+          printf '# One\n\nA site of one page.\n' > one/docs/index.md
+      # The default version: the version of lib/cli.tcl when it has a
+      # release, else the latest release.
+      - id: one
+        if: steps.has.outputs.release == 'true'
+        uses: ./
+        with:
+          site: one
+          args: -strict
+          check: 'true'
+      - if: steps.has.outputs.release == 'true'
+        env:
+          OUT: ${{ steps.one.outputs.out }}
+          VERSION: ${{ steps.one.outputs.version }}
+        run: |
+          echo "Flight Manual $VERSION"
+          grep -q 'A site of one page.' "$OUT/index.html"

@@ -38,6 +38,22 @@ flight-manual version
 
 The current version is 1.0.0-alpha.1, an alpha. Install it with `brew install beetlebugorg/tap/flight-manual`, or download the archive of your platform (Linux or macOS, on x86_64 or arm64) from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.1), and run the program `flight-manual` in it: one file with the Tcl runtime in it. [Install](docs/install.md) has the steps.
 
+## GitHub Action
+
+The action of this repository builds a site in a workflow of GitHub Actions. It downloads the program of a release, checks it against `SHA256SUMS`, and keeps it in the cache of the runner:
+
+```yaml
+      - uses: actions/checkout@v5
+      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.1
+        with:
+          args: -strict
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+```
+
+The inputs are `version`, `site`, `out`, `args`, `check`, and `archive`. [Deploy to GitHub Pages](docs/guides/deploy.md) has the full workflow and each input. `@v1` gets the last release of version 1 after the first release with no `-` in its version.
+
 ## Work on Flight Manual
 
 The tests and the build use the ztcl of `.github/actions/setup-ztcl/action.yml` on the PATH, as CI does.

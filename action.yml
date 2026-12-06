@@ -1,0 +1,80 @@
+name: Flight Manual
+description: >-
+  Builds a docs site from Markdown with Flight Manual. The action downloads
+  the program of a release, checks its SHA-256 against SHA256SUMS, keeps it
+  in the cache of the runner, and runs flight-manual build.
+author: beetlebugorg
+branding:
+  icon: book-open
+  color: blue
+inputs:
+  version:
+    description: >-
+      The version of Flight Manual, such as 1.0.0-alpha.1, or "latest".
+      The default is the version of the ref of the action, or the latest
+      release when that version has no release.
+    default: ''
+  site:
+    description: The folder of the site file site.fm.
+    default: '.'
+  out:
+    description: The output folder of the site.
+    default: _site
+  args:
+    description: More options of flight-manual build, such as -strict.
+    default: ''
+  check:
+    description: >-
+      With "true", the action runs flight-manual check before the build,
+      with -strict when args has -strict.
+    default: 'false'
+  archive:
+    description: >-
+      A local release archive, flight-manual-VERSION-TARGET.tar.gz, in
+      place of a download. When the folder of the archive has a file
+      SHA256SUMS, the action checks the archive against it.
+    default: ''
+  token:
+    description: The token for the GitHub API, to find the latest release.
+    default: ${{ github.token }}
+outputs:
+  out:
+    description: The absolute path of the output folder.
+    value: ${{ steps.build.outputs.out }}
+  version:
+    description: The version of the program that built the site.
+    value: ${{ steps.install.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: resolve
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_ARCHIVE: ${{ inputs.archive }}
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.action_repository }}
+      run: '"$GITHUB_ACTION_PATH/action/flight-manual.sh" resolve'
+    - if: inputs.archive == ''
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ steps.resolve.outputs.dir }}
+        key: flight-manual-${{ steps.resolve.outputs.version }}-${{ steps.resolve.outputs.target }}
+    - id: install
+      shell: bash
+      env:
+        INPUT_ARCHIVE: ${{ inputs.archive }}
+        VERSION: ${{ steps.resolve.outputs.version }}
+        TARGET: ${{ steps.resolve.outputs.target }}
+        DIR: ${{ steps.resolve.outputs.dir }}
+        REPO: ${{ steps.resolve.outputs.repo }}
+      run: '"$GITHUB_ACTION_PATH/action/flight-manual.sh" install'
+    - id: build
+      shell: bash
+      env:
+        SITE: ${{ inputs.site }}
+        OUT: ${{ inputs.out }}
+        ARGS: ${{ inputs.args }}
+        CHECK: ${{ inputs.check }}
+        PROGRAM: ${{ steps.install.outputs.program }}
+      run: '"$GITHUB_ACTION_PATH/action/flight-manual.sh" build'
