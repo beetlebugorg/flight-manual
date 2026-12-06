@@ -18,8 +18,9 @@
 #   prefix    each name of 6 letters or more less its last letter, when
 #             no other title starts with it
 #   question  "how do I" and the description of each command,
-#             subcommand, and option, with its verb in the base form
-#             ("Sorts a list." gives "how do I sort a list")
+#             subcommand, and option that starts with a verb, with the
+#             verb in the base form ("Sorts a list." gives "how do I sort
+#             a list")
 #
 # A query of a name, a typo, or a prefix is right when its page is the
 # first result. A question is right when the page is the first result.
@@ -145,7 +146,10 @@ foreach e $fm::find::entries {
         }
     }
     regsub {[.!?].*$} $desc "" desc
-    if {[regexp {^([A-Z][a-z]+)\s+(.+)$} $desc -> verb obj] && [llength $obj] >= 2} {
+    # A description that starts with a verb in the third person:
+    # "Sorts", "Returns", "Gives". "The ..." or "Whether ..." is no
+    # question.
+    if {[regexp {^([A-Z][a-z]+[^s]s)\s+(.+)$} $desc -> verb obj] && $verb ni {This Its Has Was} && [llength $obj] >= 2} {
         lappend queries question "how do I [base $verb] $obj" $path
     }
 }

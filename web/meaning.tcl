@@ -733,7 +733,8 @@ proc fm::meaning::rank {query results} {
         set path [dict get $r page]
         dict set have $path 1
         set s [expr {(1 - $w) / double($rrf + $n)}]
-        if {[dict get $r anchor] eq "" && [dict exists $mrank $path]} {
+        # A section or an option gets the rank by meaning of its page.
+        if {[dict exists $mrank $path]} {
             set s [expr {$s + $w / double($rrf + [lindex [dict get $mrank $path] 0])}]
         }
         dict set r score [expr {1000.0 * $s}]
