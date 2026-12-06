@@ -1,0 +1,123 @@
+/* SPDX-License-Identifier: MIT
+ *
+ * The docs site of Flight Manual: the header of the beetlebug site kit
+ * (kit/bb.css) over the body of the built-in style manual. head.html
+ * links kit/bb.css, then styles/manual/site.css (the key assets of
+ * site.fm copies it to assets/manual/), then this file.
+ *
+ * - The colors of manual go in the color tokens of the kit, so the
+ *   header and the body have one palette. The theme button of the kit
+ *   sets data-theme on <html>, so the dark theme is in a block for the
+ *   system scheme with no data-theme and in a block for data-theme
+ *   "dark". These selectors are stronger than the ones of the kit.
+ * - The header keeps the fonts of the kit: manual sets --mono to its
+ *   typewriter face, so the header sets --mono back.
+ * - The body has the frame of the kit (--wrap and the side margin), so
+ *   a click from another beetlebug site moves nothing in the header. */
+:root {
+  --bg: #f3eee0;
+  --surface: #f9f6ec;
+  --text: #1e1c18;
+  --muted: #575146;
+  --link: #9e2a1b;
+  --accent: #9e2a1b;
+  --accent-soft: #ead8c4;
+  --line: #b9b09b;
+  --rule: #1e1c18;
+  --line-strong: #1e1c18;
+  --focus: #9e2a1b;
+  --code-bg: #e9e2cf;
+  --code-text: #1e1c18;
+  --tok-c: #575146;
+  --tok-s: #6b4a14;
+  --tok-k: #9e2a1b;
+  --tok-n: #6b4a14;
+  --tok-v: #1e1c18;
+  --tok-p: #9e2a1b;
+  --note-bg: #f9f6ec;
+  --note-line: #1e1c18;
+  --warn-bg: #f6e3d6;
+  --warn-line: #9e2a1b;
+  --accent-strong: #7d2015;
+  --accent-ink: #f9f6ec;
+  --sib: #575146;
+  --bg-soft: #e9e2cf;
+  --bg-deep: #ddd4bd;
+  --text-2: #3a362f;
+  --text-3: #575146;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #191814;
+    --surface: #211f1a;
+    --text: #e9e2cf;
+    --muted: #b0a790;
+    --link: #f0896b;
+    --accent: #f0896b;
+    --accent-soft: #3d2a22;
+    --line: #4a4538;
+    --rule: #cfc7b2;
+    --line-strong: #8a836f;
+    --focus: #f0896b;
+    --code-bg: #24221c;
+    --code-text: #e9e2cf;
+    --tok-c: #a49b85;
+    --tok-s: #d8b26a;
+    --tok-k: #f0896b;
+    --tok-n: #d8b26a;
+    --tok-v: #e9e2cf;
+    --tok-p: #f0896b;
+    --note-bg: #211f1a;
+    --note-line: #cfc7b2;
+    --warn-bg: #33201a;
+    --warn-line: #f0896b;
+    --accent-strong: #f5a58c;
+    --accent-ink: #191814;
+    --sib: #b0a790;
+    --bg-soft: #24221c;
+    --bg-deep: #2e2b24;
+    --text-2: #d6cfbc;
+    --text-3: #b0a790;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #191814;
+  --surface: #211f1a;
+  --text: #e9e2cf;
+  --muted: #b0a790;
+  --link: #f0896b;
+  --accent: #f0896b;
+  --accent-soft: #3d2a22;
+  --line: #4a4538;
+  --rule: #cfc7b2;
+  --line-strong: #8a836f;
+  --focus: #f0896b;
+  --code-bg: #24221c;
+  --code-text: #e9e2cf;
+  --tok-c: #a49b85;
+  --tok-s: #d8b26a;
+  --tok-k: #f0896b;
+  --tok-n: #d8b26a;
+  --tok-v: #e9e2cf;
+  --tok-p: #f0896b;
+  --note-bg: #211f1a;
+  --note-line: #cfc7b2;
+  --warn-bg: #33201a;
+  --warn-line: #f0896b;
+  --accent-strong: #f5a58c;
+  --accent-ink: #191814;
+  --sib: #b0a790;
+  --bg-soft: #24221c;
+  --bg-deep: #2e2b24;
+  --text-2: #d6cfbc;
+  --text-3: #b0a790;
+}
+.bb-top { --mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Code", "DejaVu Sans Mono", Menlo, Consolas, monospace; }
+.sheet { max-width: var(--wrap); padding-left: 24px; padding-right: 24px; }
+.colo-in { max-width: var(--wrap); padding-left: 24px; padding-right: 24px; }
+.index { top: calc(var(--header-h) + 1rem); max-height: calc(100vh - var(--header-h) - 2rem); }
+.index .search { margin: 0 0 1.25rem; font-size: 1rem; }
+.index .search input { width: 100%; max-width: none; }
+@media (max-width: 52rem) {
+  .sheet { padding-left: var(--gutter); padding-right: var(--gutter); }
+}
