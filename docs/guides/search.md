@@ -39,6 +39,7 @@ The search finds a page from what a reader types:
 |---|---|
 | `lso` | `lsort`: the last word is the start of a word while the reader types. |
 | `lsrot`, `comobox`, `lappn` | `lsort`, `ttk::combobox`, `lappend`: a word of 4 letters or more can have a typo, also while the reader types it. |
+| `lsrch`, `messgebox` | `lsearch`, `tk_messageBox`: the letters of a short form in order, and a typo of a part of a name. |
 | `sorting` | the pages of "sort", "sorted", and "sorts": the English endings do not count. |
 | `sort a list` | `lsort`: "a" is a common word, and "sort" is a part of the name `lsort`. |
 | `ttk::combobox`, `combobox`, `combo box` | `ttk::combobox`: the name, the name after `::`, and the name with a space. |
