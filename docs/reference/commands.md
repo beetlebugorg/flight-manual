@@ -5,10 +5,10 @@ The program `flight-manual` has these commands.
 ## build
 
 ```sh
-flight-manual build ?-site FILE? ?-root DIR? ?-strict? ?-watch? OUT
+flight-manual build ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict? ?-watch? OUT
 ```
 
-Builds the site of the site file `FILE` into the folder `OUT`. With no `-site`, the site file is `site.fm` in the current folder. `-root` names the source folder: the folder of the pages and the assets. The default is the folder of the site file. [The site file](site-file.md) says which path is relative to which folder.
+Builds the site of the site file `FILE` into the folder `OUT`. With no `-site`, the site file is `site.fm` in the current folder. `-root` names the source folder: the folder of the pages and the assets. The default is the folder of the site file. [The site file](site-file.md) says which path is relative to which folder. `-style` replaces the key `style` of the site file: the name of a built-in style or a style folder, such as `-style swiss` ([The style gallery](../guides/gallery.md)).
 
 The build:
 
@@ -71,10 +71,10 @@ built 29 pages into _site in 130 ms
 ## serve
 
 ```sh
-flight-manual serve ?-site FILE? ?-root DIR? ?-port N? ?-no-watch?
+flight-manual serve ?-site FILE? ?-root DIR? ?-style STYLE? ?-port N? ?-no-watch?
 ```
 
-Builds the site in memory, with no output folder, and serves it on `http://127.0.0.1:N/`. The port is 8000 by default, and `-port 0` takes a free port. The server answers only on the loopback address, and only with the files of the build: a path outside the site is "404 Not Found". The PDFs of a site with the key `pdf` come 1.5 s after the pages, from a cache: a change sets again only the PDF of each changed page, and the book. `-site` and `-root` are the same as for `build`.
+Builds the site in memory, with no output folder, and serves it on `http://127.0.0.1:N/`. The port is 8000 by default, and `-port 0` takes a free port. The server answers only on the loopback address, and only with the files of the build: a path outside the site is "404 Not Found". The PDFs of a site with the key `pdf` come 1.5 s after the pages, from a cache: a change sets again only the PDF of each changed page, and the book. `-site`, `-root`, and `-style` are the same as for `build`.
 
 `serve` watches the files of the site, as `build -watch` does. After each build, the page in the browser loads again: `serve` adds a small script to each page that it sends, and the script asks the server each second for the number of the build. The files of `build` never have this script. A build with a fault keeps the last good build, and each page shows the fault in a box at its bottom. `-no-watch` serves the first build with no script and no watch.
 
@@ -111,10 +111,10 @@ Prints the usage. `-h` and `--help` are the same command.
 ## check
 
 ```sh
-flight-manual check ?-site FILE? ?-root DIR? ?-strict?
+flight-manual check ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict?
 ```
 
-Runs the build in memory, with each check of [The checks](checks.md), and writes no file. It prints each warning with its file, and with its line for a Markdown page, and then the count. `-site` and `-root` are the same as for `build`.
+Runs the build in memory, with each check of [The checks](checks.md), and writes no file. It prints each warning with its file, and with its line for a Markdown page, and then the count. `-site`, `-root`, and `-style` are the same as for `build`.
 
 ```console
 $ flight-manual check

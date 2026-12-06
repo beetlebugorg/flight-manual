@@ -98,7 +98,7 @@ test build-7 {a page template that breaks a rule, and a style that does not exis
     }
     list [fake::build "$site\nstyle look"] [fake::build "$site\nstyle gone"]
 } -result {{error: look/page.html: a <nav> element needs a name (aria-label)
-look/page.html: the slot {{content}} must be in a <main> element} {error: site.fm: the style "gone" is not a built-in style (modern, beetlebug) or a folder}}
+look/page.html: the slot {{content}} must be in a <main> element} {error: site.fm: the style "gone" is not a built-in style (modern, manual, swiss, book) or a folder}}
 
 test build-8 {the head cells of a table have scope="col"} -body {
     fake::site { docs/index.md "# Pad\n\n| a | b |\n|---|:-:|\n| 1 | 2 |\n" }
@@ -349,18 +349,32 @@ test build-21 {the key class of a page gives the class of its <body>} -body {
     list [regexp -inline {<body[^>]*>} [fake::out $r index.html]] [regexp -inline {<body[^>]*>} [fake::out $r b/index.html]]
 } -result {<body> {{<body class="course wide">}}}
 
-test build-22 {the built-in style beetlebug comes from styles/beetlebug of Flight Manual} -body {
+test build-22 {a style folder can be outside the folder of the site, with ".." or an absolute path} -body {
     fake::site {
         docs/index.md "# Pad\n"
-        fm:styles/beetlebug/page.html {<a class="skip" href="#content">Skip</a><details class="bb-switch"></details>
+        ../kit/look/page.html {<a class="skip" href="#content">Skip</a><header class="kit"></header>
 <nav aria-label="Pages">{{nav}}</nav>
 <main id="content">{{content}}</main>}
-        fm:styles/beetlebug/site.css {body {}}
-        fm:styles/beetlebug/theme.js {}
+        ../kit/look/site.css {body {}}
+        ../kit/look/theme.js {}
+        /srv/kit/look/page.html {<a class="skip" href="#content">Skip</a><header class="abs"></header>
+<nav aria-label="Pages">{{nav}}</nav>
+<main id="content">{{content}}</main>}
     }
-    set html [fake::out [fake::build "$site\nstyle beetlebug"] index.html]
-    list [string match {*<details class="bb-switch">*} $html] [regexp -all -inline {assets/[a-z]+\.(?:css|js)} $html]
-} -result {1 assets/site.css}
+    set r [fake::build "$site\nstyle ../kit/look"]
+    set html [fake::out $r index.html]
+    set abs [fake::out [fake::build "$site\nstyle /srv/kit/look"] index.html]
+    list [string match {*<header class="kit">*} $html] [regexp -all -inline {assets/[a-z]+\.(?:css|js)} $html] \
+        [dict get $r copy] [string match {*<header class="abs">*} $abs]
+} -result {1 assets/site.css {site:../kit/look/theme.js assets/theme.js fm:web/search.js assets/search.js} 1}
+
+test build-32 {fm::build::force replaces a key of the site file, as -style does} -body {
+    fake::site { docs/index.md "# Pad\n" }
+    set fm::build::force {style manual}
+    set r [catch {fake::build "$site\nstyle gone"} res]
+    set fm::build::force {}
+    string match {*the style "manual"*} $res
+} -result 0
 
 test build-23 {raw HTML of a page is text, and HTML with html keep} -body {
     fake::site { docs/index.md "# Pad\n\n<div class=\"x\">hi</div>\n\n<p><iframe src=\"d/\"></iframe></p>\n" }

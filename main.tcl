@@ -473,6 +473,9 @@ proc fm::host::server::reply {ch status type body method {extra {}}} {
 }
 
 set r [fm::cli::parse $argv]
+if {[dict exists $r style] && [dict get $r style] ne ""} {
+    set fm::build::force [dict create style [dict get $r style]]
+}
 switch -- [dict get $r do] {
     help - version {
         puts [dict get $r text]

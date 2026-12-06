@@ -1,14 +1,21 @@
 # The docs site of Flight Manual, built by Flight Manual:
 #
 #   build/flight-manual build -strict _site
+#   tools/gallery.sh build/flight-manual _site/gallery
+#
+# The second command builds the sample site of examples/styles in each
+# built-in style, for the page docs/guides/gallery.md. The pages of docs/
+# come from this repository, so html is keep: the gallery has a frame and
+# a script.
 format  1
 title   {Flight Manual}
 url     https://beetlebug.org/flight-manual/
 description {Flight Manual makes a docs site from one folder of Markdown files.}
 summary {Flight Manual makes a docs site from one folder of Markdown files and a site file. It is a program of ztcl, and it reads Markdown with ztcl::markdown.}
 repo    https://github.com/beetlebugorg/flight-manual
-style   style
-assets  {docs/images images brand/social.png "" styles/modern/site.css assets/modern}
+style   manual
+html    keep
+assets  {docs/images images brand/social.png ""}
 logo    brand/mark.svg
 icons   {brand/favicon.svg brand/favicon-32.png brand/apple-touch-icon.png}
 image   social.png
@@ -25,6 +32,7 @@ pages {
     group Guides
     docs/guides/write.md
     docs/guides/style.md
+    docs/guides/gallery.md
     docs/guides/search.md
     docs/guides/extend-search.md
     docs/guides/check.md

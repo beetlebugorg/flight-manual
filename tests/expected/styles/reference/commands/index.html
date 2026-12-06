@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Commands · Tally</title>
+<meta name="description" content="tally ?options? FILE...">
+<link rel="canonical" href="https://example.com/tally/reference/commands/">
+<link rel="icon" href="../../assets/favicon.svg">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="top"><a class="logo" href="../../">Tally</a><form class="search" role="search" action="../../search/" method="get"><label class="visually-hidden" for="site-q">Search the pages</label><input id="site-q" type="search" name="q" placeholder="Search"></form></header>
+<div class="docs">
+<nav class="menu" aria-label="Pages">
+<details><summary>Start</summary>
+<ul>
+<li><a href="../../">Tally</a></li>
+</ul>
+</details>
+<details><summary>Guides</summary>
+<ul>
+<li><a href="../../guide/count/">Count the words of a file</a></li>
+</ul>
+</details>
+<details open><summary>Reference</summary>
+<ul>
+<li><a href="./" aria-current="page">Commands</a></li>
+</ul>
+</details>
+</nav>
+<main id="content">
+<h1 id="commands">Commands</h1>
+<p><code>tally ?options? FILE...</code></p>
+<p>Counts the units of each FILE and prints the counts.</p>
+<h2 id="options">Options<a class="anchor" href="#options" aria-label="Link to the section Options">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th scope="col">Option</th>
+<th scope="col">Value</th>
+<th scope="col">Default</th>
+<th scope="col">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-by</code></td>
+<td><code>lines</code>, <code>words</code>, or <code>records</code></td>
+<td><code>lines</code></td>
+<td>The unit to count.</td>
+</tr>
+<tr>
+<td><code>-start</code></td>
+<td>a pattern</td>
+<td>none</td>
+<td>The start of a record, with <code>-by records</code>.</td>
+</tr>
+<tr>
+<td><code>-json</code></td>
+<td>none</td>
+<td>off</td>
+<td>Prints JSON in place of a table.</td>
+</tr>
+<tr>
+<td><code>-total</code></td>
+<td><code>0</code> or <code>1</code></td>
+<td><code>1</code></td>
+<td>Prints the line of the total.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="exit-codes">Exit codes<a class="anchor" href="#exit-codes" aria-label="Link to the section Exit codes">#</a></h2>
+<ul>
+<li><code>0</code>: each file was read.</li>
+<li><code>1</code>: a file was not read. Tally prints the reason and counts the other files.</li>
+<li><code>2</code>: the command line is not correct.</li>
+</ul>
+<h2 id="examples">Examples<a class="anchor" href="#examples" aria-label="Link to the section Examples">#</a></h2>
+<p>Count the lines of two files, with no total:</p>
+<pre><code class="language-sh">tally -total 0 a.txt b.txt
+</code></pre>
+<blockquote class="alert tip">
+<p class="alert-title">Tip</p>
+<p>Give <code>-</code> as a FILE to count the standard input.</p>
+</blockquote>
+<h2 id="see-also">See also<a class="anchor" href="#see-also" aria-label="Link to the section See also">#</a></h2>
+<ul>
+<li><a href="../../guide/count/">Count the words of a file</a></li>
+</ul>
+<nav class="pager" aria-label="Previous and next page">
+<a class="prev" rel="prev" href="../../guide/count/"><span>Previous</span> Count the words of a file</a>
+</nav>
+</main>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#options">Options</a></li>
+<li><a href="#exit-codes">Exit codes</a></li>
+<li><a href="#examples">Examples</a></li>
+<li><a href="#see-also">See also</a></li>
+</ul>
+</nav>
+</div>
+
+</body></html>

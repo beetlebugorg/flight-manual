@@ -34,7 +34,10 @@ package require ztcl::crypto
 
 namespace eval fm::build {
     # The built-in styles, in the folder styles/ of Flight Manual.
-    variable styles {modern beetlebug}
+    variable styles {modern manual swiss book}
+    # The keys of the site file that the command line replaces, such as
+    # the style of -style.
+    variable force {}
     # The state of one build.
     variable st
     # The PDFs of the run: a hash of the inputs of each, and its result.
@@ -80,12 +83,19 @@ proc fm::build::pages {site io} {
     return [fm::sitefile::pagelist $value $docs "site.fm: pages"]
 }
 
-# The folder of the style: a built-in style or a folder of the site.
+# The folder of the style: a built-in style, or a folder. A relative
+# path is relative to the folder of the site file, and can go out of it
+# with "..", so a style can live in its own repository. An absolute path
+# stays as it is.
 proc fm::build::styledir {site io} {
     variable styles
     set name [dict get $site style]
     if {$name in $styles} { return fm:styles/$name }
-    set dir site:[fm::url::norm $name]
+    if {[string match /* $name]} {
+        set dir site:/[fm::url::norm $name]
+    } else {
+        set dir site:[fm::url::norm $name]
+    }
     if {[{*}$io kind $dir] ne "dir"} {
         return -code error -errorcode {FM SITE} "site.fm: the style \"$name\" is not a built-in style ([join $styles {, }]) or a folder"
     }
@@ -851,7 +861,8 @@ proc fm::build::references {site io} {
 
 proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     variable st
-    set site [fm::sitefile::parse $text $where]
+    variable force
+    set site [dict merge [fm::sitefile::parse $text $where] $force]
     set url [dict get $site url]
     set list [pages $site $io]
     set style [styledir $site $io]
