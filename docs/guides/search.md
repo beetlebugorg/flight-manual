@@ -95,47 +95,57 @@ The weight of a word is 1 for the same word, 0.9 for the same stem, 0.8 for a sy
 
 ## Ranking by meaning
 
-A query in plain words, such as "sort a list" or "wait for some time", often has no word of the title of the right page. The panel also ranks by meaning: the build trains a small model on the text of the site, and the panel uses it in the browser with the scores of the words. It is on by default with `panel 1`.
+A query with a typo that the engine does not find, such as `lappn` or `dcit get`, or a question in plain words, such as "wait for some time", often has no word of the title of the right page. The panel also has a model of the words of the site: the build trains it on the text of the site, and the panel uses it in the browser. It is on by default with `panel 1`.
 
 How the build trains it (`lib/meaning.tcl`):
 
 1. It splits the text of each page and of each source file into tokens. A Tcl name stays whole (`lsort`, `ttk::combobox`, and a command of two words such as `wm title`). An English word goes to its stem, and the common English words go out.
 2. It trains a vector of 64 numbers for each of the 4,096 most used tokens, with the skip-gram model with negative sampling (word2vec): two tokens near each other in the text get near vectors. The gradients are written by hand on the tensors of `ztcl::tensor`.
-3. It trains a vector for each page entry (a command, a subcommand, or a guide page), so that the mean of the token vectors of each sentence of a page points to the entry of that page.
+3. It trains a vector for each page entry (a command, a subcommand, or a guide page), and the token vectors again, so that the mean of the token vectors of each sentence of a page points to the entry of that page. A tenth of the sentences are held out to measure it.
 4. It writes `meaning.json`: the 32 best entries of each token and their scores, as bytes.
 
 The start values come from a fixed seed, and each tensor command adds in a fixed order, so two builds give the same bytes. The training runs in a new interpreter of the build.
 
-The build keeps the model in `.fm-cache/meaning-KEY.json` of the source folder. KEY is the SHA-256 of the inputs: the code of the model, the options, the index, and the text of the training. A build with the same inputs reads the file and does not train, so only a change of the text trains again. Keep `.fm-cache/` out of git, and keep it in the cache of CI. On the ztcl site, a build with the model in the cache takes 20 s, and a build that trains takes 1 min 38 s.
+The build keeps the model in `.fm-cache/meaning-KEY.json` of the source folder. KEY is the SHA-256 of the inputs: the code of the model, the options, the index, and the text of the training. A build with the same inputs reads the file and does not train, so only a change of the text trains again. Keep `.fm-cache/` out of git, and keep it in the cache of CI.
 
-In the browser, `assets/meaning.tcl` adds a hook `rank` to the search engine. The tokens of a query go through the same forms as the words of the engine (stems, typos, and prefixes), and the score of a page is the mean of the scores of the tokens. The result mixes the score of the engine and the score by meaning, each from 0 to 1, with the weight of the model. A query of one word, or a query that is the title of a result, keeps the order of the engine, so a name is always first.
+In the browser, `assets/meaning.tcl` adds a hook `rank` to the search engine:
+
+- A typo. A word that is not a token and that the engine does not know goes to the tokens with the same letters in another order (`dcit` for `dict`) or with most of the same groups of three letters (`lappn` for `lappend`). When the engine has no result, the model gives its best pages, with the page of the corrected name first.
+- Meaning. With a weight over 0, the score of each result mixes the score of the engine and the score by meaning of its page, each from 0 to 1. The weight counts in full for a query of 3 words or more, and by half for 2 words.
+
+A query of one word with results, or a query that is the title of a result, keeps the order of the engine, so a name is always first.
 
 The key `meaning` of the site file:
 
 | Value | What it does |
 |---|---|
-| `0` | Turns the ranking by meaning off. |
-| `1` | The default with `panel 1`. |
+| `0` | Turns the model off. |
+| `1` | The default with `panel 1`: the typos, and no mix by meaning. |
 | `{sources {docs src/lib}}` | Adds the Markdown, Tcl, and text files of these folders of the source to the text of the training. |
-| `{weight 0.5}` | The part of the score by meaning in the ranking, from 0 to 1. The default is 0.5. |
+| `{weight 0.5}` | The part of the score by meaning in the ranking, from 0 to 1. The default is 0. |
 | `{steps 60}` | The count of training steps of the token vectors. |
 
-The numbers for the ztcl site (1,059 pages, with `sources {docs src/lib}`), on 2026-12-06 with ztcl 1.0.0-beta.10 on Linux x86_64:
+The numbers on 2026-12-06, with ztcl 1.0.0-beta.10 on Linux x86_64. The ztcl site has 1,059 pages and `sources {docs src/lib}`:
 
-| What | Number |
-|---|---|
-| Time of the build, with the training | 1 min 58 s (the site alone: 11 s) |
-| `meaning.json` | 580,965 bytes, 355,622 with gzip |
-| 20 questions in plain words (`tests/quality/ztcl-meaning.txt`), top 1 / top 3 | 10% / 20% with no model, 10% / 25% with the model |
-| 29 names and words (`tests/quality/ztcl.txt`), top 1 | 96% with no model, 96% with the model |
+| What | ztcl | ztk |
+|---|---|---|
+| Time of a build that trains | 2 min 16 s (the site alone: 11 s) | 1 min 12 s for the model, with 40 steps |
+| Time of a build with the model in the cache | 20 s | |
+| `meaning.json` | 580,965 bytes, 355,622 with gzip | 575,921 bytes |
+| Held-out sentences with the right page first | 19% of 2,856, from 1,058 pages | 22% of 1,479, from 826 pages |
+| Typos (`lappn`, `lapend`, `lpapend`, `strng map`, `dcit get`, `foreahc`, `regsbu`), right page in the first 3 | 7 of 7 (the engine alone: 6 of 7, no result for `lappn`) | |
+| Names and words (`tests/quality/`), top 1 with the model | 96%, as with no model | 96%, as with no model |
+| Questions in plain words, top 1 / top 3, weight 0.5 | 10% / 20%, as with no model | 31% / 36% (no model: 31% / 57%) |
+
+The mix by meaning does not help yet, so its default weight is 0.
 
 `tools/meaning-quality.tcl` runs the queries of a file with no model and then with the model, and prints both counts:
 
 ```sh
-ztcl --allow file,channels,clock --tclsh tools/meaning-quality.tcl _site/search.json _site/search.txt _site/meaning.json tests/quality/ztcl-meaning.txt
+ztcl --allow file,channels,clock --tclsh tools/meaning-quality.tcl _site/search.json _site/search.txt _site/meaning.json tests/quality/ztcl-meaning.txt -weight 0.5
 ```
 
-To turn the ranking off, write `meaning 0` in the site file.
+To turn the model off, write `meaning 0` in the site file.
 
 ## Test the quality
 
