@@ -192,7 +192,14 @@ proc fm::pdf::book {o pages fonts} {
 # the fonts that a worker thread of the build loaded (fonts).
 proc fm::pdf::run {kind o in label {fonts ""}} {
     if {$fonts eq ""} { set fonts $::fm::pdf::fonts }
-    if {[catch {$kind $o $in $fonts} r]} { return [list 0 "$label: $r"] }
+    if {[catch {$kind $o $in $fonts} r opts]} {
+        # A ztcl from before the keys of the look of a page (ztcl#1832,
+        # ztcl#1834) does not know a key of pdf.style.
+        if {[lrange [dict get $opts -errorcode] 0 3] eq {TCL LOOKUP INDEX {style key}}} {
+            append r ": this ztcl is older than the look of the PDF of the style needs; update ztcl"
+        }
+        return [list 0 "$label: $r"]
+    }
     return [list 1 {*}$r]
 }
 
