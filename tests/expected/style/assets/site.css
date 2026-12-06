@@ -37,3 +37,21 @@ th, td { border: 1px solid var(--muted); padding: .3rem .6rem; text-align: left;
 .alert { border-left: 4px solid var(--link); margin-left: 0; padding-left: 1rem; }
 .alert-title { font-weight: bold; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* SPDX-License-Identifier: MIT
+
+   The link to its own anchor at the end of a heading with an id (h2 to
+   h4). It is hidden until the pointer is over the heading or the link has
+   the keyboard focus, and it always shows on a screen with no hover. It has
+   a fixed width, so the text does not move. The colors are the variables of
+   the style, with system colors when a style does not have them. */
+
+a.anchor {
+  display: inline-block; width: 1.1em; margin-left: .25em; text-align: center;
+  font-weight: 400; text-decoration: none;
+  color: var(--muted, var(--text-3, GrayText)); opacity: 0;
+}
+:is(h2, h3, h4):hover > a.anchor, a.anchor:focus-visible { opacity: 1; }
+a.anchor:hover, a.anchor:focus-visible { color: var(--link, var(--accent, LinkText)); }
+@media (hover: none) { a.anchor { opacity: 1; } }
+@media print { a.anchor { display: none; } }

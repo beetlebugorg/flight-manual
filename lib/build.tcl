@@ -492,7 +492,6 @@ proc fm::build::document {site tpl p nav pager script} {
     } elseif {[dict get $tpl icon] ne ""} {
         append head "<link rel=\"icon\" href=\"$root[dict get $tpl icon]\">\n"
     }
-    append head "<link rel=\"stylesheet\" href=\"${root}assets/anchor.css\">\n"
     foreach c [dict get $tpl css] { append head "<link rel=\"stylesheet\" href=\"$root$c\">\n" }
     # The card of a link in a chat or a social site, with the key image.
     set image [dict get $site image]
@@ -804,8 +803,9 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
 
     # The files of the output that are copies: the files of the style
     # other than its templates go to assets/, then each pair of assets.
-    set copy [list fm:web/anchor.css assets/anchor.css]
+    set copy {}
     set css {}
+    set styled {}
     set icons {}
     set sfiles [{*}$io files $style]
     foreach f $sfiles {
@@ -813,13 +813,17 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         if {[string match *.html $name]} { continue }
         # The icons of the site replace the icons of the style.
         if {$name in {favicon.svg favicon.png favicon.ico} && [llength [dict get $site icons]]} { continue }
+        # A style sheet at the top of the style gets the rules of the
+        # heading anchors at its end: no other request for each page.
         lappend copy $f assets/$name
+        if {[string match *.css $name] && [string first / $name] < 0} { lappend styled $f assets/$name }
         if {[string match *.css $name]} {
             if {[string first / $name] < 0} { lappend css assets/$name }
             foreach m [fm::checks::contrast [{*}$io read $f] [regsub {^site:} $f ""]] { warn $m }
         }
         if {$name in {favicon.svg favicon.png favicon.ico}} { dict set icons $name assets/$name }
     }
+    if {![llength $styled]} { set css [linsert $css 0 assets/anchor.css] }
     # The logo and the icons of the site go to assets/, and replace the
     # icon of the style.
     set logo ""
@@ -1062,6 +1066,14 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         lassign [llms $site $menu] short full
         lappend write llms.txt $short llms-full.txt $full
     }
+    set anchor [{*}$io read fm:web/anchor.css]
+    foreach {f out} $styled {
+        set i [lsearch -exact $copy $f]
+        set copy [lreplace $copy $i [expr {$i + 1}]]
+        lappend write $out "[{*}$io read $f]\n$anchor"
+    }
+    # A style with no style sheet at its top has the rules in a file of its own.
+    if {![llength $styled]} { lappend write assets/anchor.css $anchor }
     lappend write {*}$more
 
     set warnings [lsort -unique [dict get $st warnings]]

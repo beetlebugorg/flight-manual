@@ -18,6 +18,7 @@ namespace eval fake {
 <nav aria-label="Pages">{{nav}}</nav>
 <main id="content">{{content}}</main>}
         fm:styles/modern/site.css {body {}}
+        fm:web/anchor.css {a.anchor {}}
     }
 }
 

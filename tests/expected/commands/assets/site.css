@@ -121,3 +121,21 @@ img { max-width: 100%; height: auto; }
 .page-pdf:hover { color: var(--text); }
 .page-pdf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media print { .page-pdfs { display: none; } }
+
+/* SPDX-License-Identifier: MIT
+
+   The link to its own anchor at the end of a heading with an id (h2 to
+   h4). It is hidden until the pointer is over the heading or the link has
+   the keyboard focus, and it always shows on a screen with no hover. It has
+   a fixed width, so the text does not move. The colors are the variables of
+   the style, with system colors when a style does not have them. */
+
+a.anchor {
+  display: inline-block; width: 1.1em; margin-left: .25em; text-align: center;
+  font-weight: 400; text-decoration: none;
+  color: var(--muted, var(--text-3, GrayText)); opacity: 0;
+}
+:is(h2, h3, h4):hover > a.anchor, a.anchor:focus-visible { opacity: 1; }
+a.anchor:hover, a.anchor:focus-visible { color: var(--link, var(--accent, LinkText)); }
+@media (hover: none) { a.anchor { opacity: 1; } }
+@media print { a.anchor { display: none; } }
