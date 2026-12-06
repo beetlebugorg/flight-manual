@@ -35,6 +35,7 @@ The search page `search/` is the panel as a full page. It has the same engine an
 
 - Each group shows all its results, with its count. The status line gives the count of results.
 - A query with a typo has the line "Did you mean", with a link to the search of the corrected query, such as `lappend` for `lappn`.
+- A query that reads as a question (it starts with how, what, why, can, or does, or it ends with "?") has an answer card above the groups: the best section by meaning, as its page shows it, and a line with the reasons, such as a corrected word, the score by meaning, and the count of the words of the question on its page. Of the 5 best pages by meaning, the card takes the one with the most words of the question; with less than two thirds of them, or with no model of the ranking by meaning, there is no card. The card has a fixed height, so nothing moves when its text comes.
 - On a screen of 1100 px or more, the pane is a column at the right of the list, and stays in view while the list scrolls. The docs menu is out of the way. On a narrower screen, the pane folds below the selected result, and no result is selected at the start.
 - The query goes into the URL while the reader types, so the address of the page is a link to the results.
 - The page has the place of each part before the engine runs, so nothing moves when the results come. With a query, the engine starts at once; with no query, it starts when the page is idle.

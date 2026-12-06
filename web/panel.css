@@ -168,6 +168,23 @@ form.fm-search .fm-panel.fm-empty, form.search .fm-panel.fm-empty { height: auto
 .fm-page p.fm-did { margin: 0 0 12px; font-size: 17px; line-height: 1.5; }
 .fm-page p.fm-did a { font-weight: 700; }
 .fm-page p.fm-none { padding: 0; margin: 0 0 12px; }
+/* The answer card of a question: a fixed height, so the part of the
+   page that comes later does not move the list. */
+.fm-page .fm-answer {
+  box-sizing: border-box; height: 232px; margin: 0 0 16px; padding: 14px 20px 12px; overflow: hidden; position: relative;
+  border: 1px solid var(--line, GrayText); border-left: 4px solid var(--accent, var(--link, Highlight)); border-radius: 8px;
+  background: var(--surface, var(--bg, Canvas));
+}
+.fm-answer-body { display: flex; flex-direction: column; height: 100%; }
+.fm-answer-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+.fm-answer-kicker { flex: none; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2, var(--muted, GrayText)); }
+.fm-answer-head a { font-size: 18px; font-weight: 700; color: var(--text, CanvasText); text-decoration: none; }
+.fm-answer-head a:hover { text-decoration: underline; }
+.fm-answer-part { flex: 1 1 auto; min-height: 0; overflow: hidden; font-size: 15px; line-height: 1.5;
+  -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+.fm-answer-part .fm-go { display: none; }
+.fm-page p.fm-answer-why { flex: none; margin: 6px 0 0; font: 12px/1.4 var(--mono, ui-monospace, monospace); color: var(--text-2, var(--muted, GrayText)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 720px) { .fm-page .fm-answer { height: 260px; padding: 12px 14px 10px; } }
 .fm-page .fm-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: start; }
 .fm-page #fm-list { overflow: visible; padding: 0; }
 .fm-page .fm-group { margin-bottom: 8px; }

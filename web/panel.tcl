@@ -77,6 +77,10 @@ namespace eval fm::panel {
     # 1 on the search page: the field of the page, and the list and the
     # pane in the page, always open.
     variable page 0
+    # The answer card of the search page: its result, and the number of
+    # the page whose part it waits for (-1 for none).
+    variable card {}
+    variable cardPage -1
 }
 
 # Sets the preview proc of the results of KIND.
@@ -297,9 +301,11 @@ proc fm::panel::show {q} {
     if {$page && !$empty} {
         set did [fm::find::correct $q $results]
         didYouMean $did
+        answer $q
         dom attr [dict get $el panel] data-fm-url ?q=[urlencode [string trim $q]]
     } elseif {$page} {
         didYouMean ""
+        answer ""
         dom attr [dict get $el panel] data-fm-url ./
     }
     # No result: the titles near the words of the query.
@@ -358,6 +364,111 @@ proc fm::panel::show {q} {
     dom text [dict get $el status] [expr {$empty ? "" : $oi == 0 ? "No results" : $oi == 1 ? "1 result" : "$oi results"}]
     expand [expr {!$empty}]
     if {$oi} { select 0 }
+}
+
+# A query that reads as a question: it starts with how, what, why, can,
+# or does, or it ends with "?".
+proc fm::panel::isQuestion {q} {
+    set q [string trim [string tolower $q]]
+    expr {[regexp {^(how|what|why|can|does)\M} $q] || [string index $q end] eq "?"}
+}
+
+# The best section of the question Q by meaning, for the answer card: a
+# dict with the result (the form of `find`), the score, the why, and the
+# count of the words, or an empty dict. Of the 5 best hits by meaning,
+# the card takes the first whose page has the most of the words of the
+# question (the words of the index, with their stems, and no words such
+# as "how" or "the"; a common word of the index counts on each page). A
+# hit with less than two thirds of the words is
+# no answer.
+proc fm::panel::bestAnswer {q} {
+    if {![isQuestion $q] || ![llength [info commands ::fm::meaning::hits]] || ![dict size $::fm::meaning::ids]} { return {} }
+    set skip {does have has are was you your get use using make there this that why when where which}
+    set words {}
+    foreach w [fm::find::words $q] {
+        if {[string length $w] < 3 || $w in $::fm::find::stop || $w in $skip || $w in $words} { continue }
+        lappend words $w
+    }
+    if {![llength $words]} { return {} }
+    set best {}
+    set most 0
+    foreach h [fm::meaning::hits $q 5] {
+        lassign [lindex $::fm::find::entries [dict get $h entry]] kind path anchor title line data
+        if {![dict exists $::fm::find::pageOf $path]} { continue }
+        set n [dict get $::fm::find::pageOf $path]
+        set have 0
+        foreach w $words {
+            foreach f [lsort -unique [list $w [fm::find::stem $w]]] {
+                # A common word of the index has no list of pages: it
+                # is on most of them.
+                if {[dict exists $::fm::find::common $f] || [dict exists [fm::find::postings $f] $n]} { incr have; break }
+            }
+        }
+        if {$have <= $most || 3 * $have < 2 * [llength $words]} { continue }
+        set most $have
+        set r [dict create kind $kind group Sections page $path anchor $anchor title $title line $line data $data \
+            score 0 entry [dict get $h entry] terms {}]
+        set best [dict create result $r score [dict get $h raw] why [dict get $h why] words "$have of [llength $words]"]
+        if {$have == [llength $words]} { break }
+    }
+    return $best
+}
+
+# Draws the answer card of the search page for the query Q, or hides it.
+# With no argument, it draws the last card again: the part of its page
+# came. The card has a fixed height, so the text that comes later does
+# not move the list.
+proc fm::panel::answer {{q -}} {
+    variable el
+    variable card
+    variable cardPage
+    variable root
+    if {![dict exists $el answer]} { return }
+    set box [dict get $el answer]
+    if {$q ne "-"} {
+        set card [expr {[string trim $q] eq "" ? {} : [bestAnswer $q]}]
+    }
+    if {[dict exists $el answerBody]} {
+        dom remove [dict get $el answerBody]
+        dict unset el answerBody
+    }
+    set cardPage -1
+    hide $box [expr {![dict size $card]}]
+    if {![dict size $card]} { return }
+    set r [dict get $card result]
+    set body [el answerBody div {class fm-answer-body}]
+    dom append $box $body
+    set head [dom create div]
+    dom class $head add fm-answer-head
+    set k [dom create span]
+    dom class $k add fm-answer-kicker
+    dom text $k Answer
+    set t [dom create a]
+    dom attr $t href [href $r]
+    set title [dict get $r title]
+    set pi [dict get $::fm::find::pageOf [dict get $r page]]
+    set ptitle [lindex $::fm::find::pages $pi 1]
+    dom text $t [expr {[dict get $r anchor] ne "" && $ptitle ne $title ? "$ptitle › $title" : $title}]
+    dom append $head $k
+    dom append $head $t
+    dom append $body $head
+    set part [dom create div]
+    dom class $part add fm-answer-part
+    dom append $body $part
+    if {![partPreview $part $r $box]} {
+        set cardPage $pi
+        set p [dom create p]
+        dom text $p [dict get $r line]
+        dom append $part $p
+    }
+    set why [dom create p]
+    dom class $why add fm-answer-why
+    set reasons [lmap w [dict get $card why] { if {[string match typo:* $w]} { set w } else continue }]
+    lappend reasons "meaning [format %.2f [dict get $card score]]" "words [dict get $card words]"
+    set terms [lmap w [dict get $card why] { if {[string match typo:* $w]} continue; set w }]
+    if {[llength $terms]} { lappend reasons "by: [join [lrange $terms 0 3] {, }]" }
+    dom text $why "Why: [join $reasons { · }]"
+    dom append $body $why
 }
 
 # The line "Did you mean" of the search page, with a link to the search
@@ -494,14 +605,14 @@ proc fm::panel::pane {{s ""}} {
 # gives 0 when the site has no parts, or asks the loader for the file of
 # the page and gives 0. For a match in the text of a page, the part is
 # the section of the match.
-proc fm::panel::partPreview {box r} {
+proc fm::panel::partPreview {box r {asker ""}} {
     variable parts
     variable root
     variable el
     if {!$::fm::find::panes || ![dict exists $::fm::find::pageOf [dict get $r page]]} { return 0 }
     set n [dict get $::fm::find::pageOf [dict get $r page]]
     if {![dict exists $parts $n]} {
-        dom attr [dict get $el pane] data-fm-load pane/$n.txt
+        dom attr [expr {$asker eq "" ? [dict get $el pane] : $asker}] data-fm-load pane/$n.txt
         return 0
     }
     set d [dict get $parts $n]
@@ -539,7 +650,9 @@ proc fm::panel::parts {n data} {
     variable parts
     variable shown
     variable sel
+    variable cardPage
     dict set parts $n $data
+    if {$cardPage == $n} { answer }
     if {$sel >= 0 && $sel < [llength $shown]} {
         set p [dict get [lindex $shown $sel] page]
         if {[dict exists $::fm::find::pageOf $p] && [dict get $::fm::find::pageOf $p] == $n} { pane }
@@ -883,6 +996,7 @@ proc fm::panel::searchPage {query} {
         set old [dom query #search-results]
         set box [el panel div {id fm-page class fm-page}]
         dom append $box [el did p {id fm-did class "fm-did fm-hidden"}]
+        dom append $box [el answer section {id fm-answer class "fm-answer fm-hidden" aria-label "Answer"}]
         dom append $box [el none p {id fm-none class "fm-none fm-hidden"}]
         set cols [el cols div {class fm-cols}]
         dom append $cols [el list div {id fm-list role listbox aria-label "Search results"}]
@@ -891,8 +1005,9 @@ proc fm::panel::searchPage {query} {
         dom append [dom query main] $box
         if {$old ne ""} { hide $old 1 }
     }
-    foreach {k sel} {panel #fm-page did #fm-did none #fm-none list #fm-list pane #fm-pane status #search-status} {
-        dict set el $k [dom query $sel]
+    foreach {k sel} {panel #fm-page did #fm-did answer #fm-answer none #fm-none list #fm-list pane #fm-pane status #search-status} {
+        set e [dom query $sel]
+        if {$e ne ""} { dict set el $k $e }
     }
     dict set mine $field 1
     dict set mine $box 1

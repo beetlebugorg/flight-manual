@@ -97,16 +97,17 @@ function start(first) {
     }));
     // The part of a page for the pane: panel.tcl puts the file that it
     // needs in data-fm-load of the pane, and gets its text.
-    const pane = document.getElementById("fm-pane");
+    // The answer card of the search page asks the same way.
     const asked = new Set();
-    const load = () => {
-      const f = pane?.dataset.fmLoad;
+    const load = (el) => {
+      const f = el?.dataset.fmLoad;
       if (!f || asked.has(f)) return;
       asked.add(f);
       text(f).then((t) => run(`fm::panel::parts ${f.match(/\d+/)[0]} ${word(t)}`));
     };
-    if (pane) new MutationObserver(load).observe(pane, { attributes: true, attributeFilter: ["data-fm-load"] });
-    load();
+    new MutationObserver((rs) => rs.forEach((r) => load(r.target)))
+      .observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-fm-load"] });
+    document.querySelectorAll("[data-fm-load]").forEach(load);
     // The query of the search page in the URL, as the reader types:
     // panel.tcl puts it in data-fm-url of #fm-page.
     const box = document.getElementById("fm-page");

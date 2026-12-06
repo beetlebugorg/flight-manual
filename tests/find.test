@@ -95,3 +95,12 @@ test find-12 {the groups of the search page have each result, with no cap} -body
     set fm::find::caps $caps
     expr {[lindex $n 1] > [lindex $n 0]}
 } -result 1
+
+test find-13 {a question for the answer card: a question word first, or "?" last} -body {
+    lmap q {"how do I sort a list" "What is a list" "why" "can it sort" "does lsort sort" "sort a list?" "lsort" "showing lists" "list -how"} { fm::panel::isQuestion $q }
+} -result {1 1 1 1 1 1 0 0 0}
+
+test find-14 {no answer card with no model of the ranking by meaning} -body {
+    findIndex
+    fm::panel::bestAnswer "how do I sort a list"
+} -result {}

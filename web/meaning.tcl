@@ -12,7 +12,8 @@
 # token. The weight of each token is its idf.
 #
 # `search` is the model alone, as a retriever: the best pages of a query
-# by meaning, as JSON. Each object has the keys kind, page, anchor,
+# by meaning, as JSON. (`hits` gives the same as dicts, with the key raw
+# too: the score before the division by the best one.) Each object has the keys kind, page, anchor,
 # title, score, and why. The score is the score by meaning over the best
 # one, from 0 to 1. The why is a list of the reasons of the result:
 # "typo: lsrch→lsearch" for a corrected word, then the tokens of the
@@ -628,7 +629,7 @@ proc fm::meaning::hits {query k} {
         variable named
         set path [lindex $::fm::find::entries $e 1]
         if {[dict exists $named $path]} { set e [dict get $named $path] }
-        lappend out [dict create entry $e score [expr {$c / $smax}] why [concat $notes $best]]
+        lappend out [dict create entry $e score [expr {$c / $smax}] raw $c why [concat $notes $best]]
     }
     return $out
 }
