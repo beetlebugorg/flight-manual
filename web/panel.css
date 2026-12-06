@@ -276,3 +276,16 @@ form.fm-search .fm-panel.fm-empty, form.search .fm-panel.fm-empty { height: auto
 .fm-searchpage form.search-page .fm-ghost { right: 14px; }
 .fm-ghost-typed { visibility: hidden; }
 .fm-ghost-more { color: var(--text-3, var(--muted, GrayText)); }
+
+/* A field of a page that filters a list of the page (fm::panel::addLocal),
+   such as the field of the index of a reference: always shown, in the
+   flow of the page, and the panel below it. A row of the list that is
+   not a result has the class fm-off. */
+form.fm-search.fm-local { margin: 8px 0 20px; max-width: 32rem; }
+form.fm-search.fm-local input { height: 44px; }
+.fm-local .fm-field { font-size: 16px; }
+.fm-off { display: none !important; }
+@media (max-width: 720px) {
+  form.fm-search.fm-local { display: block; position: relative; }
+  form.fm-local .fm-panel { top: var(--fm-top, 60px); max-height: calc(100vh - var(--fm-top, 60px)); }
+}

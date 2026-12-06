@@ -106,6 +106,28 @@ A site adds its own filters with `fm::find::filter NAME PROC` in its extension: 
 
 The program does the same: `flight-manual search _site "command:lsort"` gives the results of the filter, and `flight-manual search -complete _site "command:lso"` gives the completions ([Commands](../reference/commands.md#search)).
 
+### A search field of a page
+
+A page can have more search fields, such as the field of the index of a reference. Each one is a field of the panel, with the same engine, filters, completion, and panel. While the reader types, it also hides the rows of a list of the page that are not results, so the list and the panel agree.
+
+```html title="HTML"
+<form class="search fm-search fm-local" role="search" action="../search/" method="get">
+  <label class="visually-hidden" for="ref-q">Find a command</label>
+  <input id="ref-q" type="search" name="q" placeholder="Find a command"
+    data-fm-pills="command:" data-fm-filter=".ref-list li"
+    data-fm-group=".ref-area" data-fm-none=".ref-none">
+</form>
+```
+
+| Attribute | What it does |
+|---|---|
+| `data-fm-filter` | The CSS selector of the rows of the list. Each row has the names of its entry in `data-name`, in lower case. |
+| `data-fm-pills` | The first pills of the field, such as `command:`. |
+| `data-fm-group` | The parts of the list that hide when they have no row. |
+| `data-fm-none` | The element that shows when no row is a result. |
+
+With no text after the pills, each row shows and the panel stays closed. With no JavaScript, the form goes to the search page.
+
 ## How it works
 
 The build writes the index `search.json` and the text `search.txt` ([Search](../reference/search.md) has their format). The index has an entry for each page, each heading, and each command, option, and subcommand of a reference. It also has the pages of each word with its count on each page, the length of each page, the stems, the synonyms, and the first code block of each page and section.

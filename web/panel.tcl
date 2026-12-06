@@ -103,6 +103,11 @@ namespace eval fm::panel {
     variable tabbed 0
     # The rows with a handler of a click.
     variable clicks {}
+    # The state of each field that is not the field of now: its pills
+    # and its box (`use`). The rows of the list of each field of a page
+    # that filters a list (`localList`).
+    variable fstate {}
+    variable rowsOf {}
 }
 
 # Adds PROC to the procs that run after each query of the search page,
@@ -170,11 +175,17 @@ proc fm::panel::start {json url first {query ""} {ms 0}} {
         return
     }
     set field [dom query #site-q]
+    # The fields of a page that filter a list of the page (`addLocal`).
+    set locals [dom queryAll {input[data-fm-filter]}]
+    if {$field eq "" && [llength $locals]} { set field [lindex $locals 0] }
     if {$field ne ""} {
         setup
         dom on $body keydown {fm::panel::pageKey %key %mods %target} -prevent {/ Ctrl+k Meta+k}
         dom on $body focusin {fm::panel::away %target}
         dom on $body click {fm::panel::away %target}
+        foreach l $locals { addLocal $l }
+        set f [dom query {input[data-fm-filter]:focus}]
+        if {$f ne ""} { use $f }
         if {$first eq "focus"} { show [dom value $field] }
     }
 }
@@ -238,11 +249,12 @@ proc fm::panel::setup {} {
     dom append $panel $cols
     dom append $panel $none
     dom append $panel $hint
-    set form [dom query form.search]
+    set form [formOf $field]
     dom append $form $status
     dom append $form $panel
     dom on $field input {fm::panel::typed %value}
     dom on $field keydown {fm::panel::fieldKey %key %mods} -prevent $keys
+    dom on $field focusin [list fm::panel::use $field]
     dom on $panel focusin {set fm::panel::inside %target}
     dom on $panel mousedown {set fm::panel::inside %target}
     dom on $list mouseover {fm::panel::hover %target}
@@ -340,6 +352,7 @@ proc fm::panel::titleMatch {title q} {
 # Shows the results of the query Q in the panel.
 proc fm::panel::show {q} {
     variable el
+    variable field
     variable shown
     variable starts
     variable limit
@@ -359,6 +372,9 @@ proc fm::panel::show {q} {
     set gi 0
     set oi 0
     set empty [expr {[string trim $q] eq ""}]
+    # A field of a page with no text: its list shows each row, and the
+    # panel stays closed.
+    if {[dom attr $field data-fm-filter] ne "" && [string trim [dom value $field]] eq ""} { set empty 1 }
     set results [expr {$empty ? {} : [fm::find::find $q $limit]}]
     set counts [fm::find::counts $results]
     set groups [fm::find::groups $results [expr {!$page}]]
@@ -378,7 +394,7 @@ proc fm::panel::show {q} {
         dom attr [dict get $el panel] data-fm-url ./
     }
     # No result: the titles near the words of the query.
-    if {!$empty && ![llength $groups] && $did eq ""} {
+    if {!$empty && ![llength $groups] && $did eq "" && ![dict get [fm::find::parse $q] on]} {
         set near [fm::find::suggest $q]
         if {[llength $near]} { set groups [list "Did you mean" $near] }
     }
@@ -423,6 +439,7 @@ proc fm::panel::show {q} {
     # With no result, the panel has the height of its text.
     dom class [dict get $el panel] [expr {$oi == 0 ? "add" : "remove"}] fm-empty
     ghost
+    localList $q
     if {$page} {
         foreach p $onShow {
             if {[catch {$p $q $shown} msg]} { puts stderr "onShow $p: $msg" }
@@ -1096,7 +1113,7 @@ proc fm::panel::fieldKey {key mods} {
 proc fm::panel::closePanel {} {
     variable back
     expand 0
-    dom class [dom query form.search] remove fm-open
+    dom class [formOf $field] remove fm-open
     set to [expr {$back ne "" ? $back : [dom query body]}]
     if {$to eq [dom query body]} { dom attr $to tabindex -1 }
     catch { dom focus $to }
@@ -1137,7 +1154,7 @@ proc fm::panel::pageKey {key mods target} {
     set ck [expr {[string tolower $key] eq "k" && $mods in {ctrl meta}}]
     set slash [expr {$key eq "/" && $mods eq "" && ![typing $target]}]
     if {!$ck && !$slash} { return }
-    if {!$page} { dom class [dom query form.search] add fm-open }
+    if {!$page} { dom class [formOf $field] add fm-open }
     dom focus $field
 }
 
@@ -1160,10 +1177,10 @@ proc fm::panel::away {e} {
     if {[dict exists $mine $e] || ($inside ne "" && $e eq $inside)} { return }
     # The search button of a narrow screen puts the focus in the field:
     # a click that leaves the focus there does not close it.
-    if {[dom query "#site-q:focus"] ne ""} { return }
+    if {[dom query "#[dom attr $field id]:focus"] ne ""} { return }
     set back $e
     expand 0
-    dom class [dom query form.search] remove fm-open
+    dom class [formOf $field] remove fm-open
 }
 
 # --- Filters ---
@@ -1435,6 +1452,134 @@ proc fm::panel::filterPreview {el r query} {
     set p [dom create p]
     dom text $p "Enter or Tab makes the filter [dict get $r data] a pill in the field: the search then finds only the results of that kind."
     dom append $el $p
+}
+
+# --- A field of a page ---
+#
+# A page can have more search fields, such as the field of the index of
+# a reference: an input with data-fm-filter, the CSS selector of the
+# rows of a list of the page, each with the names of its entry in
+# data-name. The field is a field of the panel, with its own pills: the
+# words of data-fm-pills, such as "command:", are its first pills. While
+# the reader types, the rows of the list that are not results of the
+# query hide (the class fm-off), so the list and the panel agree.
+# data-fm-group is the selector of the parts of the list that hide with
+# no row, and data-fm-none the element that shows with no row.
+
+# The form of the field F.
+proc fm::panel::formOf {f} {
+    dom query "form:has(#[dom attr $f id])"
+}
+
+# Makes the input L a field of the panel.
+proc fm::panel::addLocal {l} {
+    variable mine
+    variable keys
+    variable fstate
+    dict set mine $l 1
+    foreach {k v} {role combobox aria-expanded false aria-controls fm-list
+            aria-autocomplete list autocomplete off spellcheck false} {
+        dom attr $l $k $v
+    }
+    dom on $l focusin [list fm::panel::use $l]
+    dom on $l input [list fm::panel::localInput $l]
+    dom on $l keydown {fm::panel::fieldKey %key %mods} -prevent $keys
+    # The first pills.
+    set words [dom attr $l data-fm-pills]
+    if {[string trim $words] ne ""} {
+        variable field
+        set was $field
+        use $l
+        variable pills
+        takeFilters "$words " 1
+        drawPills
+        use $was
+    }
+}
+
+# The input of the field L.
+proc fm::panel::localInput {l} {
+    use $l
+    typed [dom value $l]
+}
+
+# Makes F the field of the panel: the panel and its status go in the
+# form of F, and the pills and the box of the field before it wait in
+# fstate.
+proc fm::panel::use {f} {
+    variable field
+    variable pills
+    variable fbox
+    variable fstate
+    variable el
+    if {$f eq $field || $f eq ""} { return }
+    if {[dict exists $el panel]} { expand 0 }
+    dict set fstate $field [dict create pills $pills fbox [expr {[info exists fbox] ? $fbox : ""}]]
+    set field $f
+    set pills {}
+    unset -nocomplain fbox
+    if {[dict exists $fstate $f]} {
+        set pills [dict get $fstate $f pills]
+        if {[dict get $fstate $f fbox] ne ""} { set fbox [dict get $fstate $f fbox] }
+    }
+    set form [formOf $f]
+    foreach k {status panel} {
+        if {[dict exists $el $k]} { dom append $form [dict get $el $k] }
+    }
+}
+
+# Shows the rows of the list of the field that are results of the query
+# Q, and hides the others. With no text after the pills, each row shows.
+proc fm::panel::localList {q} {
+    variable field
+    variable rowsOf
+    set sel [dom attr $field data-fm-filter]
+    if {$sel eq ""} { return }
+    if {![dict exists $rowsOf $field]} {
+        set rows {}
+        foreach li [dom queryAll $sel] {
+            set n [string tolower [dom attr $li data-name]]
+            lappend rows $li [lsort -unique [concat [list $n] [split $n " "]]]
+        }
+        set groups {}
+        set gsel [dom attr $field data-fm-group]
+        if {$gsel ne ""} {
+            foreach g [dom queryAll $gsel] { lappend groups $g [dom queryAll $g $sel] }
+        }
+        set nsel [dom attr $field data-fm-none]
+        dict set rowsOf $field [dict create rows $rows groups $groups \
+            none [expr {$nsel ne "" ? [dom query $nsel] : ""}] off {}]
+    }
+    set st [dict get $rowsOf $field]
+    set f [fm::find::parse $q]
+    set all [expr {[string trim [dict get $f text]] eq ""}]
+    set keep {}
+    if {!$all} {
+        foreach r [fm::find::find $q 1000] { dict set keep [string tolower [dict get $r title]] 1 }
+    }
+    set off [dict get $st off]
+    set shown 0
+    set on {}
+    foreach {li names} [dict get $st rows] {
+        set show $all
+        if {!$show} {
+            foreach n $names { if {[dict exists $keep $n]} { set show 1; break } }
+        }
+        if {$show} { incr shown; dict set on $li 1 }
+        # Only a row that changes gets a change of its class.
+        if {$show == [dict exists $off $li]} {
+            dom class $li [expr {$show ? "remove" : "add"}] fm-off
+            if {$show} { dict unset off $li } else { dict set off $li 1 }
+        }
+    }
+    foreach {g rs} [dict get $st groups] {
+        set any 0
+        foreach li $rs { if {[dict exists $on $li]} { set any 1; break } }
+        dom class $g [expr {$any ? "remove" : "add"}] fm-off
+    }
+    if {[dict get $st none] ne ""} { dom style [dict get $st none] display [expr {$shown ? "none" : "block"}] }
+    dict set st off $off
+    dict set rowsOf $field $st
 }
 
 # --- The search page ---

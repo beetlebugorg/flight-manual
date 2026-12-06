@@ -44,6 +44,9 @@ const metaOf = (n) => document.querySelector(`meta[name="${n}"]`)?.content;
 const wasm = metaOf("fm-wasm") ? new URL(metaOf("fm-wasm"), location.href) : assets;
 const ext = JSON.parse(metaOf("fm-search-ext") || "{}");
 const field = document.getElementById("site-q");
+// The fields of a page that filter a list of the page, such as the field
+// of the index of a reference (panel.tcl, `addLocal`).
+const locals = [...document.querySelectorAll("input[data-fm-filter]")];
 // The search page: #fm-page, or #search-results of an older build.
 const page = document.getElementById("fm-page") || document.getElementById("search-results");
 const pageField = page && document.getElementById("search-q");
@@ -159,9 +162,11 @@ function onFieldKey(e) {
 // Puts the panel below the field and inside the window: the CSS
 // variables --fm-left and --fm-top of the form (web/panel.css).
 function place() {
-  const form = field?.form;
+  const a = document.activeElement;
+  const f = locals.includes(a) ? a : field ?? locals[0];
+  const form = f?.form;
   if (!form) return;
-  const r = field.getBoundingClientRect();
+  const r = f.getBoundingClientRect();
   const w = Math.min(1024, innerWidth - 16);
   const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8));
   form.style.setProperty("--fm-left", `${Math.round(left)}px`);
@@ -171,6 +176,7 @@ function place() {
 function open() {
   // The search page has its own field.
   if (pageField) { pageField.focus(); return; }
+  if (!field) { locals[0]?.focus(); return; }
   field.form?.classList.add("fm-open");
   field.focus();
 }
@@ -179,7 +185,7 @@ function onKey(e) {
   const k = e.key.toLowerCase();
   const slash = e.key === "/" && !e.ctrlKey && !e.altKey && !e.metaKey && !typing(e.target);
   const ctrlK = k === "k" && (e.ctrlKey || e.metaKey) && !e.altKey;
-  if (!(field || pageField) || !(slash || ctrlK)) return;
+  if (!(field || pageField || locals.length) || !(slash || ctrlK)) return;
   e.preventDefault();
   open();
 }
@@ -189,12 +195,14 @@ document.addEventListener("click", (e) => {
   if (b) { e.preventDefault(); copy(b); }
 });
 
-if (field && !page) {
-  field.addEventListener("keydown", onFieldKey);
-  for (const t of ["focus", "input"]) field.addEventListener(t, place);
+if ((field || locals.length) && !page) {
+  for (const f of [field, ...locals].filter(Boolean)) {
+    f.addEventListener("keydown", onFieldKey);
+    for (const t of ["focus", "input"]) f.addEventListener(t, place);
+    f.addEventListener("focus", () => start("focus"), { once: true });
+  }
   addEventListener("resize", place);
   addEventListener("scroll", place, { passive: true });
-  field.addEventListener("focus", () => start("focus"), { once: true });
   // The engine starts when the page is idle after its load, so that the
   // first key finds it ready.
   const later = () => idle(() => start("idle"));
