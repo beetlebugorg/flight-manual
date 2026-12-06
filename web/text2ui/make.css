@@ -8,14 +8,12 @@
 .t2u-make { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-start; }
 .t2u-make > .t2u-code { flex: 1 1 11rem; min-height: 160px; }
 .t2u-code { width: 100%; box-sizing: border-box; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; padding: .5rem; border-radius: 6px; border: 1px solid #8884; background: transparent; color: inherit; resize: vertical; }
-.t2u-live { position: relative; width: 260px; min-height: 140px; border-radius: 6px; border: 1px solid #8884; overflow: hidden; background: #f5f5f7; }
+.t2u-live { position: relative; width: 260px; min-height: 170px; border-radius: 6px; border: 1px solid #8884; overflow: hidden; background: #f5f5f7; }
 .t2u-live canvas { display: block; }
 .t2u-err { margin: 0; padding: .4rem; font-size: 12px; white-space: pre-wrap; color: #b91c1c; }
 .t2u-page { margin: 1rem 0; padding: 1rem; border: 1px solid #8884; border-radius: 8px; }
 .t2u-page label { display: flex; gap: .6rem; align-items: center; font-weight: 600; margin-bottom: .8rem; }
 .t2u-q { flex: 1; font: inherit; font-weight: 400; padding: .4rem .6rem; border-radius: 6px; border: 1px solid #8886; background: transparent; color: inherit; }
-.t2u-hint { margin: .5rem 0 0; font-size: .9em; opacity: .8; }
-.t2u-live[data-t2u-lamp="dark"] { cursor: pointer; }
 .t2u-page, .t2u-page * { box-sizing: border-box; }
 .t2u-page { max-width: 100%; }
 .t2u-q, .t2u-make > * { min-width: 0; }
