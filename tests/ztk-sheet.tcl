@@ -11,7 +11,8 @@
 # flight-manual build), with a "/" at its end. For each page, at 1280 by
 # 800 and at 390 by 844, it checks:
 #
-# - the sheet is right below the <h1>, and the summary follows it;
+# - the sheet is right below the <h1>, and the guide link or the
+#   summary follows it;
 # - each picture of the sheet has loaded, and links to a PNG file;
 # - the bottom of the sheet is in the first screen (above the fold).
 #
@@ -72,7 +73,7 @@ browser suite {
                     if {[field $j loaded] != [field $j imgs]} { error "a picture did not load: $j" }
                     if {[field $j links] != [field $j imgs]} { error "a picture has no link to its PNG file: $j" }
                     if {[field $j prev] ne "H1"} { error "the sheet is not right below the h1: $j" }
-                    if {[field $j next] ne "ref-lead"} { error "the summary does not follow the sheet: $j" }
+                    if {[field $j next] ni {ref-lead ref-links}} { error "the summary or the guide link does not follow the sheet: $j" }
                     if {[field $j bottom] > [field $j screen]} {
                         error "the sheet ends at [field $j bottom], below the first screen of [field $j screen]"
                     }
