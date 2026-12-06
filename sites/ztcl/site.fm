@@ -14,7 +14,9 @@ repo    https://github.com/beetlebugorg/ztcl
 image   assets/social.png
 style   style
 pages   pages.fm
-search  0
+search  1
+panel   js
+reference docs/reference
 plugins {ztcl.tcl}
 allow   {file}
 assets {

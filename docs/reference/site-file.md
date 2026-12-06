@@ -44,7 +44,7 @@ The paths of the keys `docs`, `assets`, and the pages are relative to the source
 | `parts` | The form of a part of a group of the menu (`group NAME/PART`). `labels`: the part is a small heading in the group. `details`: the part is a group of its own after the group, with the class `sub`, closed except on a page of the part. A group is then open only on a page of the group that is in no part. | `labels` |
 | `plugins` | The plugin files of the site ([Plugins](plugins.md)). | none |
 | `allow` | The capabilities of the plugins: `file` gives them the files of the source folder. | none |
-| `panel` | `1` turns on the panel of the search field: the best results drop down while the reader types ([Search](search.md)). It needs the search. | `0` |
+| `panel` | `1` turns on the panel of the search field: the best results drop down while the reader types ([Search](search.md)). `js` turns on the drop-down in JavaScript, with no WebAssembly. Each needs the search. | `0` |
 | `groups` | The order of the first groups of the results of the search, such as `{Commands Guides}`. The other groups follow in the order of the menu. | the order of the menu |
 | `ztcl` | A folder of the source with a newer `ztcl-host.wasm` and `ztcl.mjs` for the panel. | the files of Flight Manual |
 | `reference` | A folder of a command reference in the format of ztcl, and the folder of its pages, such as `{docs/reference reference}`. Each command, option, and subcommand of the files `.tcl` of the folder is an entry of the index of the search, with the anchor of each option. A file whose name starts with `_` is not read. ([Search](search.md)) | none |
