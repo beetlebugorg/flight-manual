@@ -18,7 +18,8 @@
 // key "c" in the pane, and Ctrl+C or Cmd+C in the field with no selected
 // text), Right with the caret at the end of the field calls
 // fm::panel::intoPane, and a change of the width of the screen calls
-// fm::panel::narrow.
+// fm::panel::narrow. It also puts the panel below the field and inside
+// the window.
 //
 // <meta name="fm-search-ext"> lists the extensions of the site (the hook
 // searchext of a plugin) as JSON: "tcl", the Tcl files to run after
@@ -93,6 +94,18 @@ function onFieldKey(e) {
   }
 }
 
+// Puts the panel below the field and inside the window: the CSS
+// variables --fm-left and --fm-top of the form (web/panel.css).
+function place() {
+  const form = field?.form;
+  if (!form) return;
+  const r = field.getBoundingClientRect();
+  const w = Math.min(832, innerWidth - 16);
+  const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8));
+  form.style.setProperty("--fm-left", `${Math.round(left)}px`);
+  form.style.setProperty("--fm-top", `${Math.round(r.bottom + 6)}px`);
+}
+
 function open() {
   field.form?.classList.add("fm-open");
   field.focus();
@@ -119,6 +132,9 @@ document.addEventListener("keydown", (e) => {
 
 if (field) {
   field.addEventListener("keydown", onFieldKey);
+  for (const t of ["focus", "input"]) field.addEventListener(t, place);
+  addEventListener("resize", place);
+  addEventListener("scroll", place, { passive: true });
   field.addEventListener("focus", () => start("focus"), { once: true });
   addEventListener("keydown", onKey, true);
   document.querySelector(".fm-find")?.addEventListener("click", open);

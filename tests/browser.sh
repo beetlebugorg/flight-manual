@@ -3,7 +3,8 @@
 #
 # Builds the docs site of this repository with -strict, serves it on a
 # local port, and checks it in a headless Chromium with tests/browser.mjs.
-# It also checks the panel of the search field on the example api.
+# It also checks the panel of the search field on the example api, and
+# the place of the panel in the window (tests/panel-place.tcl).
 # CI runs it, and a gate can run the same command:
 #
 #   tests/browser.sh [CHROMIUM] [PROGRAM]
@@ -32,3 +33,6 @@ sleep 1
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" \
     "" install/ first-site/ examples/ reference/site-file/ reference/templates/ search/ -search site \
     -panel "http://127.0.0.1:$port/geo/" -command distance -word point
+# The place of the panel with the field at the left, the center, and the
+# right of the top bar (tests/panel-place.tcl).
+ztcl --allow file,channels,socket,package,clock,event,exec --tclsh tests/panel-place.tcl "$browser" "http://127.0.0.1:$port/install/" ins

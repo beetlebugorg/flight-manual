@@ -31,7 +31,8 @@
 # adds:
 #
 #   1000  the title is the query (an exact name, such as "wm title");
-#    300  the title is one word, and the query is a typo of it;
+#    300  the title is one word, and the query is a typo of it or a part
+#         of it;
 #    100  the title has the query as a phrase;
 #     60  times the mean weight of the words of the query in the title,
 #         when the title has each word;
@@ -79,6 +80,7 @@ namespace eval fm::find {
     # The caches: the decoded pages of each word, the expansions of each
     # word of a query, and the words of the index by their first letter.
     variable decoded {}
+    variable bmCache {}
     variable expanded {}
     variable buckets {}
     # The hooks of the site.
@@ -138,6 +140,7 @@ proc fm::find::load {json} {
     variable lineTokens
     variable pageEntry
     variable decoded {}
+    variable bmCache {}
     variable expanded {}
     variable buckets {}
     set d [ztcl::json parse $json]
@@ -149,6 +152,16 @@ proc fm::find::load {json} {
         lappend pages [list $path $title $desc $usage]
         dict set pageOf $path $n
         incr n
+    }
+    # The headings of each page, in order: a list of the anchor and the
+    # text, for the section of a match.
+    variable headsOf {}
+    variable entryAt {}
+    if {[dict exists $d heads]} {
+        foreach h [dict get $d heads] {
+            lassign $h hn anchor htext
+            dict lappend headsOf $hn [list $anchor $htext]
+        }
     }
     set lens [expr {[dict exists $d lens] ? [dict get $d lens] : [lrepeat $n 100]}]
     set sum 0
@@ -171,6 +184,7 @@ proc fm::find::load {json} {
         lappend tokens $tw
         lappend lineTokens [words $line]
         if {$anchor eq "" && $kind ne "heading" && ![dict exists $pageEntry $path]} { dict set pageEntry $path $i }
+        if {![dict exists $entryAt $path#$anchor]} { dict set entryAt $path#$anchor $i }
         foreach t [lsort -unique $tw] {
             dict lappend byToken $t $i
             if {$kind in {command subcommand}} { dict set nameTokens $t 1 }
@@ -213,6 +227,28 @@ proc fm::find::postings {w} {
         }
     }
     dict set decoded $w $out
+    return $out
+}
+
+# The BM25 score of each page for the word W of the index, with a weight
+# of 1: a dict of the page number and the score.
+proc fm::find::bm25 {w} {
+    variable bmCache
+    variable lens
+    variable avglen
+    variable pages
+    if {[dict exists $bmCache $w]} { return [dict get $bmCache $w] }
+    set post [postings $w]
+    set df [dict size $post]
+    set out {}
+    if {$df} {
+        set npages [llength $pages]
+        set idf [expr {log(1.0 + ($npages - $df + 0.5) / ($df + 0.5))}]
+        dict for {n tf} $post {
+            dict set out $n [expr {$idf * $tf * 2.2 / ($tf + 1.2 * (0.25 + 0.75 * [lindex $lens $n] / $avglen))}]
+        }
+    }
+    dict set bmCache $w $out
     return $out
 }
 
@@ -283,7 +319,7 @@ proc fm::find::expand {w open} {
     }
     if {$open} {
         # A word of one or two letters: the words of the titles only. A
-        # longer word: the 16 words of the index with the most pages.
+        # longer word: the 10 words of the index with the most pages.
         variable tkeys
         set from [expr {[string length $w] < 3 ? $tkeys : $keys}]
         set i [lsearch -sorted -bisect $from $w]
@@ -296,7 +332,7 @@ proc fm::find::expand {w open} {
                 lappend found [list $k [expr {[dict exists $words $k] ? [string length [dict get $words $k]] : 0}]]
             }
         }
-        foreach kc [lrange [lsort -integer -decreasing -index 1 $found] 0 15] { dict set out [lindex $kc 0] 0.7 }
+        foreach kc [lrange [lsort -integer -decreasing -index 1 $found] 0 9] { dict set out [lindex $kc 0] 0.7 }
         # The words of the titles that start with W count too.
         if {$from ne $tkeys} {
             set i [lsearch -sorted -bisect $tkeys $w]
@@ -309,8 +345,13 @@ proc fm::find::expand {w open} {
         }
     }
     set n [string length $w]
-    if {!$exact && $n >= 4 && [dict size $out] < 3} {
-        set max [expr {$n >= 7 ? 2 : 1}]
+    # A typo: only when no word has the same form or starts with W, for a
+    # word of 4 letters or more, with 2 edits for 8 letters or more, and
+    # no edit of the first letter. A swap of two letters is one edit. The
+    # word that the reader still types is near the start of a word of a
+    # title: "lappn" is near "lappen" of lappend.
+    if {!$exact && $n >= 4 && ![dict size $out]} {
+        set max [expr {$n >= 8 ? 2 : 1}]
         # The typos of the words of the titles: the names that a reader
         # types.
         if {![dict size $buckets]} {
@@ -318,16 +359,24 @@ proc fm::find::expand {w open} {
                 dict lappend buckets [string index $k 0] $k
             }
         }
-        # A typo is rarely in the first letter, or it is a swap of the
-        # first two letters.
-        set cands {}
-        foreach c [lsort -unique [list [string index $w 0] [string index $w 1]]] {
-            if {[dict exists $buckets $c]} { lappend cands {*}[dict get $buckets $c] }
-        }
+        set c [string index $w 0]
+        set cands [expr {[dict exists $buckets $c] ? [dict get $buckets $c] : {}}]
         foreach k $cands {
-            if {abs([string length $k] - $n) > $max || [dict exists $out $k]} { continue }
-            set d [distance $w $k $max]
-            if {$d <= $max} { dict set out $k [expr {$d == 1 ? 0.6 : 0.45}] }
+            if {[dict exists $out $k]} { continue }
+            set kn [string length $k]
+            # A typo of the whole word counts more than a typo of its start.
+            set whole [expr {abs($kn - $n) <= $max ? [distance $w $k $max] : $max + 1}]
+            if {$whole <= $max} {
+                dict set out $k [expr {$whole == 1 ? 0.4 : 0.3}]
+                continue
+            }
+            if {!$open || $kn <= $n} { continue }
+            set d [expr {$max + 1}]
+            foreach len [list $n [expr {$n + 1}] [expr {$n - 1}]] {
+                if {$len > $kn} { continue }
+                set d [expr {min($d, [distance $w [string range $k 0 $len-1] $max])}]
+            }
+            if {$d <= $max} { dict set out $k [expr {$d == 1 ? 0.35 : 0.25}] }
         }
     }
     if {$n >= 3} {
@@ -392,23 +441,52 @@ proc fm::find::find {query {limit 20}} {
     set bm {}
     set i 0
     foreach w $qs {
+        set short [expr {$open && $i == $last && [string length $w] < 3}]
         set exp [expand $w [expr {$open && $i == $last}]]
         lappend exps $exp
+        # A word of one or two letters that the reader still types
+        # matches the titles only: the text of the pages has too many
+        # words that start with it.
+        if {$short} {
+            lappend bm *
+            incr i
+            continue
+        }
         set score {}
+        # The pages of the words before this one: a page outside them is
+        # no result, so only they count.
+        set within [expr {[info exists allowed] ? $allowed : ""}]
+        set isOpen [expr {$open && $i == $last}]
+        # The words that start with the word that the reader still types:
+        # the 3 with the most pages count in the text too ("lapp" finds
+        # the pages that use lappend).
+        set inText {}
+        if {$isOpen} {
+            set pre {}
+            dict for {k wt} $exp { if {$wt == 0.7} { lappend pre [list $k [dict size [postings $k]]] } }
+            foreach kc [lrange [lsort -integer -decreasing -index 1 $pre] 0 2] { dict set inText [lindex $kc 0] 1 }
+        }
         dict for {k wt} $exp {
-            set post [postings $k]
-            set df [dict size $post]
-            if {!$df} { continue }
-            set idf [expr {log(1.0 + ($npages - $df + 0.5) / ($df + 0.5))}]
-            dict for {n tf} $post {
-                set len [lindex $lens $n]
-                set s [expr {$wt * $idf * $tf * 2.2 / ($tf + 1.2 * (0.25 + 0.75 * $len / $avglen))}]
+            if {$isOpen && $wt == 0.7 && ![dict exists $inText $k]} { continue }
+            set b [bm25 $k]
+            if {$within ne "" && [dict size $within] < [dict size $b]} {
+                dict for {n -} $within {
+                    if {![dict exists $b $n]} { continue }
+                    set s [expr {$wt * [dict get $b $n]}]
+                    if {![dict exists $score $n] || [dict get $score $n] < $s} { dict set score $n $s }
+                }
+                continue
+            }
+            dict for {n s} $b {
+                if {$within ne "" && ![dict exists $within $n]} { continue }
+                set s [expr {$wt * $s}]
                 if {![dict exists $score $n] || [dict get $score $n] < $s} { dict set score $n $s }
             }
         }
         # A common word is on most pages: it does not limit the pages.
         if {![dict size $score] && [dict exists $common $w]} { set score * }
         if {[lindex $opt $i]} { set score * }
+        if {$score ne "*" && [dict size $score]} { set allowed $score }
         lappend bm $score
         incr i
     }
@@ -480,7 +558,7 @@ proc fm::find::find {query {limit 20}} {
         # The name of a command is a word of the query: "read" of "read a
         # file".
         if {$nq > 1 && $kind in {command subcommand} && $lt in $qs} { set score [expr {$score + 200}] }
-        if {[llength $tw] == 1 && $tall && $nq == 1 && $tsum <= 0.6 && $tsum >= 0.45 && [string length [lindex $qs 0]] >= 4} {
+        if {[llength $tw] == 1 && $tall && $nq == 1 && ($tsum == 0.4 || $tsum == 0.3 || $tsum == 0.5) && [string length [lindex $qs 0]] >= 4} {
             set score [expr {$score + 300}]
         }
         if {$lt ne $q && [string first $q $lt] >= 0} { set score [expr {$score + 100}] }
@@ -548,12 +626,94 @@ proc fm::find::groups {results} {
     return $out
 }
 
+# The count of the results of each group: a dict of the group and the
+# count.
+proc fm::find::counts {results} {
+    set out {}
+    foreach r $results { dict incr out [dict get $r group] }
+    return $out
+}
+
+# Up to N entries whose title has a word near a word of QUERY, with an
+# edit distance of 1 or 2: the results of "Did you mean". The results
+# have the form of `find`, in the group "Did you mean".
+proc fm::find::suggest {query {n 3}} {
+    variable byToken
+    variable entries
+    variable buckets
+    if {![dict size $buckets]} {
+        foreach k [dict keys $byToken] { dict lappend buckets [string index $k 0] $k }
+    }
+    set near {}
+    foreach w [words [string tolower $query]] {
+        if {[string length $w] < 3} { continue }
+        set cands {}
+        foreach c [lsort -unique [list [string index $w 0] [string index $w 1]]] {
+            if {[dict exists $buckets $c]} { lappend cands {*}[dict get $buckets $c] }
+        }
+        foreach k $cands {
+            if {abs([string length $k] - [string length $w]) > 2} { continue }
+            set d [distance $w $k 2]
+            if {$d <= 2} { lappend near [list $k $d] }
+        }
+    }
+    set out {}
+    set seen {}
+    foreach kd [lsort -integer -index 1 $near] {
+        foreach e [dict get $byToken [lindex $kd 0]] {
+            lassign [lindex $entries $e] kind path anchor title line data
+            if {[dict exists $seen $title] || $kind eq "heading"} { continue }
+            dict set seen $title 1
+            lappend out [dict create kind $kind group "Did you mean" page $path anchor $anchor title $title \
+                line $line data $data score 0 entry $e terms [lindex $kd 0]]
+            if {[llength $out] >= $n} { return $out }
+        }
+    }
+    return $out
+}
+
 # The results of `groups` in the order of the view: the first result of
 # the view is the first of this list.
 proc fm::find::flat {query {limit 20}} {
     set out {}
     foreach {g rs} [groups [find $query $limit]] { lappend out {*}$rs }
     return $out
+}
+
+# The section of the first match of the result R in the text of its
+# page: a dict with the anchor and the text of the heading before the
+# match, and the data of the entry of that heading, or an empty dict.
+proc fm::find::section {r} {
+    variable text
+    variable pageOf
+    variable headsOf
+    variable entries
+    variable entryAt
+    set path [dict get $r page]
+    if {![dict exists $pageOf $path]} { return {} }
+    set n [dict get $pageOf $path]
+    set body [string tolower [lindex $text $n]]
+    if {$body eq "" || ![dict exists $headsOf $n]} { return {} }
+    set at -1
+    foreach t [dict get $r terms] {
+        if {[regexp -indices -- "\\m[regsub -all {\W} $t {\\&}]\\M" $body m] && ($at < 0 || [lindex $m 0] < $at)} {
+            set at [lindex $m 0]
+        }
+    }
+    if {$at < 0} { return {} }
+    set best {}
+    set from 0
+    foreach h [dict get $headsOf $n] {
+        lassign $h anchor htext
+        set i [string first [string tolower $htext] $body $from]
+        if {$i < 0 || $i > $at} { break }
+        set from [expr {$i + 1}]
+        set best [dict create anchor $anchor heading $htext data ""]
+    }
+    if {[dict size $best] && [dict exists $entryAt $path#[dict get $best anchor]]} {
+        dict set best data [lindex $entries [dict get $entryAt $path#[dict get $best anchor]] 5]
+    }
+    return $best
 }
 
 # A snippet of the text of the page of the result R: a list of the text

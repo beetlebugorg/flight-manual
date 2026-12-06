@@ -7,9 +7,11 @@ This guide shows what the search gives a reader, how a site turns it on, and how
 Each page of a site with the panel has a search field at the center of the top bar. Try it on this site: press `/` and type `serach panel`.
 
 - The results drop down while the reader types, with no page load and no server.
-- The results are in groups: Commands, Guides, Options, Sections, then Text. An exact name, such as `lsort` or `wm title`, is always the first result.
-- Each result shows its title, its group, and one line: the usage line of a command, or a snippet of the text of its page with the match marked.
-- The pane at the right of the list shows the selected result: the usage line and the example of a command as a terminal, with its result; or a longer snippet and the first code block of a section. The pane follows the selection with no click, so the reader can move through the results and see each one. A site can change the pane of a kind of result ([Extend the search](extend-search.md)).
+- The results are in groups: Commands, Guides, Options, Sections, then Text. An exact name, such as `lsort` or `wm title`, is always the first result. Each group shows its count, and a group with more results ends with a row that opens the search page.
+- Each result shows its title with the match in bold, a tag with its kind, and one line: the usage line of a command, or a snippet of the text of its page with the match marked.
+- A query with no result shows the titles that are near its words, such as `lsort` for `lsrto`.
+- The pane at the right of the list shows the selected result, always in the same order: the title and the kind, the usage line, the description, the example as a terminal with its result, and the options and subcommands of a command. For a page or a section, it shows a longer snippet and the first code block of the section. The pane follows the selection with no click, so the reader can move through the results and see each one. A site can change the pane of a kind of result ([Extend the search](extend-search.md)).
+- The panel is always inside the window, below the field.
 - On a screen of 720 px or less, a search button opens the field over the full width of the top bar, and the pane folds below the selected result.
 - With no JavaScript or no WebAssembly, the field is a form that goes to the search page.
 
@@ -34,7 +36,7 @@ The search finds a page from what a reader types:
 | The reader types | The search finds |
 |---|---|
 | `lso` | `lsort`: the last word is the start of a word while the reader types. |
-| `lsrot`, `comobox` | `lsort`, `ttk::combobox`: a word of 4 letters or more can have a typo. |
+| `lsrot`, `comobox`, `lappn` | `lsort`, `ttk::combobox`, `lappend`: a word of 4 letters or more can have a typo, also while the reader types it. |
 | `sorting` | the pages of "sort", "sorted", and "sorts": the English endings do not count. |
 | `sort a list` | `lsort`: "a" is a common word, and "sort" is a part of the name `lsort`. |
 | `ttk::combobox`, `combobox`, `combo box` | `ttk::combobox`: the name, the name after `::`, and the name with a space. |
@@ -87,7 +89,7 @@ The ranking of an entry adds these scores:
 | up to 15 | The words of the query in the line of the entry. |
 | up to 10 | The BM25 score of the text of the page. |
 
-The weight of a word is 1 for the same word, 0.9 for the same stem, 0.8 for a synonym, 0.7 for a prefix, 0.6 for a typo of one edit, 0.45 for two edits, and 0.5 for a part of a command name.
+The weight of a word is 1 for the same word, 0.9 for the same stem, 0.8 for a synonym, 0.7 for a prefix, 0.4 for a typo of one edit, 0.3 for two edits, 0.35 for a typo in the start of a word while the reader types it, and 0.5 for a part of a command name. A typo counts only when no word has the same form or starts with the word, never in the first letter, and with 2 edits only for a word of 8 letters or more.
 
 [Search](../reference/search.md#speed) has the sizes of the files and the time of a key.
 

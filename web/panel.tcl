@@ -193,31 +193,60 @@ proc fm::panel::lineOf {r {width 90}} {
 # Fills the option element I with the result R.
 proc fm::panel::fill {i r} {
     variable mine
+    variable query
     set o [el o$i a [list id fm-o$i class fm-option role option tabindex -1]]
     set head [el o${i}h span {class fm-head}]
     set t [el o${i}t span {class fm-title}]
+    set ta [el o${i}ta span]
+    set tm [el o${i}tm b]
+    set tb [el o${i}tb span]
     set k [el o${i}k span {class fm-kind}]
     set l [el o${i}l span {class fm-line}]
     set pre [el o${i}a span]
     set m [el o${i}m mark]
     set post [el o${i}b span]
+    foreach e [list $ta $tm $tb] { dom append $t $e }
     dom append $head $t
     dom append $head $k
     dom append $o $head
     dom append $o $l
     foreach e [list $pre $m $post] { dom append $l $e }
-    foreach e [list $o $head $t $k $l $pre $m $post] { dict set mine $e $i }
+    foreach e [list $o $head $t $ta $tm $tb $k $l $pre $m $post] { dict set mine $e $i }
     dom attr $o href [href $r]
     dom attr $o aria-selected false
-    dom text $t [dict get $r title]
-    dom text $k [label [dict get $r group]]
-    dom class $l [expr {[dict get $r kind] in {command subcommand} ? "add" : "remove"}] fm-usage
-    lassign [lineOf $r] a b c
+    set more [expr {[dict get $r kind] eq "more"}]
+    dom class $o [expr {$more ? "add" : "remove"}] fm-more
+    # The title, with the part that matches the query in bold.
+    lassign [titleMatch [dict get $r title] $query] a b c
+    dom text $ta $a
+    dom text $tm $b
+    dom text $tb $c
+    dom text $k [expr {$more ? "" : [label [dict get $r group]]}]
+    hide $k $more
+    dom class $l [expr {[dict get $r kind] in {command subcommand option} ? "add" : "remove"}] fm-usage
+    lassign [expr {$more ? {"" "" ""} : [lineOf $r]}] a b c
     dom text $pre $a
     dom text $m $b
     dom text $post $c
     hide $m [expr {$b eq ""}]
+    hide $l [expr {"$a$b$c" eq ""}]
     return $o
+}
+
+# The title TITLE in three parts: before the match of the query Q, the
+# match, and after it. The match is the whole query, else its last word.
+proc fm::panel::titleMatch {title q} {
+    set lt [string tolower $title]
+    set q [string trim [string tolower $q]]
+    foreach w [list $q [lindex [split $q] end]] {
+        if {$w eq ""} { continue }
+        set i [string first $w $lt]
+        if {$i >= 0} {
+            set j [expr {$i + [string length $w] - 1}]
+            return [list [string range $title 0 $i-1] [string range $title $i $j] [string range $title $j+1 end]]
+        }
+    }
+    return [list $title "" ""]
 }
 
 # Shows the results of the query Q in the panel.
@@ -226,6 +255,7 @@ proc fm::panel::show {q} {
     variable shown
     variable starts
     variable limit
+    variable root
     variable query $q
     set shown {}
     set starts {}
@@ -233,12 +263,28 @@ proc fm::panel::show {q} {
     set list [dict get $el list]
     set gi 0
     set oi 0
-    foreach {name rs} [fm::find::groups [fm::find::find $q $limit]] {
+    set results [fm::find::find $q $limit]
+    set counts [fm::find::counts $results]
+    set groups [fm::find::groups $results]
+    set empty [expr {[string trim $q] eq ""}]
+    # No result: the titles near the words of the query.
+    if {!$empty && ![llength $groups]} {
+        set near [fm::find::suggest $q]
+        if {[llength $near]} { set groups [list "Did you mean" $near] }
+    }
+    foreach {name rs} $groups {
         set g [el g$gi div [list role group aria-labelledby fm-g$gi class fm-group]]
         set label [el gl$gi div [list id fm-g$gi role presentation class fm-group-label]]
-        dom text $label $name
+        set total [expr {[dict exists $counts $name] ? [dict get $counts $name] : [llength $rs]}]
+        dom text $label "$name · $total"
         dom append $g $label
         lappend starts $oi
+        # A group with more results than it shows ends with a row that
+        # opens the search page.
+        if {$total > [llength $rs]} {
+            lappend rs [dict create kind more group $name page search/?q=[urlencode [string trim $q]] anchor "" \
+                title "[expr {$total - [llength $rs]}] more in $name" line "" data "" score 0 entry -1 terms {}]
+        }
         foreach r $rs {
             set o [fill $oi $r]
             dom append $g $o
@@ -255,8 +301,9 @@ proc fm::panel::show {q} {
     }
     unused g $gi
     unused o $oi
-    set empty [expr {[string trim $q] eq ""}]
-    hide [dict get $el none] [expr {$empty || $oi > 0}]
+    set none [dict get $el none]
+    dom text $none [expr {$oi ? "No page has each word of “[string trim $q]”." : "No results for “[string trim $q]”. Enter opens the search page."}]
+    hide $none [expr {$empty || ([llength $groups] && [lindex $groups 0] ne "Did you mean")}]
     hide [dict get $el pane] [expr {$oi == 0}]
     dom text [dict get $el status] [expr {$empty ? "" : $oi == 0 ? "No results" : $oi == 1 ? "1 result" : "$oi results"}]
     expand [expr {!$empty}]
@@ -310,7 +357,13 @@ proc fm::panel::select {i {scroll 1}} {
     set o [dict get $el o$i]
     dom attr $o aria-selected true
     dom attr $field aria-activedescendant fm-o$i
-    if {$scroll} { dom scroll $o }
+    if {$scroll} {
+        # The first result of a group shows the label of the group too.
+        variable starts
+        set g [lsearch -exact $starts $i]
+        dom scroll [expr {$g >= 0 ? [dict get $el gl$g] : $o}]
+        if {$g >= 0} { dom scroll $o }
+    }
     after 50 [list fm::panel::pane [incr scrub]]
 }
 
@@ -351,6 +404,12 @@ proc fm::panel::pane {{s ""}} {
     dom append $top $k
     dom append $body $top
     set kind [dict get $r kind]
+    if {$kind eq "more"} {
+        set p [dom create p]
+        dom text $p "Enter opens the search page with each result of $query."
+        dom append $body $p
+        return
+    }
     set proc [expr {[dict exists $previews $kind] ? [dict get $previews $kind] :
         $kind in {command subcommand option} ? "fm::panel::commandPreview" : "fm::panel::pagePreview"}]
     if {[catch {$proc $body $r $query} msg]} {
@@ -403,19 +462,100 @@ proc fm::panel::commandPreview {el r query} {
     dom class $u add fm-usage
     dom text $u [dict get $r line]
     dom append $el $u
+    describe $el $r
     set x [dict get $r data]
     if {$x ne ""} {
         regexp {^(.*?)(?: => (.*))?$} $x -> code out
         codeBlock $el $code 1 $out
+    }
+    related $el $r
+}
+
+# The description of the page of the result R, in EL: the meta
+# description, when the result is a page and not a heading.
+proc fm::panel::describe {el r} {
+    if {[dict get $r anchor] ne "" || [dict get $r kind] eq "heading"} { return }
+    set path [dict get $r page]
+    if {![dict exists $fm::find::pageOf $path]} { return }
+    set d [lindex $fm::find::pages [dict get $fm::find::pageOf $path] 2]
+    if {$d eq "" || $d eq [dict get $r line]} { return }
+    set p [dom create p]
+    dom class $p add fm-desc
+    dom text $p $d
+    dom append $el $p
+}
+
+# The options and the subcommands of the command of the result R, as a
+# list of two columns in EL: at most 8, then a count of the others.
+proc fm::panel::related {el r} {
+    variable relatedOf
+    if {![info exists relatedOf]} {
+        set relatedOf {}
+        foreach e $fm::find::entries {
+            lassign $e kind path anchor title line
+            if {$kind eq "option"} {
+                dict lappend relatedOf $path [list [lindex $title end] $line $path $anchor]
+            } elseif {$kind eq "subcommand"} {
+                set parent [regsub {[^/]+/$} $path ""]
+                dict lappend relatedOf $parent [list [lindex $title end] $line $path ""]
+            }
+        }
+    }
+    if {[dict get $r anchor] ne "" || [dict get $r kind] eq "option"} { return }
+    set path [dict get $r page]
+    if {![dict exists $relatedOf $path]} { return }
+    set items [dict get $relatedOf $path]
+    set dl [dom create dl]
+    dom class $dl add fm-related
+    foreach it [lrange $items 0 7] {
+        lassign $it name line page anchor
+        set dt [dom create dt]
+        set a [dom create a]
+        dom attr $a href [href [dict create page $page anchor $anchor]]
+        dom attr $a tabindex 0
+        dom text $a $name
+        dom append $dt $a
+        set dd [dom create dd]
+        dom text $dd $line
+        dom append $dl $dt
+        dom append $dl $dd
+    }
+    dom append $el $dl
+    if {[llength $items] > 8} {
+        set p [dom create p]
+        dom class $p add fm-desc
+        dom text $p "and [expr {[llength $items] - 8}] more on the page"
+        dom append $el $p
     }
 }
 
 # The default preview of a page or a section: a snippet of its text with
 # the match marked, and the first code block of the section.
 proc fm::panel::pagePreview {el r query} {
+    set code [dict get $r data]
+    # A match in the text of a page: the heading of its section first,
+    # and the code block of that section.
+    set sec [expr {[dict get $r anchor] eq "" ? [fm::find::section $r] : {}}]
+    if {[dict size $sec]} {
+        set h [dom create a]
+        dom class $h add fm-section
+        dom attr $h href [href [dict create page [dict get $r page] anchor [dict get $sec anchor]]]
+        dom attr $h tabindex 0
+        dom text $h [dict get $sec heading]
+        dom append $el $h
+        if {[dict get $sec data] ne ""} { set code [dict get $sec data] }
+    } else {
+        describe $el $r
+    }
+    lassign [lineOf $r 180] a b c
+    # A snippet of the text of the code block shows as the code block.
+    set flat [regsub -all {\s+} [string trim $code] " "]
+    if {$code ne "" && [string first [string range $flat 0 19] [regsub -all {\s+} "$a$b$c" " "]] >= 0} {
+        codeBlock $el $code
+        return
+    }
     set p [dom create p]
     dom class $p add fm-snippet
-    lassign [lineOf $r 260] a b c
     foreach {tag t} [list span $a mark $b span $c] {
         if {$t eq ""} { continue }
         set e [dom create $tag]
@@ -423,7 +563,7 @@ proc fm::panel::pagePreview {el r query} {
         dom append $p $e
     }
     dom append $el $p
-    if {[dict get $r data] ne ""} { codeBlock $el [dict get $r data] }
+    if {$code ne ""} { codeBlock $el $code }
 }
 
 # The pointer is over the element E of the list: its result is selected.
@@ -445,10 +585,21 @@ proc fm::panel::href {r} {
 # as %XX.
 proc fm::panel::urlencode {text} {
     set out ""
-    foreach b [split [encoding convertto utf-8 $text] ""] {
-        if {[regexp {[A-Za-z0-9._~-]} $b]} { append out $b; continue }
-        scan $b %c cp
-        append out [format %%%02X $cp]
+    foreach ch [split $text ""] {
+        if {[regexp {[A-Za-z0-9._~-]} $ch]} { append out $ch; continue }
+        scan $ch %c cp
+        # The bytes of UTF-8, with no command encoding: the build of ztcl
+        # in a browser can lack it.
+        if {$cp < 0x80} {
+            set bytes [list $cp]
+        } elseif {$cp < 0x800} {
+            set bytes [list [expr {0xC0 | ($cp >> 6)}] [expr {0x80 | ($cp & 0x3F)}]]
+        } elseif {$cp < 0x10000} {
+            set bytes [list [expr {0xE0 | ($cp >> 12)}] [expr {0x80 | (($cp >> 6) & 0x3F)}] [expr {0x80 | ($cp & 0x3F)}]]
+        } else {
+            set bytes [list [expr {0xF0 | ($cp >> 18)}] [expr {0x80 | (($cp >> 12) & 0x3F)}] [expr {0x80 | (($cp >> 6) & 0x3F)}] [expr {0x80 | ($cp & 0x3F)}]]
+        }
+        foreach b $bytes { append out [format %%%02X $b] }
     }
     return $out
 }
