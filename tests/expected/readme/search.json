@@ -1,7 +1,7 @@
 {"v":3,
 "kinds":["command","option","subcommand","guide","heading","text"],
 "entries":[[3,"","","Tally","Tally counts the words of a text file and prints the ten most common words."],
-[4,"","use","Use","Tally"],
+[4,"","use","Use","Tally","tally notes.txt\n\nthe 41\na 30"],
 [4,"","options","Options","Tally"],
 [4,"","source","Source","Tally"],
 [3,"changelog/","","Changes","Tally counts the words of a text file."],

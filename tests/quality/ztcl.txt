@@ -30,3 +30,11 @@ install	install/
 webassembly	webassembly/
 jit	jit/
 compute limit	limits/
+lappn	reference/lappend/
+lapend	reference/lappend/
+lpapend	reference/lappend/
+strng map	reference/string/map/
+dcit get	reference/dict/get/
+foreahc	reference/foreach/
+regsbu	reference/regsub/
+lapp	reference/lappend/

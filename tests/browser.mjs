@@ -25,11 +25,12 @@
 // cold cache, the script presses "/", types NAME, and checks:
 //
 // - the first result of the panel is NAME, and the ARIA of a combobox;
-// - with WORD, a word of two pages or more, Down, Down, Enter opens the
-//   second result;
-// - Enter with no result selected opens search/?q=NAME, with groups;
-// - Ctrl+K puts the focus in the field, and Escape closes the panel and
-//   keeps the text;
+// - with WORD, a word of two pages or more, the first result is
+//   selected, and Down, Enter opens the second result;
+// - Enter with no result opens the search page, and search/?q=NAME
+//   shows the results in groups;
+// - Ctrl+K puts the focus in the field, and Escape clears the field and
+//   closes the panel;
 // - "j" and "/" in the field type the character;
 // - on the phone, a tap on the first result opens it.
 //
@@ -298,26 +299,29 @@ if (panel) {
       check(`panel ${v.name}: a tap on the first result opens it`, went === true, href);
       continue;
     }
-    // Down, Down, Enter: the second result.
+    // The first result is selected: Down, Enter opens the second result.
     await js(`(() => { const f = document.getElementById("site-q"); f.value = ""; f.dispatchEvent(new Event("input")); })()`);
     await send("Input.insertText", { text: many });
     await until(`${shown}.length > 1`);
     const second = await js(`${shown}[1] && ${shown}[1].href`);
     await key("ArrowDown", "ArrowDown", 40);
-    await key("ArrowDown", "ArrowDown", 40);
     const sel = await until(`document.getElementById("site-q").getAttribute("aria-activedescendant") === ${shown}[1].id && ${shown}[1].getAttribute("aria-selected") === "true"`);
-    check(`panel ${v.name}: Down, Down selects the second result`, sel === true, String(sel));
+    check(`panel ${v.name}: Down selects the second result`, sel === true, String(sel));
     await key("Enter", "Enter", 13, "\r");
     const went = await until(`location.href === ${JSON.stringify(second)}`);
     check(`panel ${v.name}: Enter opens the second result`, went === true, `${second}, at ${await js("location.href")}`);
-    // Enter with no result selected: the search page, with groups.
+    // Enter with no result: the search page.
     await open(panel);
     await js(`document.getElementById("site-q").focus()`);
-    await send("Input.insertText", { text: command });
-    await until(first);
+    await send("Input.insertText", { text: "qqzzxq" });
+    await until(`document.getElementById("fm-status").textContent === "No results"`);
     await key("Enter", "Enter", 13, "\r");
-    const page = await until(`location.pathname.endsWith("/search/") && new URLSearchParams(location.search).get("q") === ${JSON.stringify(command)} && document.querySelector("#search-results .fm-results-group h2") && document.querySelector("#search-results a").textContent`);
-    check(`panel ${v.name}: Enter with no selection opens the search page with groups`, page === command, String(page));
+    const none = await until(`location.pathname.endsWith("/search/") && new URLSearchParams(location.search).get("q") === "qqzzxq"`);
+    check(`panel ${v.name}: Enter with no result opens the search page`, none === true, String(none));
+    // The search page of a query: the results in groups.
+    await open(panel + "search/?q=" + encodeURIComponent(command));
+    const page = await until(`document.querySelector("#search-results .fm-results-group h2") && document.querySelector("#search-results a").textContent`);
+    check(`panel ${v.name}: the search page shows the results in groups`, page === command, String(page));
     // Ctrl+K, Escape, and the keys "j" and "/" in the field.
     await open(panel);
     await key("k", "KeyK", 75, "", 2);
@@ -326,11 +330,11 @@ if (panel) {
     await send("Input.insertText", { text: command });
     await until(first);
     await key("Escape", "Escape", 27);
-    const closed = await until(`(() => { const f = document.getElementById("site-q"); return document.getElementById("fm-panel").classList.contains("fm-hidden") && f.getAttribute("aria-expanded") === "false" && f.value === ${JSON.stringify(command)}; })()`);
-    check(`panel ${v.name}: Escape closes the panel and keeps the text`, closed === true, String(closed));
+    const closed = await until(`(() => { const f = document.getElementById("site-q"); return document.getElementById("fm-panel").classList.contains("fm-hidden") && f.getAttribute("aria-expanded") === "false" && f.value === ""; })()`);
+    check(`panel ${v.name}: Escape clears the field and closes the panel`, closed === true, String(closed));
     await key("j", "KeyJ", 74, "j");
     await key("/", "Slash", 191, "/");
-    const typed = await until(`document.getElementById("site-q").value === ${JSON.stringify(command + "j/")}`);
+    const typed = await until(`document.getElementById("site-q").value === "j/"`);
     check(`panel ${v.name}: "j" and "/" in the field type the character`, typed === true, await js(`document.getElementById("site-q").value`));
     // A query on a page with the panel loaded.
     await js(`(() => { const f = document.getElementById("site-q"); f.value = ""; f.dispatchEvent(new Event("input")); window.fmTime = {}; })()`);
