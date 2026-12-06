@@ -14,6 +14,15 @@ proc fonts {} {
 }
 set fontfiles [fonts]
 
+# A ztcl with the keys of the look of a page of ztcl::typeset (ztcl#1832,
+# ztcl#1834), which a file pdf.style uses.
+apply {{fontfiles} {
+    set d [ztcl::pdf create]
+    set f [ztcl::pdf font $d [dict get $fontfiles fm:fonts/IBMPlexSerif-Regular.ttf]]
+    testConstraint look [expr {![catch {ztcl::typeset book $d {} -fonts [list serif $f] -style {accent #000000 opener_lines 6}}]}]
+    ztcl::pdf delete $d
+}} $fontfiles
+
 set site "format 1\ntitle {Pad Book}\nurl https://a.b/pad/\npages {\n group Start\n docs/index.md\n group Guides\n docs/fuel.md\n}\n"
 set pages {
     docs/index.md "# Pad\n\nThe launch pad.\n"
@@ -161,7 +170,7 @@ test pdf-21 {with no pdf.style, the PDF has the fonts and the look of Flight Man
     list [dict get $o look] [dict get $o fontfiles serif]
 } -result {{} fm:fonts/IBMPlexSerif-Regular.ttf}
 
-test pdf-22 {the fonts and the keys of pdf.style go into the PDF, and pdf.style and pdf/ stay out of the assets} -body {
+test pdf-22 {the fonts and the keys of pdf.style go into the PDF, and pdf.style and pdf/ stay out of the assets} -constraints look -body {
     fake::site [dict merge $fontfiles $pages [list \
         look/page.html [dict get $fake::modern fm:styles/modern/page.html] look/site.css {body {}} \
         look/pdf.style "fonts {serif pdf/Text.ttf}\nstyle {accent #9e2a1b table_label 1 inner 0.2}\n" \
@@ -172,6 +181,13 @@ test pdf-22 {the fonts and the keys of pdf.style go into the PDF, and pdf.style 
         [dict get $o fontfiles serif] [dict get [fm::pdf::style $o 1] inner] [dict get [fm::pdf::style $o 1] accent] \
         [string match *IBMPlexSans* [dict get $r binary pad-book.pdf]] [dict get $r warnings]
 } -result {{} {} site:look/pdf/Text.ttf 86 #9e2a1b 1 {}}
+
+test pdf-24 {with a ztcl that does not know a key of pdf.style, the error says to update ztcl} -constraints !look -body {
+    fake::site [dict merge $fontfiles $pages [list \
+        look/page.html [dict get $fake::modern fm:styles/modern/page.html] look/site.css {body {}} \
+        look/pdf.style "style {accent #9e2a1b}\n"]]
+    string match {error:*older than the look of the PDF*update ztcl*} [fake::build "$site\nstyle look\npdf {}"]
+} -result 1
 
 test pdf-23 {a font of pdf.style that is missing is an error, and base takes the look of a built-in style} -body {
     fake::site [dict merge $fontfiles $pages [list \
