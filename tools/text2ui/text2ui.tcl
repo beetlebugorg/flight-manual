@@ -3,7 +3,7 @@
 # The command line of text to UI.
 #
 #   text2ui.tcl train -size S|M|L -n N -epochs E -out FILE
-#   text2ui.tcl eval -model FILE      (no -model: the rules)
+#   text2ui.tcl eval ?-model FILE? ?-parser rules|model|hybrid? ?-set held|fresh|dev?
 #   text2ui.tcl query ?-model FILE? ?-rules? TEXT
 #   text2ui.tcl gradcheck
 #   text2ui.tcl heldout             (the 200 requests and their gold)
@@ -18,8 +18,10 @@ set root [file dirname [file dirname $dir]]
 source [file join $root lib text2ui lex.tcl]
 source [file join $root lib text2ui rules.tcl]
 source [file join $root lib text2ui model.tcl]
+source [file join $root lib text2ui hybrid.tcl]
 source [file join $dir gen.tcl]
 source [file join $dir handset.tcl]
+source [file join $dir freshset.tcl]
 
 set sizes {S {1024 16 32} M {4096 32 64} L {16384 48 128}}
 
@@ -181,31 +183,47 @@ switch -- [lindex $argv 0] {
         puts "size [opt -size S]: V=$V d=$d h=$h params=$np file=[file size $out] bytes; data ${tgen} ms; train ${ttrain} ms"
     }
     eval {
+        # -parser rules|model|hybrid, -set held|fresh|dev. The failures
+        # of the fresh set print only with -fails fresh: each look at them
+        # makes the set less fresh.
         set mf [opt -model ""]
         if {$mf ne ""} {set m [readModel $mf]}
-        set ok [dict create gen 0 hand 0]
-        set cnt [dict create gen 0 hand 0]
+        set t2u::bar [opt -bar $t2u::bar]
+        set parser [opt -parser [expr {$mf eq "" ? "rules" : "model"}]]
+        set which [opt -set held]
+        switch -- $which {
+            held {set set [heldOut]}
+            dev {set set [devSet]}
+            fresh {set set {}; foreach {t g} $::freshset {lappend set [list $t $g fresh]}}
+        }
+        set ok [dict create]
+        set cnt [dict create]
         set fails {}
         set t0 [clock microseconds]
-        set set [expr {[opt -dev 0] ? [devSet] : [heldOut]}]
         foreach e $set {
             lassign $e text gold src
-            if {$mf ne ""} {
-                set p [lindex [t2u::model::predict $m $text] 0]
-            } else {
-                set p [t2u::rules::parse $text]
+            switch -- $parser {
+                rules {set p [t2u::rules::parse $text]}
+                model {set p [lindex [t2u::model::predict $m $text] 0]}
+                hybrid {set p [lindex [t2u::hybrid $m $text] 0]}
             }
             set got [t2u::progString $p]
             dict incr cnt $src
+            if {![dict exists $ok $src]} {dict set ok $src 0}
             if {$got eq $gold} {dict incr ok $src} else {lappend fails [list $src $text $got $gold]}
         }
         set n [llength $set]
         set us [expr {([clock microseconds] - $t0) / double($n)}]
-        set tot [expr {[dict get $ok gen] + [dict get $ok hand]}]
-        puts [format "%s: %d/%d (%.1f%%)  generated %d/%d  hand %d/%d  %.2f ms per request" \
-            [expr {$mf eq "" ? "rules" : $mf}] $tot $n [expr {100.0 * $tot / $n}] [dict get $ok gen] [dict get $cnt gen] \
-            [dict get $ok hand] [dict get $cnt hand] [expr {$us / 1000.0}]]
-        if {[opt -fails 0]} {
+        set tot 0
+        set parts {}
+        dict for {src c} $cnt {
+            incr tot [dict get $ok $src]
+            lappend parts "$src [dict get $ok $src]/$c"
+        }
+        puts [format "%-6s %-5s: %d/%d (%.1f%%)  %s  %.2f ms per request" \
+            $parser $which $tot $n [expr {100.0 * $tot / $n}] [join $parts "  "] [expr {$us / 1000.0}]]
+        set f [opt -fails 0]
+        if {$f ne "0" && ($which ne "fresh" || $f eq "fresh")} {
             foreach f $fails {lassign $f s t g w; puts "  \[$s\] $t\n      got  $g\n      want $w"}
         }
     }

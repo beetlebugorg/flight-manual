@@ -84,6 +84,20 @@ The test has 200 held-out requests: 148 generated with held-out pieces and texts
 - **The time of a query.** Native: 1.3 to 2.5 ms for each request, with the decoding in Tcl. The rules use 14 to 35 ms, because of the edit distance in Tcl. In the wasm library of ztcl main (ztcl#1807), in Node.js: the same 163/200, a median of 3.4 ms, a 95th percentile of 8.9 ms, and 39 ms for the load of the model file. The first query is slower (59 ms), because it fills the cache of the word classes.
 - **How the design got here.** The first model had 11 tags with the number of the widget (`K1`, `T2`) and a relation head on the mean of the request: 52.5%. The start head and the relation tags gave 61%. The word class feature gave 76%. The grammar rule of the split (a second widget needs a word of a place) and the first kind phrase gave 81.5%. Each of these changes came after a look at the failures of the held-out requests. The rules also had one fix after a look at the failures of the hand-written requests. So both numbers are higher than on requests that no one saw. A new test set is necessary before a decision on the product.
 
+### The hybrid and the fresh set
+
+`lib/text2ui/hybrid.tcl` runs the rules and the model. When they agree, the result is their program. When they disagree, the result is the program of the rules, and the model fills each slot that the rules leave empty at the same place. A bar of confidence for the model to win a conflict made the result worse on the held-out requests: 170 with a bar of 0.9, 174 with 0.99, and 176 with no win.
+
+`tools/text2ui/freshset.tcl` has 100 more hand-written requests. They went in the repository (commit 139b996) before any parser ran on them, and `eval -set fresh` prints only the count unless `-fails fresh` is given.
+
+| Parser | Held out (200) | Fresh (100) | Time for each request |
+|---|---|---|---|
+| Rules | 174 (87.0%) | 67 (67.0%) | 8 to 21 ms |
+| Model S | 163 (81.5%) | 63 (63.0%) | 0.9 to 1.8 ms |
+| Hybrid | 176 (88.0%) | 69 (69.0%) | 11 to 18 ms |
+
+The fresh set is 20 points lower for each parser. It is the better measure of requests of people: the held-out requests come from the same kind of templates as the train data, and both parsers had changes after a look at their failures.
+
 The 5 hardest failures of model S:
 
 | Request | Model | Gold | Cause |

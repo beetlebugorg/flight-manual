@@ -29,3 +29,10 @@ test text2ui-5 {a typo of a closed word is one edit} -body {
 test text2ui-6 {the JSON of a result} -body {
     t2u::json [t2u::canon [t2u::widget kind label text {say "hi"}] "" none] 0.5 {zork}
 } -result {{"program":{"layout":"single","widgets":[{"kind":"label","text":"say \"hi\"","color":"","size":"normal","weight":"normal"}]},"code":"label .w1 -text {say \"hi\"}\npack .w1 -side top -padx 8 -pady 4","confidence":0.500,"unknown_words":["zork"]}}
+
+test text2ui-7 {make gives the JSON of the rules when no model is loaded} -setup {
+    source [file join [file dirname [info script]] .. lib text2ui hybrid.tcl]
+} -body {
+    string match {*"kind":"button","text":"Delete","color":"red"*"confidence":1.000*} \
+        [t2u::make {a red button that says Delete}]
+} -result 1
