@@ -62,4 +62,4 @@ What differs and is not in the compare:
 - The `<title>` of a reference page has no words "Tcl command".
 - The checks of the repository of ztcl, such as the table of capabilities of `SECURITY.md`, stay in ztcl.
 
-Next: [The Hangar Floor docs site](hangar-floor-site.md).
+Next: [The Hangar Floor docs site](hangar-floor.md).

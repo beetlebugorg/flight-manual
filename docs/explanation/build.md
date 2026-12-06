@@ -27,4 +27,4 @@ This page explains the steps of `flight-manual build`, from the site file to the
 - **The links are relative.** A page links to `../install/`, with a path from the page. The site works in each folder of a server and from the disk.
 - **The same input gives the same output.** The order of each list is fixed, and no step uses the clock or a random number. A change of the output comes from a change of the input.
 
-Next: [The ztcl docs site](ztcl-site.md).
+Next: [Flight Manual](../README.md), the start of the docs.

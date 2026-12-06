@@ -93,9 +93,4 @@ fm::panel::preview recipe my::preview
 
 An error of a preview goes to the console of the browser, and the pane keeps the title.
 
-## The extensions of the ztcl site and the ztk site
-
-- The ztcl site ([sites/ztcl/ztcl.tcl](https://github.com/beetlebugorg/flight-manual/blob/main/sites/ztcl/ztcl.tcl), the procs `z::search` and `z::searchext`): the data of each command is a short example of the reference with its result, which the default pane shows as a terminal. A query hook sends "current time" and "now" to `clock`.
-- The ztk site: the preview of a widget command draws the widget with ztk, and the static picture of the widget is the fallback.
-
 Next: [Search](../reference/search.md).

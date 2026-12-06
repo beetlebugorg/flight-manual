@@ -51,6 +51,5 @@ Each fact of the program, complete and exact.
 ## Explanation
 
 - [How a build works](explanation/build.md): the steps from the site file to the output folder.
-- [The ztcl docs site](explanation/ztcl-site.md): a large site with a plugin, and its compare with the old builder.
 
 Next: [What Flight Manual is](what-it-is.md).

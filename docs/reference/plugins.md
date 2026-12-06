@@ -66,8 +66,6 @@ proc fence {page info text} {
 }
 ```
 
-`sites/ztcl/ztcl.tcl` is the plugin of the ztcl docs site.
-
 ## The examples of the hooks
 
 | Hook | Example |
