@@ -34,6 +34,7 @@ namespace eval t2t {
 proc t2t::emit {tree} {
     variable vars 0
     variable radioOn
+    variable stubs {}
     unset -nocomplain radioOn
     set tree [canon $tree]
     lassign [parts $tree] kind opts kids
@@ -49,7 +50,7 @@ proc t2t::emit {tree} {
         }
     }
     lappend lines {*}[emitChildren window "" $body]
-    join $lines \n
+    join [concat [dict keys $stubs] $lines] \n
 }
 
 # The commands of the children of a node at path p (with no trailing
@@ -137,69 +138,98 @@ proc t2t::packLine {c cp dir place} {
     return "pack $cp -side $side -padx 4 -pady 4"
 }
 
+# The command and the options that the emitter writes for a node of
+# kind with text t in a parent of kind pk. The parser uses the same
+# defaults: an option of the code with another value is a widget option
+# of the node (-o).
+proc t2t::emitDefaults {kind t pk {orient h}} {
+    set inForm [expr {$pk eq "form"}]
+    set ph [expr {$t ne "" && !$inForm ? [list -placeholder $t] : {}}]
+    switch -- $kind {
+        col - row - form - buttons {return {ttk::frame {}}}
+        toolbar {return {ttk::frame {-padding 4}}}
+        tab {return {ttk::frame {-padding 8}}}
+        group {return [list ttk::labelframe [list -text $t -padding 8]]}
+        tabs {return {ttk::notebook {}}}
+        split {return [list ttk::panedwindow [list -orient [expr {$orient eq "v" ? "vertical" : "horizontal"}]]]}
+        button {return [list ttk::button [list -text $t]]}
+        label {return [list ttk::label [list -text $t]]}
+        entry {return [list ttk::entry $ph]}
+        password {return [list ttk::entry [concat {-show *} $ph]]}
+        combobox {return [list ttk::combobox $ph]}
+        spinbox {return [list ttk::spinbox [concat {-from 0 -to 100} $ph]]}
+        checkbutton {return [list ttk::checkbutton [list -text $t -variable ::v?]]}
+        radiobutton {return [list ttk::radiobutton [list -text $t -variable ::radio -value $t]]}
+        scale {return {ttk::scale {-from 0 -to 100}}}
+        progressbar {return {ttk::progressbar {-value 40}}}
+        listbox {return {listbox {-height 6}}}
+        text {return {text {-width 40 -height 8}}}
+        canvas {return {canvas {-width 120 -height 120 -background #d1d5db}}}
+        separator {
+            return [list ttk::separator [list -orient [expr {$pk in {row toolbar buttons} ? "vertical" : "horizontal"}]]]
+        }
+        menu - menubar {return {menu {-tearoff 0}}}
+    }
+    error "no code for $kind"
+}
+
+# The stub of a command or an image that an option names: a proc that
+# returns 1, or an empty photo image, so the code runs.
+proc t2t::stubs {o} {
+    variable stubs
+    dict for {k v} $o {
+        if {$k in {-command -postcommand -invalidcommand -validatecommand -xscrollcommand
+                -yscrollcommand -tearoffcommand}} {
+            dict set stubs "proc $v args {return 1}" 1
+        } elseif {$k eq "-image"} {
+            dict set stubs "image create photo $v -width 24 -height 24" 1
+        }
+    }
+}
+
 # The commands of one node at path cp, in a parent of kind pk.
 proc t2t::emitNode {c cp pk} {
     variable vars
     variable radioOn
     lassign [parts $c] kind opts kids
-    set t [expr {[dict exists $opts -t] ? [dict get $opts -t] : ""}]
-    set inForm [expr {$pk eq "form"}]
+    set t [t2t::dget $opts -t ""]
+    set o [t2t::dget $opts -o {}]
+    lassign [emitDefaults $kind $t $pk [t2t::dget $opts -orient h]] cmd defs
+    stubs $o
     set lines {}
-    switch -- $kind {
-        col - row - form - buttons {lappend lines "ttk::frame $cp"}
-        toolbar {lappend lines "ttk::frame $cp -padding 4"}
-        group {lappend lines "ttk::labelframe $cp -text [list $t] -padding 8"}
-        tabs {lappend lines "ttk::notebook $cp"}
-        tab {lappend lines "ttk::frame $cp -padding 8"}
-        split {
-            set o [expr {[dict exists $opts -orient] && [dict get $opts -orient] eq "v" ? "vertical" : "horizontal"}]
-            lappend lines "ttk::panedwindow $cp -orient $o"
-        }
-        button {lappend lines "ttk::button $cp -text [list $t]"}
-        label {lappend lines "ttk::label $cp -text [list $t]"}
-        entry - password - combobox - spinbox {
-            set cmd [dict get {entry ttk::entry password ttk::entry combobox ttk::combobox spinbox ttk::spinbox} $kind]
-            set line "$cmd $cp"
-            if {$kind eq "password"} {append line " -show *"}
-            if {$kind eq "spinbox"} {append line " -from 0 -to 100"}
-            if {$t ne "" && !$inForm} {append line " -placeholder [list $t]"}
-            lappend lines $line
-        }
-        checkbutton {
-            set v ::v[incr vars]
-            lappend lines "set $v 0" "ttk::checkbutton $cp -text [list $t] -variable $v"
-        }
-        radiobutton {
-            # The first radio button of the window is on.
-            if {![info exists radioOn]} {
-                set radioOn 1
-                lappend lines "set ::radio [list $t]"
-            }
-            lappend lines "ttk::radiobutton $cp -text [list $t] -variable ::radio -value [list $t]"
-        }
-        scale {lappend lines "ttk::scale $cp -from 0 -to 100"}
-        progressbar {lappend lines "ttk::progressbar $cp -value 40"}
-        listbox {lappend lines "listbox $cp -height 6"}
-        text {lappend lines "text $cp -width 40 -height 8"}
-        canvas {lappend lines "canvas $cp -width 120 -height 120 -background #d1d5db"}
-        separator {
-            set o [expr {$pk in {row toolbar buttons} ? "vertical" : "horizontal"}]
-            lappend lines "ttk::separator $cp -orient $o"
-        }
-        default {error "no code for $kind"}
+    if {$kind eq "checkbutton"} {
+        if {![dict exists $o -variable]} {dict set defs -variable ::v[incr vars]}
+        set v [t2t::dget $o -variable [dict get $defs -variable]]
+        lappend lines "set $v [t2t::dget $o -offvalue 0]"
     }
+    if {$kind eq "radiobutton" && ![info exists radioOn] && ![dict exists $o -variable]} {
+        # The first radio button of the window is on.
+        set radioOn 1
+        lappend lines "set ::radio [list [t2t::dget $o -value $t]]"
+    }
+    set all [dict merge $defs $o]
+    set line "$cmd $cp"
+    dict for {k v} $all {append line " $k [list $v]"}
+    lappend lines $line
     if {[isContainer $kind]} {
         lappend lines {*}[emitChildren $kind $cp $kids [t2t::dget $opts -align left]]
     }
     return $lines
 }
 
+proc t2t::menuLine {node mp} {
+    set o [t2t::dget [lindex [parts $node] 1] -o {}]
+    stubs $o
+    set line "menu $mp"
+    dict for {k v} [dict merge {-tearoff 0} $o] {append line " $k [list $v]"}
+    return $line
+}
 proc t2t::emitMenubar {mb} {
-    set lines [list "menu .menubar -tearoff 0" ". configure -menu .menubar"]
+    set lines [list [menuLine $mb .menubar] ". configure -menu .menubar"]
     set i 0
     foreach m [lindex [parts $mb] 2] {
         set mp .menubar.m[incr i]
-        lappend lines "menu $mp -tearoff 0"
+        lappend lines [menuLine $m $mp]
         lappend lines ".menubar add cascade -label [list [opt $m -t]] -menu $mp"
         foreach it [lindex [parts $m] 2] {
             if {[lindex $it 0] eq "separator"} {
@@ -250,6 +280,7 @@ proc t2t::parse {code} {
     # The widgets: path -> dict kind t opts. The order of each parent.
     set W [dict create . [dict create kind window t "" pack {} grid {} add {}]]
     set menus {}
+    set menuOpts {}
     set menuOrder {}
     set labels {}
     foreach c [commands $code] {
@@ -257,7 +288,16 @@ proc t2t::parse {code} {
         switch -glob -- $cmd {
             set {
                 # The start value of the variable of a check or a radio.
-                if {![regexp {^::(v[0-9]+|radio)$} [lindex $c 1]]} {error "not a command of the grammar: set"}
+                if {[llength $c] != 3 || ![regexp {^(::)?[A-Za-z_][A-Za-z0-9_]*$} [lindex $c 1]]} {
+                    error "not a command of the grammar: set"
+                }
+            }
+            proc {
+                # The stub of a command that an option names.
+                if {[llength $c] != 4 || [lindex $c 2] ne "args"} {error "not a command of the grammar: proc"}
+            }
+            image {
+                if {[lrange $c 1 2] ne {create photo}} {error "not a command of the grammar: image"}
             }
             wm {
                 if {[lrange $c 1 2] ne {title .}} {error "not a command of the grammar: $cmd"}
@@ -277,13 +317,15 @@ proc t2t::parse {code} {
                 if {![dict exists $W $pp]} {error "no parent of $p"}
                 set t ""
                 foreach k {-text -placeholder} {if {[dict exists $o $k]} {set t [dict get $o $k]}}
-                if {$kind eq "entry" && [dict exists $o -show]} {set kind password}
                 set rec [dict create kind $kind t $t pack {} grid {} add {} opts $o]
                 dict set W $p $rec
             }
             menu {
                 set p [lindex $c 1]
                 dict set menus $p {}
+                set mo [lrange $c 2 end]
+                if {[dict exists $mo -tearoff] && [dict get $mo -tearoff] eq "0"} {dict unset mo -tearoff}
+                dict set menuOpts $p $mo
             }
             pack {
                 set p [lindex $c 1]
@@ -332,10 +374,10 @@ proc t2t::parse {code} {
         set ms {}
         foreach pair $menuOrder {
             lassign $pair mp label
-            lappend ms [make menu [dict create -t $label] [t2t::dget $menus $mp {}]]
+            lappend ms [make menu [dict create -t $label -o [t2t::dget $menuOpts $mp {}]] [t2t::dget $menus $mp {}]]
         }
         lassign [parts $tree] k o kids
-        set tree [make $k $o [concat [list [make menubar {} $ms]] $kids]]
+        set tree [make $k $o [concat [list [make menubar [dict create -o [t2t::dget $menuOpts .menubar {}]] $ms]] $kids]]
     }
     canon $tree
 }
@@ -345,6 +387,25 @@ proc t2t::parseNode {W p labels} {
     set rec [dict get $W $p]
     set kind [dict get $rec kind]
     set opts [dict create -t [dict get $rec t]]
+    if {$kind ne "window"} {
+        set pk [expr {$p eq "." ? "" : [dict get [dict get $W [pathParent $p]] kind]}]
+        set lo [dict get $rec opts]
+        set orient [expr {[t2t::dget $lo -orient ""] eq "vertical" ? "v" : "h"}]
+        set t [dict get $rec t]
+        if {$pk eq "form"} {set t [t2t::dget $labels [pathParent $p].l[regsub {^.*[a-z]} $p {}] ""]}
+        lassign [emitDefaults $kind $t $pk $orient] cmd defs
+        set user {}
+        dict for {k v} $lo {
+            if {$k eq "-text" && $kind ne "group"} continue
+            if {$k eq "-placeholder" && $pk ne "form"} continue
+            if {[dict exists $defs $k] && [dict get $defs $k] eq $v} continue
+            if {$kind eq "checkbutton" && $k eq "-variable" && [regexp {^::v[0-9]+$} $v]} continue
+            if {$kind eq "group" && $k eq "-text"} continue
+            if {$kind eq "split" && $k eq "-orient"} continue
+            dict set user $k $v
+        }
+        if {[llength $user]} {dict set opts -o $user}
+    }
     set kids {}
     switch -- $kind {
         form {
