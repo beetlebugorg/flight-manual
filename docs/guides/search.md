@@ -109,7 +109,9 @@ How the build trains it (`lib/meaning.tcl`):
    - a sentence of a page or of a Markdown file that names the command in code, such as "Use `lappend` to add an element to a list", with no code;
    - a comment in code, for each command of the next three lines;
    - the synonyms of the site file, each five times.
-4. It writes `meaning.json`: the 32 best entries of each token and their scores, as bytes.
+4. It writes `meaning.json` (format 3): a vector of 64 numbers for each token and for each page, each number as one byte with a scale for each vector. The score of a query for a page is the product of the query vector and the page vector. The query vector is the weighted mean of the vectors of its tokens.
+
+In the browser, `assets/meaning.tcl` computes the score of each page with `ztcl::tensor` (a `gather`, a matrix product, and a sort) when the ztcl of the panel has it. With an older ztcl, it uses loops of Tcl and gives the same order. It also reads format 2, the best 32 pages of each token, of an older build.
 
 The start values come from a fixed seed, and each tensor command adds in a fixed order, so two builds give the same bytes. The training runs in a new interpreter of the build.
 
@@ -159,25 +161,25 @@ The key `meaning` of the site file:
 | `{reuse 10}` | The percent of new text, from 0 to 100, under which the build uses the last model again. |
 | `{limit 300}` | The time limit of the training, in seconds. |
 
-The numbers on 2026-12-06, with ztcl 1.0.0-beta.10 (ReleaseSafe) on Linux x86_64, on a machine with other work (a load of 15 to 20 on 8 cores). The ztcl site has 1,059 pages and `sources {docs src/lib}`, and the ztk site has 826 pages and `sources {docs src/library examples}`. Each site has `weight 0.6`, the best weight on the set of questions to tune (`tests/quality/*-meaning-dev.txt`). The synonyms of the site file come from that set too, and the set `tests/quality/*-meaning.txt` stays held out.
+The numbers on 2026-12-06, with ztcl 1.0.0-beta.11 (main at 703b2a6d, ReleaseSafe) on Linux x86_64, on a machine with other work. The ztcl site has 1,063 pages and `sources {docs src/lib}`, and the ztk site has 826 pages and `sources {docs src/library examples}`. Each site has `weight 0.9`, the best weight on the set of questions to tune (`tests/quality/*-meaning-dev.txt`). The synonyms of the site file come from that set too, and the set `tests/quality/*-meaning.txt` stays held out.
 
 | What | ztcl | ztk |
 |---|---|---|
-| Build that trains | 178 s (training 156 s), 1.5 GB at most | training 57 s for the pages, after the token vectors |
-| Build with the model in the cache | 20 s | |
-| Build after a change of one Markdown file (0.1% of the text new) | 23 s, the last model | |
-| `meaning.json` | 580,999 bytes, 345,897 with gzip | 575,931 bytes |
+| Build that trains | 100 s (training 88 s), 1.6 GB at most | |
+| Build with the model in the cache | 10 s | |
+| Build after a change of one Markdown file (0.1% of the text new) | 23 s with beta.10, the last model | |
+| `meaning.json` | 526,880 bytes, 375,794 with gzip | 500,160 bytes, 359,419 with gzip |
 | Held-out sentences with the right page first | 18% of 2,856 | 24% of 1,479 |
 | Typos (`lappn`, `lapend`, `lpapend`, `strng map`, `dcit get`, `foreahc`, `regsbu`, `lsrch`, `strng mp`), right page first | 9 of 9 (the engine alone: 7 of 9) | |
 | Names and words (`tests/quality/`), top 1 / top 3 | 36 / 36 of 37, as with no model | 28 / 29 of 29, as with no model |
-| Questions to tune, top 1 / top 3 | 13 / 20 of 40 (no model: 8 / 12) | 12 / 17 of 35 (no model: 10 / 15) |
-| Held-out questions, top 1 / top 3 | 6 / 7 of 20 (no model: 2 / 4) | 10 / 13 of 19 (no model: 6 / 11) |
-| Slowest key of the held-out questions, native | 122 ms | 35 ms |
+| Questions to tune, top 1 / top 3 | 18 / 23 of 40 (no model: 8 / 12) | 15 / 19 of 35 (no model: 10 / 15) |
+| Held-out questions, top 1 / top 3 | 8 / 9 of 20 (no model: 2 / 4) | 10 / 14 of 19 (no model: 6 / 11) |
+| Slowest key of the held-out questions, native, with `ztcl::tensor` | 85 ms (the engine: about 35 ms of it) | 57 ms |
 
 `tools/meaning-quality.tcl` runs the queries of a file with no model and then with the model, and prints both counts:
 
 ```sh
-ztcl --allow file,channels,clock --tclsh tools/meaning-quality.tcl _site/search.json _site/search.txt _site/meaning.json tests/quality/ztcl-meaning.txt -weight 0.6
+ztcl --allow file,channels,clock --tclsh tools/meaning-quality.tcl _site/search.json _site/search.txt _site/meaning.json tests/quality/ztcl-meaning.txt -weight 0.9
 ```
 
 To turn the model off, write `meaning 0` in the site file.

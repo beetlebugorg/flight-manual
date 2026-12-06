@@ -10,7 +10,7 @@ inputs:
       ztcl::markdown and the book of ztcl::typeset, which no release
       has yet. The build is for the baseline CPU, so the program in the
       cache runs on each runner.
-    default: d37ebbabdbe1a70a938088e408b66f46e8d71866
+    default: 703b2a6dc6ae0cdab55b0f28597b9957f3435b00
   version:
     description: The tag of the ztcl release, when commit is empty
     default: v1.0.0-beta.7

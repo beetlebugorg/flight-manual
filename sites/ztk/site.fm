@@ -20,7 +20,7 @@ preload {assets/kit/fonts/Inter-Regular-Latin1.woff2 assets/kit/fonts/Inter-Bold
 parts   details
 meaning {
     sources {docs src/library examples}
-    weight  0.6
+    weight  0.9
     synonyms {
         {a check box}            reference/checkbutton/
         {a text label}           reference/label/

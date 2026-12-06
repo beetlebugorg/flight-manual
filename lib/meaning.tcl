@@ -39,22 +39,29 @@
 # search.json (a command, a subcommand, or a guide page) from the
 # sentences of its page; the comment of `model` has the steps.
 #
-# The file. The score of a token for an entry is the product of the
-# token vector and the entry vector. The file keeps the `top` best
-# entries of each token, with their scores as bytes (255 is the best
-# score of the model). The score of a query is the mean of the scores of
-# its tokens, so it ranks the entries as the product of the mean of the
-# token vectors does; an entry that is not in the list of a token counts
-# 0 for that token.
+# The file (format 3). The score of a query for an entry is the product
+# q·P of the query vector q and the vector P of the entry. The query
+# vector is the sum of the token vectors T of its tokens, each times its
+# idf weight, over the sum of the weights. T is the trained token vector
+# times the square matrix of `model`, so the browser needs no matrix. Each
+# row of T and of P is 8-bit: a byte b from 1 to 255 and a scale s for
+# the row, with the value (b − 128)·s.
 #
-#   v       2, the format
-#   weight  the weight of the score by meaning in the ranking
-#   top     the count of entries of each token
-#   words   the tokens
-#   idf     the idf of each token, times 10, as integers
-#   near    the entry numbers of each token, `top` for each token, as
-#           16-bit integers (little-endian) in base64
-#   sims    the score of each of them, as bytes in base64
+#   v          3, the format
+#   weight     the weight of the list by meaning in the ranking
+#   dims       the count of numbers of each vector
+#   words      the tokens
+#   idf        the idf of each token, times 10, as integers
+#   tok        the rows of T, as bytes in base64
+#   tokscale   the scale of each row of T, as 32-bit floats
+#              (little-endian) in base64
+#   entries    the entry number of the index of each row of P, as 16-bit
+#              integers (little-endian) in base64; 65535 is no entry
+#   page       the rows of P, as bytes in base64
+#   pagescale  the scale of each row of P
+#
+# Format 2 (`near` and `sims`, the best entries of each token) is still
+# read by web/meaning.tcl.
 
 namespace eval fm::meaning {
     # The English words that are not tokens.
@@ -342,8 +349,7 @@ proc fm::meaning::isolated {index docs pages opts {limit 0}} {
 }
 
 # Runs the command CMD of this namespace in a new interpreter, with a
-# time limit of LIMIT seconds (0: none) when the interpreter has one. The
-# new interpreter has no ztcl::json, so its loops run at full speed.
+# time limit of LIMIT seconds (0: none) when the interpreter has one.
 proc fm::meaning::apart {cmd {limit 0}} {
     if {[catch {interp create} i]} { return [{*}$cmd] }
     try {
@@ -355,6 +361,16 @@ proc fm::meaning::apart {cmd {limit 0}} {
     } finally {
         interp delete $i
     }
+}
+
+# The rows of the matrix X {rows dims} at 8 bits: the bytes, a row after
+# a row, and the scales as 32-bit floats (the top of the file).
+proc fm::meaning::q8 {X} {
+    set T ::ztcl::tensor
+    set s [$T maximum [$T div [$T max [$T abs $X] -axis 1 -keepdims] 127.0] 1e-30]
+    set q [$T div $X $s]
+    set bytes [binary format c* [lmap x [$T flat $q] { expr {round($x) + 128} }]]
+    list $bytes [binary format f* [$T flat $s]]
 }
 
 # The text of meaning.json of a model with no token.
@@ -374,6 +390,16 @@ proc fm::meaning::remap {json paths d weight} {
         lassign $e k path anchor
         if {$anchor eq "" && [lindex $kinds $k] ne "heading" && ![dict exists $now $path]} { dict set now $path $n }
         incr n
+    }
+    if {[regexp {"entries":"([^"]*)"} $json -> ents]} {
+        binary scan [binary decode base64 $ents] su* ents
+        set ents [lmap e $ents {
+            set p [lindex $paths $e]
+            expr {$e != 65535 && [dict exists $now $p] ? [dict get $now $p] : 65535}
+        }]
+        regsub {"entries":"[^"]*"} $json "\"entries\":\"[binary encode base64 [binary format s* $ents]]\"" json
+        regsub {"weight":[^,]*,} $json "\"weight\":$weight," json
+        return $json
     }
     if {![regexp {"near":"([^"]*)"} $json -> near] || ![regexp {"sims":"([^"]*)"} $json -> sims]} { return $json }
     binary scan [binary decode base64 $near] su* near
@@ -780,24 +806,14 @@ proc fm::meaning::model {d model pages o {docs {}}} {
             if {$got == [lindex $x 0]} { incr right }
         }
     }
-    # The score of each token for each entry, and the best entries of
-    # each token.
-    set S [$T linear [$T matmul $E $M] $U]
-    set top [expr {min([dict get $o top], $N)}]
-    set high [$T item [$T max $S]]
-    set near {}
-    set sims {}
-    for {set r 0} {$r < $V} {incr r} {
-        set row [$T slice $S $r]
-        set best [$T flat [$T slice [$T argsort $row -decreasing] [list 0 [expr {$top - 1}]]]]
-        foreach i $best c [$T flat [$T gather $row $best]] {
-            lappend near [lindex $nums $i]
-            lappend sims [expr {$c > 0 ? round(255 * $c / $high) : 0}]
-        }
-    }
+    # The rows of T and of P at 8 bits.
+    set TM [$T matmul $E $M]
+    lassign [q8 $TM] tok tokscale
+    lassign [q8 $U] page pagescale
     set words [lmap w [dict get $model words] { string cat \" [string map {\\ \\\\ \" \\\"} $w] \" }]
     set idf [lmap x [dict get $model idf] { expr {round(10 * $x)} }]
-    set json "{\"v\":2,\"weight\":[dict get $o weight],\"top\":$top,\n\"words\":\[[join $words ,]\],\n\"idf\":\[[join $idf ,]\],\n\"near\":\"[binary encode base64 [binary format s* $near]]\",\n\"sims\":\"[binary encode base64 [binary format c* $sims]]\"}\n"
+    set b64 {x { binary encode base64 $x }}
+    set json "{\"v\":3,\"weight\":[dict get $o weight],\"dims\":$dims,\n\"words\":\[[join $words ,]\],\n\"idf\":\[[join $idf ,]\],\n\"tok\":\"[apply $b64 $tok]\",\n\"tokscale\":\"[apply $b64 $tokscale]\",\n\"entries\":\"[apply $b64 [binary format s* $nums]]\",\n\"page\":\"[apply $b64 $page]\",\n\"pagescale\":\"[apply $b64 $pagescale]\"}\n"
     set stats [dict get $model stats]
     dict set stats entries $N
     dict set stats examples $ns
