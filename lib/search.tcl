@@ -24,6 +24,7 @@
 #           site has 20 pages or more. They are not in `words`, and a
 #           query does not use them.
 #   lens    the count of the words of each page (format 3)
+#   panes   1 when the site has the files pane/N.txt (`panes`)
 #   stems   a map of a stem to the words of the index with that stem
 #           and another form, such as "sort" to "sorted sorting sorts"
 #   synonyms a map of a word to other words that a query of it also
@@ -105,7 +106,12 @@ proc fm::search::stem {w} {
 proc fm::search::plain {pages} {
     set out {}
     foreach p $pages {
-        set t [string trim [regsub -all {\s+} [text [dict get $p body]] " "]]
+        # A paragraph, an item, a row, a heading, and a code block end
+        # with U+2029, and the cells of a row have " — " between them.
+        set b [regsub -all {</t[dh]>\s*<t[dh][^>]*>} [dict get $p body] " — "]
+        set b [regsub -all {</(p|li|tr|h[1-6]|pre|dd|dt|caption)>|<br\s*/?>} $b "&\u2029"]
+        set t [string trim [regsub -all {[ \t\n\r]+} [text $b] " "]]
+        set t [regsub -all {\s*\u2029[\s\u2029]*} $t "\u2029"]
         lappend out [string range $t 0 19999]
     }
     return "[join $out \n]\n"
@@ -174,7 +180,7 @@ proc fm::search::group {p} {
 # prefix, or "": it gets a dict with the keys entries (a list of dicts
 # with the keys kind, page, anchor, title, line, and data), kinds, and
 # synonyms, and gives the dict, such as with more entries.
-proc fm::search::index {pages {order {}} {refs {}} {korder {}} {synonyms {}} {hook ""}} {
+proc fm::search::index {pages {order {}} {refs {}} {korder {}} {synonyms {}} {hook ""} {panes 0}} {
     set kinds [kinds $korder]
     set byref [dict create]
     foreach r $refs { dict set byref [dict get $r page] $r }
@@ -289,5 +295,212 @@ proc fm::search::index {pages {order {}} {refs {}} {korder {}} {synonyms {}} {ho
     set el [lmap e $entries { ejson $kinds $e }]
     set gl [lmap g $gnames { str $g }]
     set kl [lmap k $kinds { str $k }]
-    return "{\"v\":3,\n\"kinds\":\[[join $kl ,]\],\n\"entries\":\[[join $el ,\n]\],\n\"groups\":\[[join $gl ,]\],\n\"pages\":\[[join $plist ,\n]\],\n\"heads\":\[[join $heads ,\n]\],\n\"common\":\[[join $common ,]\],\n\"words\":{[join $out ,\n]},\n\"lens\":\[[join $lens ,]\],\n\"stems\":{[join $sl ,\n]},\n\"synonyms\":{[join $yl ,\n]}}\n"
+    return "{\"v\":3,[expr {$panes ? "\"panes\":1," : ""}]\n\"kinds\":\[[join $kl ,]\],\n\"entries\":\[[join $el ,\n]\],\n\"groups\":\[[join $gl ,]\],\n\"pages\":\[[join $plist ,\n]\],\n\"heads\":\[[join $heads ,\n]\],\n\"common\":\[[join $common ,]\],\n\"words\":{[join $out ,\n]},\n\"lens\":\[[join $lens ,]\],\n\"stems\":{[join $sl ,\n]},\n\"synonyms\":{[join $yl ,\n]}}\n"
+}
+
+# The panes of the panel: a small part of each page, as the page shows
+# it, for the pane of a result. `panes` gives a list of a file name and
+# its text for each page: pane/N.txt for the page number N, a dict of an
+# anchor and the HTML of its part. The anchor "" is the top of the page:
+# the text before the first heading, and the sections usage, synopsis,
+# options, arguments, subcommands, and examples, when the page has them.
+# Each other anchor is its section. Each part ends at the end of an
+# element, at about CAP characters; a long table or list keeps its first
+# rows. The HTML has no script, no style, no event attribute, no id, and
+# no data attribute. A link to the site starts with "@ROOT@", which the
+# panel replaces with the root of the site.
+proc fm::search::panes {pages {cap 2400}} {
+    set out {}
+    set i 0
+    foreach p $pages {
+        set path [dict get $p page]
+        set body [clean [dict get $p body] $path]
+        # Each heading with an id: the place of the heading, its level,
+        # and its id. The heading ends at the next "</hN>".
+        set hs {}
+        foreach {open levr idr} [regexp -all -inline -indices {<h([1-6])\M[^>]*?\sid="([^"]*)"[^>]*>} $body] {
+            set close [string first </h[string range $body {*}$levr]> $body [lindex $open 1]]
+            if {$close < 0} { continue }
+            lappend hs [list [lindex $open 0] [expr {$close + 4}]] $levr $idr
+        }
+        set d [dict create]
+        set first [expr {[llength $hs] ? [lindex $hs 0 0] : [string length $body]}]
+        set top [cut [string range $body 0 [expr {$first - 1}]] $cap]
+        # The end of each section: the next heading of the same level or
+        # a higher one, from a pass from the last heading to the first.
+        set ends {}
+        set next [lrepeat 7 [string length $body]]
+        for {set h [expr {[llength $hs] - 3}]} {$h >= 0} {incr h -3} {
+            set level [string range $body {*}[lindex $hs [expr {$h + 1}]]]
+            set end [string length $body]
+            for {set l 1} {$l <= $level} {incr l} { set end [expr {min($end, [lindex $next $l])}] }
+            set ends [linsert $ends 0 $end]
+            lset next $level [lindex $hs $h 0]
+        }
+        for {set h 0} {$h < [llength $hs]} {incr h 3} {
+            lassign [lrange $hs $h [expr {$h + 2}]] whole levr idr
+            set id [string range $body {*}$idr]
+            set end [lindex $ends [expr {$h / 3}]]
+            set sec [string range $body [expr {[lindex $whole 1] + 1}] [expr {$end - 1}]]
+            dict set d $id [cut $sec $cap]
+            if {[regexp {^(usage|synopsis|options|arguments|subcommands|examples)$} [string tolower $id]]} {
+                append top "<p class=\"fm-h\">[esc [string trim [regsub -all {\s+} [text [string range $body {*}$whole]] " "]]]</p>"
+                append top [cut $sec $cap]
+            }
+        }
+        # A page with a short top and no such section shows its first
+        # section too.
+        if {[string length $top] < 300 && [llength $hs]} {
+            set id [string range $body {*}[lindex $hs 2]]
+            append top [dict get $d $id]
+        }
+        dict set d "" $top
+        set d [dict map {k v} $d { regsub -all {\sid="[^"]*"} $v "" }]
+        lappend out pane/$i.txt $d
+        incr i
+    }
+    return $out
+}
+
+proc fm::search::esc {text} { string map {& &amp; < &lt; > &gt;} $text }
+
+# HTML of the page PATH with no script, no style, no form, no event
+# attribute, no data attribute, no role, and no tabindex, and with each
+# link to the site from the root: "@ROOT@" and the path from the root.
+proc fm::search::clean {html path} {
+    foreach tag {script style iframe object embed form template button nav h1} {
+        if {[string first <$tag $html] >= 0} { regsub -all -nocase "<$tag\\M.*?</$tag>" $html "" html }
+    }
+    regsub -all -nocase {<(input|link|meta)\M[^>]*>} $html "" html
+    regsub -all -nocase {\s(on[a-z]+|data-[a-z0-9-]+|role|tabindex|aria-label|style)="[^"]*"} $html "" html
+    set dir [fm::url::dir [fm::url::outfile $path]]
+    set out ""
+    set at 0
+    foreach {all attr url} [regexp -all -inline -indices {\s(href|src)="([^"]*)"} $html] {
+        set u [string range $html {*}$url]
+        append out [string range $html $at [expr {[lindex $url 0] - 1}]]
+        if {[fm::url::external $u]} {
+            append out $u
+        } elseif {[string index $u 0] eq "#"} {
+            append out @ROOT@$path$u
+        } else {
+            regexp {^([^?#]*)(.*)$} $u -> file rest
+            set to [fm::url::join $dir $file]
+            if {[string index $file end] eq "/" || $file eq ""} { append to / }
+            if {$to eq "/"} { set to "" }
+            append out @ROOT@$to$rest
+        }
+        set at [expr {[lindex $url 1] + 1}]
+    }
+    append out [string range $html $at end]
+    return $out
+}
+
+# The top elements of HTML, and the text between them: a list of
+# strings. A void element, such as <br> or <img>, is an element by
+# itself.
+proc fm::search::blocks {html} {
+    set void {area base br col embed hr img input link meta source track wbr}
+    set out {}
+    set depth 0
+    set from 0
+    foreach {all close name} [regexp -all -inline -indices {<(/?)([A-Za-z][A-Za-z0-9]*)\M[^>]*>} $html] {
+        lassign $all a b
+        set tag [string tolower [string range $html {*}$name]]
+        if {[lindex $close 1] >= [lindex $close 0]} {
+            incr depth -1
+            if {$depth == 0} {
+                lappend out [string range $html $from $b]
+                set from [expr {$b + 1}]
+            }
+            if {$depth < 0} { set depth 0 }
+            continue
+        }
+        if {$depth == 0} {
+            set t [string range $html $from [expr {$a - 1}]]
+            if {[string trim $t] ne ""} { lappend out $t }
+            set from $a
+        }
+        if {$tag in $void || [string index [string range $html $a $b] end-1] eq "/"} {
+            if {$depth == 0} {
+                lappend out [string range $html $a $b]
+                set from [expr {$b + 1}]
+            }
+            continue
+        }
+        incr depth
+    }
+    set t [string range $html $from end]
+    if {[string trim $t] ne ""} { lappend out $t }
+    return $out
+}
+
+# The first elements of HTML up to about CAP characters, each one whole.
+# The element that goes past CAP is in the part when it is a table, a
+# list, or a code block: with its first rows, items, or lines.
+proc fm::search::cut {html cap} {
+    set out ""
+    foreach b [blocks $html] {
+        if {[string length $out] + [string length $b] <= $cap} {
+            append out $b
+            continue
+        }
+        set room [expr {$cap - [string length $out]}]
+        if {$room > $cap / 3 || $out eq ""} { append out [shorten $b [expr {max($room, $cap / 2)}]] }
+        break
+    }
+    return $out
+}
+
+# The element B in about ROOM characters: the first rows of a table, the
+# first items of a list, or the first lines of a code block; else "".
+proc fm::search::shorten {b room} {
+    set tb [string first <tbody $b]
+    set te [string last </tbody> $b]
+    if {$tb >= 0 && $te > $tb} {
+        set hb [string first > $b $tb]
+        set head [string range $b 0 $hb]
+        set rows [string range $b [expr {$hb + 1}] [expr {$te - 1}]]
+        set tail [string range $b $te end]
+        set out $head
+        foreach tr [regexp -all -inline {<tr[^>]*>.*?</tr>} $rows] {
+            if {[string length $out] + [string length $tr] > $room && $out ne $head} { break }
+            append out $tr
+        }
+        return $out$tail
+    }
+    if {[regexp -nocase {^<(ul|ol|dl)\M[^>]*>} $b open tag] && [string match -nocase *</$tag> $b]} {
+        set close </$tag>
+        set inner [string range $b [string length $open] end-[string length $close]]
+        set out $open
+        foreach li [blocks $inner] {
+            if {[string length $out] + [string length $li] > $room && $out ne $open} { break }
+            append out $li
+        }
+        return $out$close
+    }
+    if {[regexp -nocase {^<pre[^>]*>(<code[^>]*>)?} $b open] && [string match -nocase *</pre> $b]} {
+        set close [expr {[string match -nocase *</code></pre> $b] ? "</code></pre>" : "</pre>"}]
+        set inner [string range $b [string length $open] end-[string length $close]]
+        set lines [split $inner \n]
+        set keep {}
+        set n [string length $open]
+        foreach l $lines {
+            if {$n + [string length $l] > $room && [llength $keep]} { break }
+            lappend keep $l
+            incr n [expr {[string length $l] + 1}]
+        }
+        # A span of the highlighter can start in a kept line and end
+        # later: close each open span.
+        set text [join $keep \n]
+        set opens [expr {[regexp -all {<span\M} $text] - [regexp -all {</span>} $text]}]
+        return $open$text[string repeat </span> [expr {max(0, $opens)}]]$close
+    }
+    if {[regexp -nocase {^<div\M[^>]*>} $b open] && [string match -nocase *</div> $b]
+        && [llength [blocks [set inner [string range $b [string length $open] end-6]]]] == 1} {
+        set close </div>
+        set s [shorten $inner $room]
+        return [expr {$s eq "" ? "" : "$open$s$close"}]
+    }
+    return ""
 }

@@ -36,7 +36,7 @@ form.fm-search input:focus ~ .fm-hint, form.fm-search input:not(:placeholder-sho
 .fm-panel {
   position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 60;
   min-width: min(52rem, calc(100vw - 1rem)); height: min(75vh, 34rem);
-  display: flex; flex-direction: column; padding: 0; animation: fm-fade 100ms ease-out; text-align: left; font: 400 15px/1.35 var(--sans, system-ui, sans-serif);
+  display: flex; flex-direction: column; padding: 0; animation: fm-fade 100ms ease-out; text-align: left; font: 400 15px/1.4 var(--sans, system-ui, sans-serif);
   background: var(--surface, var(--bg, Canvas)); color: var(--text, CanvasText);
   border: 1px solid var(--line-strong, var(--line, GrayText)); border-radius: 8px;
   box-shadow: 0 12px 32px rgb(0 0 0 / .22);
@@ -46,28 +46,46 @@ form.fm-search input:focus ~ .fm-hint, form.fm-search input:not(:placeholder-sho
    from the place of the field, with a margin of 8 px to each side. */
 form.fm-search .fm-panel, form.search .fm-panel {
   position: fixed; left: var(--fm-left, 8px); right: auto; top: var(--fm-top, 64px);
-  width: min(52rem, calc(100vw - 16px)); min-width: 0; transform: none;
+  width: min(64rem, calc(100vw - 16px)); min-width: 0; transform: none; height: min(80vh, 40rem);
 }
-.fm-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); min-height: 0; flex: 1 1 auto; }
+.fm-cols { display: grid; grid-template-columns: minmax(380px, 2fr) minmax(0, 3fr); min-height: 0; flex: 1 1 auto; }
 #fm-list { overflow-y: auto; padding: .25rem 0; min-height: 0; }
-.fm-pane { overflow-y: auto; min-height: 0; padding: 16px; border-left: 1px solid var(--line, GrayText); background: var(--bg-soft, var(--bg, Canvas)); }
+.fm-pane {
+  overflow-y: auto; min-height: 0; padding: 16px 24px; border-left: 1px solid var(--line, GrayText);
+  background: var(--surface, var(--bg, Canvas)); font-size: var(--fs-body, 16px); line-height: var(--lh-body, 1.6);
+}
+.fm-pane-body { max-width: 70ch; }
 .fm-fold { display: none; }
 .fm-pane-head { display: flex; gap: 8px; align-items: baseline; margin-bottom: 8px; }
-.fm-pane-head a { font-weight: 700; font-size: 17px; color: var(--text, CanvasText); text-decoration: none; }
+.fm-pane-head a { font-weight: 700; font-size: 20px; line-height: 1.3; color: var(--text, CanvasText); text-decoration: none; }
 .fm-pane-head a:hover { text-decoration: underline; }
-.fm-pane p, .fm-fold p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; max-width: 70ch; }
-.fm-pane p.fm-usage, .fm-fold p.fm-usage { font: 13px/1.5 var(--mono, ui-monospace, monospace); color: var(--text-2, var(--muted, GrayText)); }
-.fm-pane p.fm-desc, .fm-fold p.fm-desc { color: var(--text-2, var(--muted, GrayText)); }
-.fm-section { display: block; margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--link, LinkText); text-decoration: none; }
+.fm-pane p, .fm-fold p { margin: 0 0 12px; font-size: inherit; line-height: inherit; color: var(--text, CanvasText); }
+.fm-pane p.fm-usage, .fm-fold p.fm-usage { font: 14px/1.5 var(--mono, ui-monospace, monospace); color: var(--text, CanvasText); }
+.fm-section { display: block; margin: 0 0 8px; font-size: 16px; font-weight: 600; color: var(--link, var(--accent, LinkText)); text-decoration: none; }
+/* The part of the page, as the page shows it, a bit smaller. */
+.fm-part { color: var(--text, CanvasText); }
+.fm-part > :first-child { margin-top: 0; }
+.fm-part h1, .fm-part h2, .fm-part h3, .fm-part h4, .fm-part .fm-h { font-size: 15px; font-weight: 700; margin: 16px 0 8px; line-height: 1.3; letter-spacing: .02em; }
+.fm-part ul, .fm-part ol { margin: 0 0 12px; padding-left: 1.4em; }
+.fm-part li { margin: 4px 0; }
+.fm-part pre { margin: 0 0 12px; padding: 8px 12px; font: 14px/1.5 var(--mono, ui-monospace, monospace); background: var(--code-bg, Field); border: 1px solid var(--line, GrayText); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fm-part code { font-family: var(--mono, ui-monospace, monospace); font-size: .92em; }
+.fm-part table { border-collapse: collapse; width: 100%; margin: 0 0 12px; font-size: 15px; line-height: 1.45; }
+.fm-part th, .fm-part td { text-align: left; vertical-align: top; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line, GrayText); }
+.fm-part th { font-weight: 600; }
+.fm-part img { max-width: 100%; height: auto; }
+.fm-part a { color: var(--link, var(--accent, LinkText)); }
+.fm-go { display: inline-block; margin-top: 4px; font-weight: 600; color: var(--link, var(--accent, LinkText)); text-decoration: none; }
+.fm-go:hover, .fm-go:focus-visible { text-decoration: underline; }
 .fm-section:hover { text-decoration: underline; }
-.fm-related { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 16px 0 8px; font-size: 13px; }
+.fm-related { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 16px 0 8px; font-size: 15px; }
 .fm-related dt { margin: 0; font-family: var(--mono, ui-monospace, monospace); }
 .fm-related dt a { color: var(--link, LinkText); text-decoration: none; }
 .fm-related dt a:hover { text-decoration: underline; }
-.fm-related dd { margin: 0; color: var(--text-2, var(--muted, GrayText)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fm-related dd { margin: 0; color: var(--text-2, var(--muted, GrayText)); }
 .fm-code { position: relative; margin: 8px 0; }
 .fm-code pre {
-  margin: 0; padding: 8px 72px 8px 12px; font: 13px/1.5 var(--mono, ui-monospace, monospace);
+  margin: 0; padding: 8px 72px 8px 12px; font: 14px/1.5 var(--mono, ui-monospace, monospace);
   background: var(--code-bg, Field); color: var(--text, CanvasText); border: 1px solid var(--line, GrayText);
   border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere;
 }
@@ -81,39 +99,40 @@ form.fm-search .fm-panel, form.search .fm-panel {
 .fm-panel :focus-visible, .fm-copy:focus-visible { outline: 2px solid var(--accent, Highlight); outline-offset: 2px; }
 @keyframes fm-fade { from { opacity: 0; } }
 .fm-group-label {
-  margin: 0; padding: 16px 16px 4px; font-size: 13px; font-weight: 600; font-variant: all-small-caps;
-  letter-spacing: .04em; color: var(--text-2, var(--muted, GrayText));
+  margin: 0; padding: 16px 16px 4px; font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--text-2, var(--muted, GrayText));
 }
 .fm-option {
-  display: block; padding: 8px 16px 8px 13px; color: inherit; text-decoration: none;
+  display: block; padding: 10px 16px 10px 13px; color: inherit; text-decoration: none;
   border-left: 3px solid transparent;
 }
 .fm-option.fm-more { padding-top: 4px; padding-bottom: 4px; }
-.fm-option.fm-more .fm-title { font-weight: 500; font-size: 13px; color: var(--link, var(--accent, LinkText)); }
+.fm-option.fm-more .fm-title { font-weight: 600; font-size: 14px; color: var(--link, var(--accent, LinkText)); }
 .fm-option:hover { background: var(--bg-soft, var(--code-bg, Field)); color: inherit; }
 .fm-option[aria-selected="true"] {
-  background: var(--accent-soft, var(--code-bg, Highlight));
+  background: var(--bg-soft, var(--code-bg, Highlight));
   border-left-color: var(--accent, var(--link, Highlight));
 }
 .fm-head { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
-.fm-title { min-width: 0; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text, CanvasText); }
+.fm-title { min-width: 0; font-size: 16px; font-weight: 600; line-height: 1.35; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text, CanvasText); }
 .fm-title b { font-weight: 800; }
 .fm-kind {
-  flex: none; font-size: 13px; line-height: 1.2; padding: 0 6px; border-radius: 4px;
-  color: var(--text-2, var(--muted, GrayText)); background: var(--bg-soft, var(--code-bg, Field));
+  flex: none; margin-left: auto; font-size: 12px; font-weight: 600; line-height: 1.5; padding: 0 6px; border-radius: 4px;
+  color: var(--text-2, var(--muted, GrayText)); border: 1px solid var(--line, GrayText);
 }
+/* The line: two lines at most. */
 .fm-line {
-  display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 2px;
-  font-size: 13px; color: var(--text-2, var(--muted, GrayText));
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: 2px;
+  font-size: 15px; line-height: 1.45; color: var(--text-2, var(--muted, GrayText));
 }
-.fm-line.fm-usage { font-family: var(--mono, ui-monospace, monospace); }
+.fm-line.fm-usage { font: 14px/1.45 var(--mono, ui-monospace, monospace); }
 .fm-pane img, .fm-pane canvas, .fm-fold img, .fm-fold canvas { display: block; max-width: 100%; height: auto; border-radius: 4px; }
 .fm-panel mark, #search-results mark {
-  background: none; color: inherit; font-weight: 700; text-decoration: underline;
+  background: none; color: var(--text, CanvasText); font-weight: 700;
 }
 .fm-none, .fm-keys { margin: 0; padding: 8px 16px; font-size: 13px; color: var(--text-2, var(--muted, GrayText)); }
-.fm-none { order: -1; font-size: 14px; }
-.fm-keys kbd { font: 500 13px/1 var(--mono, ui-monospace, monospace); border: 1px solid var(--line, GrayText); border-radius: 3px; padding: 1px 4px; margin-left: .7rem; }
+.fm-none { order: -1; font-size: 15px; }
+.fm-keys kbd { font: 500 12px/1 var(--mono, ui-monospace, monospace); border: 1px solid var(--line, GrayText); border-radius: 3px; padding: 1px 4px; margin-left: .7rem; }
 .fm-keys kbd:first-child { margin-left: 0; }
 .fm-keys { border-top: 1px solid var(--line, GrayText); }
 .fm-results-group h2 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
@@ -137,9 +156,10 @@ form.fm-search .fm-panel, form.search .fm-panel {
   .fm-cols { display: block; overflow-y: auto; }
   #fm-list { overflow: visible; }
   .fm-pane { display: none; }
-  .fm-fold { display: block; padding: .2rem .8rem .5rem 1.2rem; }
+  .fm-fold { display: block; padding: 4px 16px 12px 16px; font-size: 15px; line-height: 1.55; }
   .fm-fold:empty { display: none; }
   .fm-fold .fm-pane-head, .fm-fold p.fm-usage { display: none; }
+  .fm-fold .fm-part { max-height: 45vh; overflow-y: auto; }
   .fm-keys, form.fm-search .fm-hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .fm-panel { animation: none; } }

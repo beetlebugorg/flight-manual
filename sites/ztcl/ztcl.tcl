@@ -878,25 +878,35 @@ proc search {index} { z::search $index }
 proc searchext {} { z::searchext }
 
 # The hook search: the data of the entry of each command and subcommand
-# is a short example of the reference (`ex` of legacy.json) with its
-# result, as "CODE => RESULT", for the preview of the panel.
+# is up to 3 examples of the section Examples of its reference page, each
+# as "CODE => RESULT", with a line "---" between them, for the pane of
+# the panel. The examples are the ones that tools/doc-examples.py of ztcl
+# runs, so each result is checked. The shortest ones come first.
+proc z::examples {body} {
+    set at [string first {<h2 id="examples">} $body]
+    if {$at < 0} { return "" }
+    if {![regexp {<pre class="ref-ex"><code>(.*?)</code></pre>} [string range $body $at end] -> code]} { return "" }
+    set out {}
+    foreach {- cmd rest} [regexp -all -inline {data-cmd="([^"]*)"[^>]*>(?:<span class="ref-p">[^<]*</span>[^<]*)+</span>([^<]*)} $code] {
+        set cmd [unesc $cmd]
+        set res [string trim [unesc $rest]]
+        if {[string length $cmd] > 120 || [llength [split $cmd \n]] > 4} { continue }
+        if {[string length $res] > 80 || [string first \n $res] >= 0} { set res "" }
+        lappend out [list [string length $cmd] [expr {$res eq "" ? $cmd : "$cmd => $res"}]]
+    }
+    join [lmap x [lrange [lsort -integer -index 0 $out] 0 2] { lindex $x 1 }] "\n---\n"
+}
+
 proc z::search {index} {
-    variable entries
     set examples [dict create]
-    foreach e $entries {
-        foreach x [expr {[dict exists $e ex] ? [dict get $e ex] : {}}] {
-            set code [string trim [lindex [regexp -inline {^(.*?)(?: => .*)?$} $x] 1]]
-            if {$code eq "" || [string length $x] > 80 || [string first \n $x] >= 0} { continue }
-            set name [lindex [regexp -inline {^[^\s;]+(?: [a-z]+)?} $code] 0]
-            foreach n [list $name [lindex $name 0]] {
-                if {![dict exists $examples $n]} { dict set examples $n $x }
-            }
-        }
+    foreach p [json zig-out/fm/pages.json] {
+        set x [examples [dict get $p body]]
+        if {$x ne ""} { dict set examples [dict get $p page] $x }
     }
     set out {}
     foreach en [dict get $index entries] {
-        if {[dict get $en kind] in {command subcommand} && [dict get $en data] eq "" && [dict exists $examples [dict get $en title]]} {
-            dict set en data [dict get $examples [dict get $en title]]
+        if {[dict get $en kind] in {command subcommand} && [dict get $en anchor] eq "" && [dict exists $examples [dict get $en page]]} {
+            dict set en data [dict get $examples [dict get $en page]]
         }
         lappend out $en
     }

@@ -1,3 +1,3 @@
-Basic Basic is a small site of Flight Manual. Read Install , then the first site .
-Install Put the program on the PATH . Platform File Linux flight-manual Check Run flight-manual version . See the top .
-A first site Go back to the start or install . The site file The site file names the pages. # A proc with a default value. proc greet {{name "pad" }} { puts "Hello, $name" return 1 } flight-manual build "$HOME/site" # the output folder Tip Put the site file at the top of the repository. The pages A page is a Markdown file. A table Key Value title The name of the site { "title" : "Basic" , "pages" : 3 , "draft" : false }
+Basic Basic is a small site of Flight Manual. Read Install , then the first site .
+Install Put the program on the PATH . Platform — File Linux — flight-manual Check Run flight-manual version . See the top .
+A first site Go back to the start or install . The site file The site file names the pages. # A proc with a default value. proc greet {{name "pad" }} { puts "Hello, $name" return 1 } flight-manual build "$HOME/site" # the output folder Tip Put the site file at the top of the repository. The pages A page is a Markdown file. A table Key — Value title — The name of the site { "title" : "Basic" , "pages" : 3 , "draft" : false }

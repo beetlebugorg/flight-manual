@@ -1075,11 +1075,12 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         set html [document $site $tpl $p [nav $menu search/ [dict get $site parts]] "" $script]
         if {$html ne ""} { lappend write search/index.html $html }
         set hook [expr {[fm::plugin::has search] ? {fm::plugin::call search} : ""}]
-        if {[catch {fm::search::index $done [dict get $site groups] [references $site $io] [dict get $site kinds] [dict get $site synonyms] $hook} index]} {
+        if {[catch {fm::search::index $done [dict get $site groups] [references $site $io] [dict get $site kinds] [dict get $site synonyms] $hook [dict get $site panel]} index]} {
             fault $index
             set index ""
         }
         lappend write search.json $index search.txt [fm::search::plain $done]
+        if {[dict get $site panel]} { lappend write {*}[fm::search::panes $done] }
         if {$index ne "" && [meaningon $site]} {
             lappend write meaning.json [meaning $site $done $index $io]
         }

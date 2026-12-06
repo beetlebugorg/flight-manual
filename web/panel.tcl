@@ -59,6 +59,9 @@ namespace eval fm::panel {
     variable field ""
     variable query ""
     variable previews {}
+    # The parts of the pages for the pane (pane/N.txt): a dict of the
+    # page number and its dict of an anchor and HTML.
+    variable parts {}
     variable gen 0
     variable scrub 0
     variable narrow 0
@@ -412,8 +415,67 @@ proc fm::panel::pane {{s ""}} {
     }
     set proc [expr {[dict exists $previews $kind] ? [dict get $previews $kind] :
         $kind in {command subcommand option} ? "fm::panel::commandPreview" : "fm::panel::pagePreview"}]
+    # The part of the page as the page shows it, when the site has the
+    # parts and no preview of its own for the kind.
+    if {![dict exists $previews $kind] && [partPreview $body $r]} { return }
     if {[catch {$proc $body $r $query} msg]} {
         puts stderr "preview $kind: $msg"
+    }
+}
+
+# Fills BOX with the part of the page of the result R, and gives 1; or
+# gives 0 when the site has no parts, or asks the loader for the file of
+# the page and gives 0. For a match in the text of a page, the part is
+# the section of the match.
+proc fm::panel::partPreview {box r} {
+    variable parts
+    variable root
+    variable el
+    if {!$::fm::find::panes || ![dict exists $::fm::find::pageOf [dict get $r page]]} { return 0 }
+    set n [dict get $::fm::find::pageOf [dict get $r page]]
+    if {![dict exists $parts $n]} {
+        dom attr [dict get $el pane] data-fm-load pane/$n.txt
+        return 0
+    }
+    set d [dict get $parts $n]
+    set anchor [dict get $r anchor]
+    set link $r
+    if {$anchor eq "" && [dict get $r kind] ni {command subcommand option}} {
+        set sec [fm::find::section $r]
+        if {[dict size $sec] && [dict exists $d [dict get $sec anchor]]} {
+            set anchor [dict get $sec anchor]
+            dict set link anchor $anchor
+            set h [dom create a]
+            dom class $h add fm-section
+            dom attr $h href [href $link]
+            dom text $h [dict get $sec heading]
+            dom append $box $h
+        }
+    }
+    if {![dict exists $d $anchor]} { set anchor "" }
+    set html [dict get $d $anchor]
+    if {$html eq ""} { return 0 }
+    set part [dom create div]
+    dom class $part add fm-part
+    dom html $part [string map [list @ROOT@ $root] $html]
+    dom append $box $part
+    set go [dom create a]
+    dom class $go add fm-go
+    dom attr $go href [href $link]
+    dom text $go "Open the page ↵"
+    dom append $box $go
+    return 1
+}
+
+# The loader gives the text of the file pane/N.txt of the page N.
+proc fm::panel::parts {n data} {
+    variable parts
+    variable shown
+    variable sel
+    dict set parts $n $data
+    if {$sel >= 0 && $sel < [llength $shown]} {
+        set p [dict get [lindex $shown $sel] page]
+        if {[dict exists $::fm::find::pageOf $p] && [dict get $::fm::find::pageOf $p] == $n} { pane }
     }
 }
 
@@ -476,8 +538,8 @@ proc fm::panel::commandPreview {el r query} {
 proc fm::panel::describe {el r} {
     if {[dict get $r anchor] ne "" || [dict get $r kind] eq "heading"} { return }
     set path [dict get $r page]
-    if {![dict exists $fm::find::pageOf $path]} { return }
-    set d [lindex $fm::find::pages [dict get $fm::find::pageOf $path] 2]
+    if {![dict exists $::fm::find::pageOf $path]} { return }
+    set d [lindex $fm::find::pages [dict get $::fm::find::pageOf $path] 2]
     if {$d eq "" || $d eq [dict get $r line]} { return }
     set p [dom create p]
     dom class $p add fm-desc

@@ -10,7 +10,9 @@ Each page of a site with the panel has a search field at the center of the top b
 - The results are in groups: Commands, Guides, Options, Sections, then Text. An exact name, such as `lsort` or `wm title`, is always the first result. Each group shows its count, and a group with more results ends with a row that opens the search page.
 - Each result shows its title with the match in bold, a tag with its kind, and one line: the usage line of a command, or a snippet of the text of its page with the match marked.
 - A query with no result shows the titles that are near its words, such as `lsort` for `lsrto`.
-- The pane at the right of the list shows the selected result, always in the same order: the title and the kind, the usage line, the description, the example as a terminal with its result, and the options and subcommands of a command. For a page or a section, it shows a longer snippet and the first code block of the section. The pane follows the selection with no click, so the reader can move through the results and see each one. A site can change the pane of a kind of result ([Extend the search](extend-search.md)).
+- The pane at the right of the list shows a small part of the page of the selected result, as the page shows it: for a command, its description, its usage, the table of its options, and its examples with their results; for a section, the section with its lists, tables, and code. For a match in the text of a page, the pane shows the section of the match. A link at the end opens the page.
+- A page and its first section with the same title are one result. Two results with the same title show the title of their parent first, such as "Guides › Search".
+- The line of a result has two lines at most, and starts at the start of the sentence or the paragraph of the match.
 - The panel is always inside the window, below the field.
 - On a screen of 720 px or less, a search button opens the field over the full width of the top bar, and the pane folds below the selected result.
 - With no JavaScript or no WebAssembly, the field is a form that goes to the search page.
