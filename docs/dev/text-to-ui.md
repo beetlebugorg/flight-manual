@@ -132,7 +132,7 @@ The lexical search (`lexsearch.tcl`: the same search with count tables and no ne
 
 ### Results of the search
 
-All parsers on the same sets. The fuzz set is 300 requests with the seed 777, the same for each parser. The fresh set is only counted: no one read its failures. S is the first model of the hybrid section. S4 is the same size (25,548 parameters, 31,527 bytes) trained on the new data and the new tokenizer: 16,000 requests, 8 epochs, 18 minutes.
+All parsers on the same sets. The fuzz set is 300 requests with the seed 777, the same for each parser. The fresh set is only counted: no one read its failures. S is the first model of the hybrid section. S4 is the same size (25,548 parameters, 31,527 bytes) trained on the new data and the new tokenizer: 16,000 requests, 8 epochs, 18 minutes. S5 adds the filler words around the frame to the train data: 36 minutes on a host with a load of 30 to 40.
 
 | Parser | Held out (200) | Fresh (100) | Fuzz (300) | Native time | Wasm time (median) |
 |---|---|---|---|---|---|
@@ -141,10 +141,12 @@ All parsers on the same sets. The fuzz set is 300 requests with the seed 777, th
 | Hybrid, S | 176 (88.0%) | 69 (69.0%) | 196 (65.3%) | 28 ms | |
 | Search, S | 169 (84.5%) | 77 (77.0%) | | 7 ms | |
 | Search, S4 | 171 (85.5%) | 81 (81.0%) | 231 (77.0%) | 2.3 to 5.5 ms | 6.8 ms |
+| Search, S5 | 175 (87.5%) | 84 (84.0%) | 233 (77.7%) | 3 to 6 ms | 4.7 ms |
 
-- **Fresh.** The search with S4 is 13 points above the rules and 12 points above the hybrid on the requests that no one tuned for.
-- **Held out.** The rules are 4 requests above the search. The rules were fixed against the hand-written part of this set.
-- **The time.** In the wasm library of ztcl main, in Node.js: a median of 6.8 ms, a 95th percentile of 30 ms, and 52 ms for the load of the model. The host had a load of 29 from a train run at the same time. Natively, the tokens take 0.1 ms, the tagger 0.8 ms, and the search 1.4 ms.
+- **Fresh.** The search with S5 is 16 points above the rules and 15 points above the hybrid on the requests that no one tuned for.
+- **Held out.** The search with S5 is equal to the rules. The rules were fixed against the hand-written part of this set.
+- **Fuzz.** 67 of 300 fail (22.3%). Most of the rest are typos of two edits in a kind word ("sidnea" for "slider"), and a text at the end of a request with a word of the frame after it ("Count now").
+- **The time.** In the wasm library of ztcl main, in Node.js, with S5: a median of 4.7 ms, a 95th percentile of 31 ms, and 15 ms for the load of the model. The host had a load of 14 to 30 from other work. Natively, the tokens take 0.1 ms, the tagger 0.8 ms, and the search 1.4 ms.
 - **The size.** The model file is 31,527 bytes. The plugin sends it as base64: 42,036 bytes.
 
 ## Limits
