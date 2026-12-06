@@ -1,0 +1,236 @@
+# SPDX-License-Identifier: MIT
+#
+# The command line of text to UI.
+#
+#   text2ui.tcl train -size S|M|L -n N -epochs E -out FILE
+#   text2ui.tcl eval -model FILE      (no -model: the rules)
+#   text2ui.tcl query ?-model FILE? ?-rules? TEXT
+#   text2ui.tcl gradcheck
+#   text2ui.tcl heldout             (the 200 requests and their gold)
+#
+# train generates N train requests, trains, and writes the int8 model.
+# eval runs the 200 held-out requests: 148 generated with held-out
+# pieces and texts, and the 52 hand-written requests. query prints the
+# JSON and the ztk Tcl code of one request.
+
+set dir [file dirname [file normalize [info script]]]
+set root [file dirname [file dirname $dir]]
+source [file join $root lib text2ui lex.tcl]
+source [file join $root lib text2ui rules.tcl]
+source [file join $root lib text2ui model.tcl]
+source [file join $dir gen.tcl]
+source [file join $dir handset.tcl]
+
+set sizes {S {1024 16 32} M {4096 32 64} L {16384 48 128}}
+
+proc opt {name default} {
+    global argv
+    set i [lsearch -exact $argv $name]
+    if {$i < 0} {return $default}
+    lindex $argv $i+1
+}
+
+# -lex FILE: another lex.tcl, for a model of an older feature set.
+if {[set lexFile [opt -lex ""]] ne ""} {source $lexFile}
+
+# The data of the train run: {features tags rel} for each request.
+proc trainData {n V seed} {
+    set gen::seed $seed
+    set out {}
+    set seen [dict create]
+    for {set i 0} {$i < $n} {incr i} {
+        lassign [gen::example train] words tags rel prog starts
+        # The model tags the slot; the start of the second widget gives
+        # its number.
+        set tags [lmap t $tags {expr {[string match R? $t] ? $t : [string index $t 0]}}]
+        set toks [t2u::tokens [gen::text $words]]
+        if {$toks ne $words} {error "tokens differ: $words"}
+        set f [t2u::features $words $V]
+        foreach x $f {dict set seen [lindex $x 0] 1}
+        # Word dropout: 25% of the tokens lose the word feature, so the
+        # model reads the context and the parts of a word too.
+        set unk [expr {[t2u::hash w:<unk>] % ($V - 1) + 1}]
+        set f [lmap x $f {expr {[gen::chance 0.25] ? [lreplace $x 0 0 $unk] : $x}}]
+        lappend out [list $f $tags $starts]
+    }
+    list $out $seen
+}
+
+# The 200 held-out requests: {text gold source}.
+proc heldOut {} {
+    set gen::seed 424242
+    set out {}
+    for {set i 0} {$i < 148} {incr i} {
+        set e [gen::example test]
+        lappend out [list [gen::text [lindex $e 0]] [t2u::progString [lindex $e 3]] gen]
+    }
+    foreach {t g} $::handset {lappend out [list $t $g hand]}
+    return $out
+}
+
+# Requests for a check of a change of the decoding: new train-mode
+# requests, so the held-out requests stay out of each choice.
+proc devSet {} {
+    set gen::seed 99
+    set out {}
+    for {set i 0} {$i < 300} {incr i} {
+        set e [gen::example train]
+        lappend out [list [gen::text [lindex $e 0]] [t2u::progString [lindex $e 3]] gen]
+    }
+    return $out
+}
+
+proc readModel {file} {
+    set f [open $file rb]
+    set data [read $f]
+    close $f
+    t2u::model::load $data
+}
+
+switch -- [lindex $argv 0] {
+    gradcheck {
+        namespace path ::ztcl::tensor
+        set m [t2u::model::init 64 6 8 3]
+        lassign [trainData 3 64 5] data
+        set bt [t2u::model::batch $m $data]
+        # The loss as a function of the model.
+        proc loss {m bt} {
+            set f [t2u::model::forward $m $bt]
+            set L [dict get $bt L]
+            set lsm [logsoftmax [dict get $f Z]]
+            set lt [expr {-[item [sum [mul [reshape [pick $lsm [dict get $bt ys]] [list $L 1]] [dict get $bt mask]]]] / [dict get $bt nreal]}]
+            set lr [expr {-[item [sum [mul [reshape [pick [logsoftmax [dict get $f Y]] [dict get $bt ss]] [list $L 1]] [dict get $bt mask]]]] / [dict get $bt nreal]}]
+            expr {$lt + $lr}
+        }
+        # A step with lr 0 is no change; the gradient is in m after one
+        # step of Adam: m = 0.1 g.
+        lassign [t2u::model::trainStep $m $bt 0.0] m2
+        foreach k {W1 b1 Ug W2 b2 Wo bo Wb bb} {
+            set g [div [dict get $m2 m $k] 0.1]
+            set fl [flat [dict get $m p $k]]
+            set gl [flat $g]
+            set worst 0
+            foreach i {0 3 7 11} {
+                if {$i >= [llength $fl]} continue
+                set e 1e-2
+                set mp $m; set mm $m
+                set sh [shape [dict get $m p $k]]
+                set a $fl; lset a $i [expr {[lindex $fl $i] + $e}]
+                dict set mp p $k [of $a -shape $sh]
+                set a $fl; lset a $i [expr {[lindex $fl $i] - $e}]
+                dict set mm p $k [of $a -shape $sh]
+                set num [expr {([loss $mp $bt] - [loss $mm $bt]) / (2*$e)}]
+                set worst [expr {max($worst, abs($num - [lindex $gl $i]))}]
+            }
+            puts [format "%-3s max |num - grad| = %.2e" $k $worst]
+        }
+        # The embedding: one row of the batch.
+        set id [lindex [dict get $bt uniq] 1]
+        set gE [div [lindex [dict get $m2 embM] $id] 0.1]
+        set row [flat [lindex [dict get $m emb] $id]]
+        set worst 0
+        foreach i {0 2 5} {
+            set mp $m; set mm $m
+            set a $row; lset a $i [expr {[lindex $row $i] + 1e-2}]
+            set em [dict get $m emb]; lset em $id [of $a]; dict set mp emb $em
+            set a $row; lset a $i [expr {[lindex $row $i] - 1e-2}]
+            set em [dict get $m emb]; lset em $id [of $a]; dict set mm emb $em
+            set num [expr {([loss $mp $bt] - [loss $mm $bt]) / 2e-2}]
+            set worst [expr {max($worst, abs($num - [lindex [flat $gE] $i]))}]
+        }
+        puts [format "emb max |num - grad| = %.2e" $worst]
+    }
+    train {
+        lassign [dict get $sizes [opt -size S]] V d h
+        set n [opt -n 6000]
+        set epochs [opt -epochs 6]
+        set bs [opt -batch 8]
+        set lr [opt -lr 0.003]
+        set t0 [clock milliseconds]
+        lassign [trainData $n $V 11] data seen
+        set tgen [expr {[clock milliseconds] - $t0}]
+        set m [t2u::model::init $V $d $h 17]
+        dict set m seen $seen
+        set t0 [clock milliseconds]
+        for {set ep 0} {$ep < $epochs} {incr ep} {
+            # The order of each epoch: a fixed permutation by the seed.
+            set perm [ztcl::tensor::flat [ztcl::tensor::perm [llength $data] [expr {100 + $ep}]]]
+            set tot 0; set nb 0
+            set rate [expr {$lr * (1.0 - 0.8 * $ep / max(1, $epochs - 1))}]
+            for {set i 0} {$i < [llength $perm]} {incr i $bs} {
+                set exs [lmap j [lrange $perm $i [expr {$i + $bs - 1}]] {lindex $data $j}]
+                lassign [t2u::model::trainStep $m [t2u::model::batch $m $exs] $rate] m l
+                set tot [expr {$tot + $l}]; incr nb
+            }
+            puts stderr [format "epoch %d loss %.4f  %.1f s" $ep [expr {$tot / $nb}] [expr {([clock milliseconds] - $t0) / 1000.0}]]
+        }
+        set ttrain [expr {[clock milliseconds] - $t0}]
+        set out [opt -out model.bin]
+        set f [open $out wb]
+        puts -nonewline $f [t2u::model::save $m]
+        close $f
+        set np [expr {$V * $d}]
+        dict for {k v} [dict get $m p] {incr np [ztcl::tensor::size $v]}
+        # The accuracy of the f32 model, before the int8 file.
+        set ok 0
+        foreach e [heldOut] {
+            lassign $e text gold
+            if {[t2u::progString [lindex [t2u::model::predict $m $text] 0]] eq $gold} {incr ok}
+        }
+        puts "f32 model: $ok/200 held out"
+        puts "size [opt -size S]: V=$V d=$d h=$h params=$np file=[file size $out] bytes; data ${tgen} ms; train ${ttrain} ms"
+    }
+    eval {
+        set mf [opt -model ""]
+        if {$mf ne ""} {set m [readModel $mf]}
+        set ok [dict create gen 0 hand 0]
+        set cnt [dict create gen 0 hand 0]
+        set fails {}
+        set t0 [clock microseconds]
+        set set [expr {[opt -dev 0] ? [devSet] : [heldOut]}]
+        foreach e $set {
+            lassign $e text gold src
+            if {$mf ne ""} {
+                set p [lindex [t2u::model::predict $m $text] 0]
+            } else {
+                set p [t2u::rules::parse $text]
+            }
+            set got [t2u::progString $p]
+            dict incr cnt $src
+            if {$got eq $gold} {dict incr ok $src} else {lappend fails [list $src $text $got $gold]}
+        }
+        set n [llength $set]
+        set us [expr {([clock microseconds] - $t0) / double($n)}]
+        set tot [expr {[dict get $ok gen] + [dict get $ok hand]}]
+        puts [format "%s: %d/%d (%.1f%%)  generated %d/%d  hand %d/%d  %.2f ms per request" \
+            [expr {$mf eq "" ? "rules" : $mf}] $tot $n [expr {100.0 * $tot / $n}] [dict get $ok gen] [dict get $cnt gen] \
+            [dict get $ok hand] [dict get $cnt hand] [expr {$us / 1000.0}]]
+        if {[opt -fails 0]} {
+            foreach f $fails {lassign $f s t g w; puts "  \[$s\] $t\n      got  $g\n      want $w"}
+        }
+    }
+    query {
+        set text [lindex $argv end]
+        set mf [opt -model ""]
+        if {$mf ne "" && [lsearch -exact $argv -rules] < 0} {
+            set m [readModel $mf]
+            lassign [t2u::model::predict $m $text] p conf unknown
+        } else {
+            set p [t2u::rules::parse $text]
+            set conf 1.0; set unknown {}
+        }
+        puts [t2u::json $p $conf $unknown]
+        puts ""
+        puts [t2u::code $p]
+        if {[set shot [opt -tcl ""]] ne ""} {
+            set f [open $shot w]
+            puts $f "wm title . {text to UI}\n. configure -padx 16 -pady 16\n[t2u::code $p]"
+            close $f
+        }
+    }
+    heldout {
+        # The held-out requests, one on each line: the text, a tab, the gold.
+        foreach e [heldOut] {puts "[lindex $e 0]\t[lindex $e 1]"}
+    }
+    default {puts stderr "usage: text2ui.tcl train|eval|query|gradcheck ..."; exit 2}
+}
