@@ -9,7 +9,11 @@ Flight Manual builds the docs site of [ztk](https://github.com/beetlebugorg/ztk)
 | `style/page.html`, `style/head.html` | The page template of the ztk site. The style sheets are the files of `docs/site/` of ztk. |
 | `style/fm.css` | Gives the menu and the notes of Flight Manual the look of the ztk site. |
 | `ztk.tcl` | The plugin: the references, the pages of the widget reference, the live examples, the figures, the games, the replays, the widget grid, the tabs, the folded sections, the windows around the shots of the examples, the list "On this page" of a platform page, the landing page, and the redirects of old page paths. |
-| `prepare.sh` | Writes the pages and the pictures of the widget reference with `tools/refdoc.tcl` and `tools/ref-looks.tcl` of ztk, and the size of each picture. The plugin reads these files, so Flight Manual needs no `exec`. |
+| `prepare.sh` | Writes the pages and the pictures of the widget reference with `tools/refdoc.tcl` and `tools/ref-looks.tcl` of ztk, the samples of `tools/samples.tcl` in each look of ztk, and the size of each picture. The plugin reads these files, so Flight Manual needs no `exec`. |
+
+## The contact sheet
+
+Each page of the widget reference has a contact sheet right below its name: small pictures of the sample of the widget in the looks of ztk (Linux light and dark, a phone light and dark, Windows, and macOS), then the first row of its states. Each picture links to its full size. The summary of the page follows the sheet. A page with no sample in `zig-out/fm/samples/` gets no sheet. `tests/ztk-sheet.tcl` checks four pages at 1280 by 800 and at 390 by 844 in a headless Chromium: the place of the sheet, its pictures and links, and that it ends in the first screen.
 
 ## Build it
 

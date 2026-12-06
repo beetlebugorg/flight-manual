@@ -4,6 +4,7 @@
 
 The first version: a docs site from a folder of Markdown files.
 
+- The ztk site: a contact sheet on each page of the widget reference, right below the name, with the sample of the widget in each look of ztk (Linux, a phone, Windows, macOS) and its states. Each picture links to its full size. `sites/ztk/prepare.sh` draws the samples with `tools/samples.tcl` of ztk, and `tests/ztk-sheet.tcl` checks that the sheet is in the first screen at 1280 by 800 and at 390 by 844.
 - A heading h2 to h4 with an id has a link to its own anchor, at the end of the text. It shows when the pointer is over the heading or the link has the focus, and always on a screen with no hover. The build adds its rules to the end of the style sheet of the page, so there is no other request. The search index, the table of contents, and the PDF do not have it.
 
 - Preload links: the site key `preload` lists files of the first view, such as the Inter fonts, and `panel 1` preloads `ztcl.mjs`, `ztcl-host.wasm`, and `search.json` with a low priority and the fetch mode of the loader, so the browser makes one request for each. The ztcl and ztk sites list only the two Inter fonts that each page uses.

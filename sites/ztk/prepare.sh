@@ -10,6 +10,9 @@
 # - pages.json: the pages of the widget reference (tools/refdoc.tcl pages);
 # - looks/: the pictures of the widget reference, light and dark, at a
 #   scale of 2 (tools/refdoc.tcl looks and tools/ref-looks.tcl);
+# - looks.txt: the list of these pictures, for the contact sheets;
+# - samples/: the sample of each widget in each look of ztk, light and
+#   dark (tools/samples.tcl), for the contact sheets;
 # - sizes.txt: the width and the height of each PNG file of
 #   docs/site/shots/ and of looks/, a line "PATH W H". Flight Manual reads
 #   text files, so the plugin gets the sizes from this file.
@@ -27,8 +30,14 @@ exe=zig-out/bin/ztk
 "$exe" --headless --allow interp,exec tools/refdoc.tcl looks "$out/looks.txt"
 "$exe" --headless --scale 2 --allow file,channels tools/ref-looks.tcl "$out/looks.txt" "$out/looks" light
 "$exe" --headless --scale 2 --dark --allow file,channels tools/ref-looks.tcl "$out/looks.txt" "$out/looks" dark
-rm "$out/looks.txt"
-for f in docs/site/shots/*.png $(find "$out/looks" -name "*.png" | sort); do
+# The samples of docs/samples/ in each look, light and dark, with the
+# check that each widget has a sample (tools/samples.tcl).
+if [ -f tools/samples.tcl ]; then
+    "$exe" --headless --allow exec,file,channels,event,interp tools/samples.tcl "$out/samples"
+else
+    mkdir -p "$out/samples"
+fi
+for f in docs/site/shots/*.png $(find "$out/looks" "$out/samples" -name "*.png" | sort); do
     set -- $(od -An -tu1 -j16 -N8 "$f")
     echo "$f $(( ($1 << 24) | ($2 << 16) | ($3 << 8) | $4 )) $(( ($5 << 24) | ($6 << 16) | ($7 << 8) | $8 ))"
 done > "$out/sizes.txt"
