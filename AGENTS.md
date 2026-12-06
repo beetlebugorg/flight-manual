@@ -20,6 +20,7 @@ Use a ztcl with `ztcl::markdown`: a build of ztcl main at the commit of `.github
 | `tools/compare-ztcl.sh ZTCL PYTHON OUT` | Builds the ztcl docs site with `tools/build-docs.py` and with Flight Manual, and compares them ([docs/dev/sites/ztcl.md](docs/dev/sites/ztcl.md)). |
 | `node tests/browser.mjs CHROMIUM BASE PAGE... -search WORD` | Checks a served site in a headless Chromium: the light, the dark, and the phone view, the keyboard, the search, and no console error or failed request. `-panel URL -command NAME -word WORD` checks the panel of the search field, and prints its times and bytes. |
 | `ztcl --allow file,channels --tclsh packaging/homebrew/tap.tcl VERSION DIST TAPDIR` | Writes `Formula/flight-manual.rb` of the Homebrew tap from the archives and `SHA256SUMS` of DIST. The release runs it. |
+| `ztk --headless tests/lamp-check.tcl` | Checks the lamplighter of "Make a widget": his strip never overlaps the widgets, and he touches each new widget one time. |
 | `tests/pin.sh` | Checks the SHA-256 of the ztcl files of `web/ztcl/` against `web/ztcl/PIN`. |
 | `tests/browser.sh [CHROMIUM]` | Builds the docs site, serves it on a local port, and runs `tests/browser.mjs` on it, as CI does. |
 | `tests/examples.sh` | Builds each site of `examples/` with `build/flight-manual` and compares the output with `tests/expected/`. `--update` writes the expected output again. |
