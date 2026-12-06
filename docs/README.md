@@ -10,7 +10,14 @@ This command reads `site.fm` and the Markdown files of `docs/`, checks each link
 
 ## Get the alpha
 
-The current version is 1.0.0-alpha.1, the first release. It is an alpha: the keys of the site file, the slots of a template, and the hooks of a plugin can change before 1.0.0. Download the archive of your platform from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.1), and run the program in it:
+The current version is 1.0.0-alpha.1, the first release. It is an alpha: the keys of the site file, the slots of a template, and the hooks of a plugin can change before 1.0.0. Install it with Homebrew on macOS or Linux:
+
+```sh title="Shell"
+brew install beetlebugorg/tap/flight-manual
+flight-manual version
+```
+
+Or download the archive of your platform from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.1), and run the program in it:
 
 ```sh title="Shell"
 curl -fsSL https://github.com/beetlebugorg/flight-manual/releases/download/v1.0.0-alpha.1/flight-manual-1.0.0-alpha.1-x86_64-linux.tar.gz | tar xz

@@ -2,9 +2,20 @@
 
 This page installs the program `flight-manual` from a release, and checks that it runs. The current version is 1.0.0-alpha.1, an alpha: the keys of the site file, the slots of a template, and the hooks of a plugin can change before 1.0.0.
 
+## Homebrew
+
+On macOS and Linux, install the program from the Homebrew tap of beetlebug:
+
+```sh title="Shell"
+brew install beetlebugorg/tap/flight-manual
+flight-manual version
+```
+
+The last command prints `flight-manual 1.0.0-alpha.1`. `brew upgrade flight-manual` installs a new release.
+
 ## Download the program
 
-Each [release](https://github.com/beetlebugorg/flight-manual/releases) has an archive for each platform and the file `SHA256SUMS`. The program is one file with the Tcl runtime of ztcl in it. It needs no other program.
+With no Homebrew, download the archive. Each [release](https://github.com/beetlebugorg/flight-manual/releases) has an archive for each platform and the file `SHA256SUMS`. The program is one file with the Tcl runtime of ztcl in it. It needs no other program.
 
 | Platform | `target` |
 |---|---|
