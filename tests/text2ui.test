@@ -49,3 +49,18 @@ test text2ui-8 {the English of a program parses back to the program} -body {
 } -setup {
     foreach f {model search} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
 } -result {1 1 1}
+
+test text2ui-9 {the panel asks for a widget only for a request} -setup {
+    source [file join [file dirname [info script]] .. web text2ui make.tcl]
+} -body {
+    lmap q {{make a blue button} {a red button that says Stop} {how to pack a button} button {pack options}} {
+        t2u::web::isRequest $q
+    }
+} -result {1 1 0 0 0}
+
+test text2ui-10 {the fence make-widget of the plugin} -setup {
+    namespace eval t2uplugin [list source [file join [file dirname [info script]] .. web text2ui plugin.tcl]]
+} -body {
+    list [string match {<div class="t2u-page" data-fm-start>*value="a &quot;Go&quot; button"*} \
+        [t2uplugin::fence {page x} make-widget {a "Go" button}]] [t2uplugin::fence {page x} tcl {x}]
+} -result {1 {}}
