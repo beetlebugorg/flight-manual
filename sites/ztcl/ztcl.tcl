@@ -794,7 +794,63 @@ proc z::files {} {
     # removes this list.
     variable book
     lappend out pdf-pages.txt [join $book \n]\n
+    foreach {src path} [kitpages] { lappend out $path [kitpage $src $path] }
     return $out
+}
+
+# ---- the site kit
+
+# The static pages of docs/site of ztcl and the path of each in the site.
+# The plugin writes them with the head and the header of the beetlebug
+# site kit (docs/site/kit/ of ztcl), as tools/build-docs.py of ztcl did:
+# the script of the saved theme, assets/kit/bb.css, and assets/kit/bb.js
+# go before the first style of the page, and the header of the kit
+# replaces <header class="bb-top" data-current="NAME"></header>, with the
+# link NAME of the site marked.
+proc z::kitpages {} {
+    set out [list docs/site/index.html index.html docs/site/try/index.html try/index.html]
+    foreach f [fm::files docs/site/playground] {
+        if {[string match *.html $f]} { lappend out $f playground/[lindex [split $f /] end] }
+    }
+    return $out
+}
+
+proc z::kitheader {root current} {
+    set links {}
+    foreach {href name attr} {try/ Shell {} playground/ Playground {} reference/ Reference { title="Command reference"} https://github.com/beetlebugorg/ztcl GitHub {} overview/ Docs { class="bb-keep"}} {
+        if {![string match https:* $href]} { set href $root$href }
+        set mark [expr {$name eq $current ? { aria-current="page"} : ""}]
+        append links "<a href=\"$href\"$attr$mark>$name</a>"
+    }
+    set here {href="https://beetlebug.org/ztcl/"}
+    set t [string trim [fm::read docs/site/kit/bb-header.html]]
+    set i [string first $here $t]
+    set t [string replace $t $i [expr {$i + [string length $here] - 1}] "$here aria-current=\"page\""]
+    string map [list "{{HERE_URL}}" [expr {$root eq "" ? "./" : $root}] "{{GLYPH}}" tcl "{{HERE_NAME}}" ztcl "{{LINKS}}" $links \
+        "{{SIBS}}" {<a class="bb-sib" href="https://beetlebug.org/ztk/">ztk</a>}] $t
+}
+
+proc z::kitpage {src path} {
+    set root [string repeat ../ [regexp -all / $path]]
+    set text [fm::read $src]
+    set head "<script>try{var t=localStorage.getItem(\"beetlebug-theme\");if(t==\"light\"||t==\"dark\")document.documentElement.dataset.theme=t}catch(e){}</script><link rel=\"stylesheet\" href=\"${root}assets/kit/bb.css\"><script src=\"${root}assets/kit/bb.js\" defer></script>\n"
+    if {[regexp -indices {<link rel="stylesheet"|<style|</head>} $text at]} {
+        set text [string replace $text [lindex $at 0] [lindex $at 0] "$head[string index $text [lindex $at 0]]"]
+    }
+    if {[regexp -indices {<header class="bb-top" data-current="([^"]*)"></header>} $text all name]} {
+        set cur [string range $text {*}$name]
+        set text [string replace $text {*}$all [kitheader $root $cur]]
+    }
+    return $text
+}
+
+# The header of page.html marks the link Docs. A page of the command
+# reference marks the link Reference, as tools/build-docs.py of ztcl did.
+proc z::page {page html} {
+    if {![string match reference/* [dict get $page page]]} { return $html }
+    string map [list \
+        { title="Command reference">Reference</a>} { title="Command reference" aria-current="page">Reference</a>} \
+        { class="bb-keep" aria-current="page">Docs</a>} { class="bb-keep">Docs</a>}] $html
 }
 
 # The hooks of Flight Manual.
@@ -808,3 +864,4 @@ proc html {page body} { z::html $page $body }
 proc nav {page nav} { z::nav $page $nav }
 proc head {page} { z::head $page }
 proc files {} { z::files }
+proc page {page html} { z::page $page $html }
