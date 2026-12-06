@@ -47,6 +47,8 @@ The kinds:
 
 The leaves are `button`, `label`, `entry`, `password`, `checkbutton`, `radiobutton`, `scale`, `combobox`, `spinbox`, `progressbar`, `listbox`, `text`, `canvas` (a picture or a drawing), `separator`, and `item` (a menu entry). A leaf has the key `-t` for its text: the text of a button, a label, or a check; the label of the row of a field in a form; or the placeholder of a field that is not in a form.
 
+**The widget options.** The key `-o` of a node is a dict of the options of its ztk command, such as `{-state disabled -width 20}`, in the order of their names. `lib/text2ui/tree/options.tcl` has the table of the options of each command: the list of `configure` of each command in `ztk --headless`, with a type, the values that the generator draws, and the words of a request for an option. `t2t::optionTable` is the one interface to the table. When the shared table `lib/text2ui/options.tcl` is loaded (`t2u::options`), it gives that table. A few options come from a key of the tree (`-text` from `-t`, `-orient` of a split), and `-labelwidget` of a group needs a second widget, so the grammar does not have it. A command option (`-command save`) names a proc, and the code has a stub of that proc, so the code runs.
+
 **The layout.** A child of a `window`, `col`, `row`, `tab`, `group`, or `toolbar` has a place on the axis of its parent:
 
 | Key | Values | In a column | In a row |
@@ -94,7 +96,7 @@ The build is a function, so the gold tree of a generated request is the build of
 
 ## The generator
 
-`tools/text2ui/tree/gen.tcl` makes an endless stream. `t2t::gen::sample SEED INDEX` gives a tree, its mentions, and several requests for it, each with the gold label of each token. The same SEED and INDEX give the same sample on each host: the generator has its own random numbers (splitmix64 in integer `expr`), and no global state.
+`lib/text2ui/tree/gen.tcl` makes an endless stream. `t2t::gen::sample SEED INDEX` gives a tree, its mentions, and several requests for it, each with the gold label of each token. The same SEED and INDEX give the same sample on each host: the generator has its own random numbers (a linear congruential generator of 32 bits, seeded from SEED and INDEX), and no global state.
 
 1. **The patterns.** A sample starts from a pattern of real apps, with a weight: a form (login, sign up, contact, payment, search), a settings window (tabs, groups), a toolbar with a work area, master and detail (a list and a detail form or text), a dialog (a message, fields, and a bar of buttons), a player, an editor (menus, a toolbar, a text area, a status label), a dashboard (labels, progress bars, a list), and a free mix. A pattern draws its parts: the count of fields, the kinds, the texts from pools of real labels ("Email", "Port", "Font size", "Volume"), the places, and the menus.
 2. **The descriptions.** A grammar writes each request from the mentions, with families of paraphrases for each part ("a login form with ...", "i need a sign in screen: ...", "Make a window that has ..."). Each sample gets requests of these styles: short (the main parts only, with the rest of the gold tree from the defaults of its pattern), long (each part), a different order of the parts, the words of a person who does not program ("a box to type the name", "a dropdown") and of a programmer ("an entry", "a ttk::combobox", "pack it right"), lists with commas, slashes, and "and", and typos (15% of the requests get one, 10% one more). A request of a "short" style that leaves out a part gets a gold tree without that part, so the gold is always the tree that the words give.
@@ -102,12 +104,15 @@ The build is a function, so the gold tree of a generated request is the build of
 4. **Held out by shape.** The shape of a tree is its canonical string with each text removed. A shape with a hash of 0 mod 10 is held out: the train stream skips it, and the dev set and the test set of generated requests come only from such shapes, with the fixed seeds 1001 (dev, 2,000 requests) and 2002 (test, 2,000 requests). So no test shape is in the train data. The texts of the test set come from separate pools.
 5. **The counts.** A train run reports the count of samples it read, and the count of distinct shapes, with a bitmap of 2^25 bits and linear counting.
 
+6. **The options.** Each node gets widget options with a probability of 0.3: one to three options of its command, drawn from the table, with a value that the emitter does not write anyway. The request names each option after its node.
+7. **The checks.** `t2t.tcl check` checks for each request: the tokens, the build of its labels, the plan of the generator, and the round trip of the code. `t2t.tcl coverage` counts each option of each command in the train stream and in the held-out samples, and fails when an option of the table never appears. `tests/text2tree-ztk.sh` runs the code of 1,000 windows of the stream in `ztk --headless`, and fails when one gives an error.
+
 Only the dev set, the test sets, and the model go on disk. A dev set of 2,000 requests is about 1 MB.
 
 ### The test sets
 
 - **Generated.** The dev set and the test set above, from held-out shapes and texts.
-- **Hand.** `tools/text2ui/tree/handset.tcl`: 200 requests, written as people write them, each with its gold tree. They go in the repository before any parser runs on them, and they are only a test: `eval -set hand` prints only the counts, and no one reads its failures for a fix. A set for fixes is separate.
+- **Hand.** `tests/text2tree-hand.tcl`: 200 requests (25 of them out of the grammar, with the gold `none`), written as people write them, each with its gold tree. They go in the repository before any parser runs on them, and they are only a test: `eval -set hand` prints only the counts, and no one reads its failures for a fix. A set for fixes is separate.
 - **The ztk examples.** The windows of `examples/` and the demos of ztk (`settings.tcl`, `signin.tcl`, `calculator.tcl`, `dashboard.tcl`, and others) as trees of this grammar, with three descriptions of each, written by hand. These windows are real, and the generator did not make them.
 - **Fuzz.** A request of the test set with changes that keep the tree: other frames, case, up to three typos, filler words, and a different order of the parts.
 
@@ -117,7 +122,7 @@ The model reads the tokens of a request and gives the mentions. It is a parser o
 
 1. **The input.** A virtual token `ROOT` goes first. Each token has hashed features, as in the model of one or two widgets: the lower word, a prefix and a suffix of 3 letters, the skeleton, the shape, the place in quotes, and the class of the word in the lexicon (kind, container, place, count, cue).
 2. **The encoder.** An embedding of V hashed rows (d), two convolutions of width 5 (`window` and `matmul`), and one layer of attention with a mask for each request, so a token reads the whole request.
-3. **The tags.** Each token gets one tag: `O` (a filler), `KB` and `KI` (the start and the inside of a kind phrase), `TB` and `TI` (a text), `RB` and `RI` (a reference to a node by its text, as "General has"), `P` (a word of a place), and `C` (a count).
+3. **The tags.** Each token gets one tag: `O` (a filler), `KB` and `KI` (the start and the inside of a kind phrase), `TB` and `TI` (a text), `RB` and `RI` (a reference to a node by its text, as "General has"), `P` (a word of a place), `C` (a count), and `XB` and `XI` (the words of one widget option: "disabled", "width 20", "-relief sunken"). `t2t::opt::read` turns the words of an option into the option and its value, with the phrases of the table first and then the generic form: the name of the option, an optional "set to", and the value.
 4. **The parent.** Each token with a tag `KB`, `TB`, `P`, or `C` points to one token: a kind phrase points to its parent (a kind phrase, a reference, or `ROOT`), and a text, a place, or a count points to its mention. The score of a pair is a product of two projections of the encoder (bilinear), plus a bias for the distance of the two tokens, in buckets. The loss is the cross entropy of the tags and of the parent of each token with a parent.
 5. **The values.** The kind of a kind phrase, the place of a place phrase, and the count come from the lexicon. A text is a copy of the words of the request. So the model only decides the roles and the links, and a word that it never saw can be a text.
 
