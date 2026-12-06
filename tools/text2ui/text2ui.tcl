@@ -16,6 +16,7 @@
 
 set dir [file dirname [file normalize [info script]]]
 set root [file dirname [file dirname $dir]]
+source [file join $root lib text2ui options.tcl]
 source [file join $root lib text2ui lex.tcl]
 source [file join $root lib text2ui rules.tcl]
 source [file join $root lib text2ui model.tcl]
@@ -30,6 +31,10 @@ source [file join $dir freshset.tcl]
 source [file join $dir caseset.tcl]
 source [file join $dir freshset2.tcl]
 source [file join $dir genset.tcl]
+source [file join $dir kindcases.tcl]
+foreach f {wideset.tcl freshwide.tcl} {
+    if {[file exists [file join $dir $f]]} {source [file join $dir $f]}
+}
 
 set sizes {S {1024 16 32} M {4096 32 64} L {16384 48 128}}
 
@@ -82,7 +87,7 @@ proc devSet {} {
     set out {}
     for {set i 0} {$i < 300} {incr i} {
         set e [gen::example train]
-        lappend out [list [gen::text [lindex $e 0]] [t2u::progString [lindex $e 3]] gen]
+        lappend out [list [gen::text [lmap t [lindex $e 5] {lindex $t 0}]] [t2u::progString [lindex $e 3]] gen]
     }
     return $out
 }
@@ -213,6 +218,9 @@ switch -- [lindex $argv 0] {
             fresh {set set {}; foreach {t g} $::freshset {lappend set [list $t $g fresh]}}
             fresh2 {set set {}; foreach {t g} $::freshset2 {lappend set [list $t $g fresh2]}}
             cases {set set {}; foreach {t g} $::caseset {lappend set [list $t $g cases]}}
+            kcases {set set {}; foreach {t g s} $::kindcases {lappend set [list $t $g $s]}}
+            wide {set set {}; foreach {t g s} $::wideset {lappend set [list $t $g $s]}}
+            freshwide {set set {}; foreach {t g s} $::freshwide {lappend set [list $t $g $s]}}
         }
         set ok [dict create]
         set cnt [dict create]
@@ -242,7 +250,7 @@ switch -- [lindex $argv 0] {
         puts [format "%-6s %-5s: %d/%d (%.1f%%)  %s  %.2f ms per request" \
             $parser $which $tot $n [expr {100.0 * $tot / $n}] [join $parts "  "] [expr {$us / 1000.0}]]
         set f [opt -fails 0]
-        if {$f ne "0" && ($which ni {fresh fresh2} || $f eq $which)} {
+        if {$f ne "0" && ($which ni {fresh fresh2 freshwide} || $f eq $which)} {
             foreach f $fails {lassign $f s t g w; puts "  \[$s\] $t\n      got  $g\n      want $w"}
         }
     }
@@ -364,6 +372,106 @@ switch -- [lindex $argv 0] {
         set f [open $in rb]; set b [read $f]; close $f
         set f [open $out w]; puts -nonewline $f [binary encode base64 $b]; close $f
         puts "[string length $b] bytes -> $out"
+    }
+    wideset {
+        # The frozen held-out requests of the new kinds and options of a
+        # group: test-mode requests with a kind of the group, or with an
+        # option (inputs). Prints the Tcl of tools/text2ui/wideset.tcl.
+        set groups {options {button label}}
+        set gen::seed [opt -seed 4242]
+        set out {}
+        foreach {g kinds} $groups {
+            set c 0
+            while {$c < [opt -n 50]} {
+                lassign [gen::example test] words tags rel prog starts full
+                set hit 0
+                foreach w [lindex $prog 1] {
+                    if {[dict get $w kind] in $kinds && [dict get [t2u::opts::clean $w] opts] ne ""} {set hit 1}
+                }
+                if {!$hit} continue
+                append out "    [list [gen::text [lmap t $full {lindex $t 0}]]]\n    [list [t2u::progString $prog]] $g\n"
+                incr c
+            }
+        }
+        puts "# SPDX-License-Identifier: MIT\n#\n# The held-out requests of the new kinds and options of text to UI,\n# by group: made by \"text2ui.tcl wideset\" from the held-out pieces and\n# texts, and frozen. No train run reads them.\n\nset wideset \{\n$out\}"
+    }
+    options {
+        # The option table lib/text2ui/options.tcl: the options of each
+        # widget command of ztk (optdump.txt) with the English of each
+        # option (optspec.tcl).
+        source [file join $dir optspec.tcl]
+        set f [open [file join $dir optdump.txt]]
+        set out "# SPDX-License-Identifier: MIT\n#\n# The option table of text to UI, made by \"text2ui.tcl options\" from\n# tools/text2ui/optdump.txt (the options of each widget command of ztk,\n# with their defaults) and tools/text2ui/optspec.tcl (the English of each\n# option). A dict: command -> option -> {type T default D values {...}\n# phrases {...} post {...} adj {...} off {...} slot S chip C}. An option\n# with no English has the type \"\". The path of complex windows reads it\n# too.\n\nnamespace eval t2u \{\}\nset t2u::options \{\n"
+        foreach line [split [string trim [read $f]] \n] {
+            lassign $line cmd opts
+            append out "    $cmd \{\n"
+            foreach o $opts {
+                lassign $o name def
+                set name [string range $name 1 end]
+                set e [dict create type "" default $def]
+                if {[dict exists $optspec $name]} {set e [dict merge $e [dict get $optspec $name]]}
+                dict set e default $def
+                append out "        $name [list $e]\n"
+            }
+            append out "    \}\n"
+        }
+        close $f
+        append out "\}\n"
+        set f [open [file join $root lib text2ui options.tcl] w]
+        puts -nonewline $f $out
+        close $f
+    }
+    coverage {
+        # The options of each kind of the program (the ttk and the classic
+        # command): each needs an English in the option table, a train
+        # phrase of the generator that the strip reads back, a frozen case
+        # (kindcases.tcl), and a chip. Prints covered/total for each kind,
+        # and each gap; exits 1 when a kind of -kinds has a gap.
+        set kinds [opt -kinds {button label}]
+        set bad 0
+        foreach kind $kinds {
+            set names {}
+            foreach c [dict get $t2u::kindCmds $kind] {
+                foreach n [dict keys [dict get $t2u::options $c]] {if {$n ni $names} {lappend names $n}}
+            }
+            set ok 0
+            set gaps {}
+            foreach n [lsort $names] {
+                set e [gen::opts::entryFor $kind $n]
+                set miss {}
+                if {[dict get $e type] eq ""} {lappend miss english}
+                if {[t2u::dget $e chip ""] eq ""} {lappend miss chip}
+                set slot [t2u::dget $e slot ""]
+                set key [expr {$n eq "background" ? "color" : $n}]
+                set inCase 0
+                foreach {t g grp} $::kindcases {
+                    if {[string match "*$kind *$key=*" $g] || ($slot eq "text" && [string match "*$kind text=*" $g])} {set inCase 1}
+                }
+                if {!$inCase} {lappend miss case}
+                # The train phrase: 20 tries of the generator, read back.
+                if {$slot ne "text" && [dict get $e type] ne ""} {
+                    set back 0
+                    for {set k 0} {$k < 20 && !$back} {incr k} {
+                        set gen::mode train
+                        set gen::noBackground 0
+                        set r [gen::tableOption $n $e]
+                        if {$r eq ""} continue
+                        lassign $r where toks key0 val
+                        set words [list a $kind {*}[lmap x $toks {lindex $x 0}]]
+                        if {$where eq "pre"} {set words [list a {*}[lmap x $toks {lindex $x 0}] $kind]}
+                        foreach o [lindex [t2u::opts::strip $words] 1] {
+                            if {[lrange $o 0 1] eq [list $key0 $val]} {set back 1}
+                        }
+                    }
+                    if {!$back} {lappend miss train}
+                }
+                if {[llength $miss]} {lappend gaps "$n ([join $miss {, }])"} else {incr ok}
+            }
+            puts "$kind: $ok/[llength $names] options covered"
+            foreach g $gaps {puts "  gap: $g"}
+            if {[llength $gaps]} {set bad 1}
+        }
+        exit $bad
     }
     heldout {
         # The held-out requests, one on each line: the text, a tab, the gold.

@@ -59,6 +59,8 @@ namespace eval t2u::search {
     }
     # The table of prior.tcl: token kind -> {label logp ...}.
     variable prior {}
+    # The tokens and the labels of the last parse, for the chips.
+    variable last {}
 }
 
 proc t2u::search::prior {t i qi} {
@@ -81,7 +83,8 @@ proc t2u::search::tokenKey {w i inq} {
 proc t2u::search::content {w} {
     set l [string tolower $w]
     if {[t2u::colorOf $l] ne "" || [t2u::sizeOf $l] ne "" || [t2u::weightOf $l] ne ""} {return 1}
-    expr {$l in {button btn pushbutton checkbox checkbutton radiobutton radio slider scale entry textbox}}
+    expr {$l in {button btn pushbutton checkbox checkbutton radiobutton radio slider scale entry textbox
+}}
 }
 
 proc t2u::search::kindToken {w} {
@@ -104,7 +107,7 @@ proc t2u::search::kindOfRun {ks} {
         if {[llength [lrange $ks $j $j+1]] == 2} {
             foreach {kind kws} $::t2u::kindWords {if {$two in $kws} {return $kind}}
             set k [t2u::lookup $::t2u::kindWords $two]
-            if {$k ne "" && [t2u::kindOf [lindex $ks $j+1]] eq ""} {return $k}
+            if {$k ne "" && ([t2u::kindOf [lindex $ks $j+1]] eq "" || [t2u::kindOf [lindex $ks $j]] eq "")} {return $k}
         }
         set k [t2u::kindOf [lindex $ks $j]]
         if {$k ne ""} {return $k}
@@ -348,6 +351,7 @@ proc t2u::search::program {toks labels P} {
         set lr [relOfWords $toks $labels]
         if {$lr ne ""} {set rel $lr}
     }
+    set ::t2u::opts::split [list $toks $labels]
     t2u::canon $w1 $w2 $rel
 }
 
@@ -415,19 +419,67 @@ proc t2u::search::describe {prog} {
     lassign $prog layout ws
     set parts {}
     foreach w $ws {
-        dict with w {}
+        set kind [dict get $w kind]
+        set text [dict get $w text]
+        set o [dict get [t2u::opts::clean $w] opts]
         set a {}
-        if {$size ne "normal"} {lappend a $size}
-        if {$weight eq "bold"} {lappend a bold}
-        if {$color ne ""} {lappend a $color}
-        lappend a [dict get {button button label label entry {text field} checkbutton checkbox radiobutton {radio button} scale slider} $kind]
+        if {[t2u::dget $o look ""] eq "classic"} {lappend a classic}
+        if {[t2u::dget $o state ""] eq "disabled"} {lappend a disabled}
+        if {[t2u::dget $o checked 0]} {lappend a checked}
+        if {[t2u::dget $o orient ""] eq "vertical"} {lappend a vertical}
+        if {[dict get $w size] ne "normal"} {lappend a [dict get $w size]}
+        if {[dict get $w weight] eq "bold"} {lappend a bold}
+        if {[dict get $w color] ne ""} {lappend a [dict get $w color]}
+        if {[t2u::dget $o show ""] ne ""} {lappend a password}
+        lappend a [dict get $::t2u::search::kindNames $kind]
         set s [join $a]
         if {$text ne ""} {append s " '$text'"}
+        set post {}
+        if {[dict exists $o width]} {lappend post "width [dict get $o width]"}
+        if {[dict exists $o height]} {lappend post "[dict get $o height] lines tall"}
+        if {[dict exists $o from] && [dict exists $o to]} {
+            lappend post "from [dict get $o from] to [dict get $o to]"
+        } else {
+            if {[dict exists $o from]} {lappend post "min [dict get $o from]"}
+            if {[dict exists $o to]} {lappend post "max [dict get $o to]"}
+        }
+        if {[dict exists $o step]} {lappend post "step [dict get $o step]"}
+        if {[dict exists $o value]} {lappend post "set to [dict get $o value]"}
+        if {[dict exists $o padding]} {lappend post "padding [dict get $o padding]"}
+        if {[dict exists $o mode]} {lappend post indeterminate}
+        if {[dict exists $o values]} {
+            set v [lmap x [dict get $o values] {expr {[llength $x] > 1 ? "'$x'" : $x}}]
+            set last [lindex $v end]
+            set v [expr {[llength $v] > 1 ? "[join [lrange $v 0 end-1] {, }] and $last" : $last}]
+            lappend post "with options $v"
+        }
+        # The other options, with the first phrase of the option table.
+        foreach {k v} $o {
+            if {$k in {look state checked orient show width height from to step value padding mode values}} continue
+            set e [t2u::opts::entryOf $k]
+            if {[dict get $e type] eq "boolean"} {
+                lappend post [expr {$v ? [lindex [dict get $e phrases] 0] : "with [lindex [dict get $e off] 0]"}]
+            } else {
+                lappend post "with [lindex [dict get $e phrases] 0] [join $v]"
+            }
+        }
+        if {[dict exists $o state] && [dict get $o state] ne "disabled"} {lappend post "in state [dict get $o state]"}
+        if {[llength $post]} {append s ", [join $post {, }]"}
         lappend parts $s
     }
     if {[llength $parts] == 1} {return [lindex $parts 0]}
-    set rel [dict get {col {and below it} row {and to its right}} $layout]
+    set rel [dict get {col {and below it} row {and to its right} in {and inside it}} $layout]
     return "[lindex $parts 0], $rel [lindex $parts 1]"
+}
+
+namespace eval t2u::search {
+    variable kindNames {
+        button button label label entry {text field} checkbutton checkbox
+        radiobutton {radio button} scale slider text {text area}
+        spinbox spinbox combobox dropdown listbox listbox
+        progressbar {progress bar} labelframe {group box} frame frame
+        separator separator
+    }
 }
 
 # The parse of a request: {program confidence unknown alternatives}.
@@ -455,6 +507,7 @@ proc t2u::search::parse {m text} {
     }
     set unknown {}
     set labels [lindex $res 0 2]
+    variable last [list $toks $labels]
     foreach t $toks f $feats l $labels {
         if {$l eq "F" && [dict exists $m seen] && ![dict exists [dict get $m seen] [lindex $f 0]] &&
             [string is alpha -strict $t]} {lappend unknown $t}

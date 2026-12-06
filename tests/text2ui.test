@@ -1,6 +1,6 @@
 # The program, the code, and the rules of text to UI (lib/text2ui/).
 source [file join [file dirname [info script]] helpers.tcl]
-foreach f {lex rules} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
+foreach f {options lex rules} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
 
 test text2ui-1 {the tokens keep quoted words and split marks} -body {
     t2u::tokens {a button 'Go' and "Sign up".}
@@ -13,10 +13,11 @@ test text2ui-2 {a widget above the first one comes first in the window} -body {
 test text2ui-3 {the code of a program} -body {
     t2u::code [t2u::canon [t2u::widget kind entry text Name size large weight bold] \
         [t2u::widget kind scale text Level color teal] right]
-} -result {entry .w1 -font {TkDefaultFont 20 bold}
-.w1 insert 0 Name
-scale .w2 -label Level -orient horizontal -background #0d9488
-pack .w1 .w2 -side left -padx 8 -pady 4}
+} -result {ttk::entry .w1 -placeholder Name -font {TkDefaultFont 20 bold}
+ttk::label .w2l -text Level
+ttk::style configure W2.Horizontal.TScale -background #0d9488
+ttk::scale .w2 -orient horizontal -length 200 -style W2.Horizontal.TScale
+pack .w1 .w2l .w2 -side left -padx 8 -pady 4}
 
 test text2ui-4 {the rules parse the request of the design page} -body {
     t2u::progString [t2u::rules::parse {make me a blue button with the word Action and the words foobar underneath}]
@@ -28,7 +29,7 @@ test text2ui-5 {a typo of a closed word is one edit} -body {
 
 test text2ui-6 {the JSON of a result} -body {
     t2u::json [t2u::canon [t2u::widget kind label text {say "hi"}] "" none] 0.5 {zork}
-} -result {{"program":{"layout":"single","widgets":[{"kind":"label","text":"say \"hi\"","color":"","size":"normal","weight":"normal"}]},"code":"label .w1 -text {say \"hi\"}\npack .w1 -side top -padx 8 -pady 4","confidence":0.500,"unknown_words":["zork"]}}
+} -result {{"program":{"layout":"single","widgets":[{"kind":"label","text":"say \"hi\"","color":"","size":"normal","weight":"normal","options":{}}]},"code":"ttk::label .w1 -text {say \"hi\"}\npack .w1 -side top -padx 8 -pady 4","confidence":0.500,"unknown_words":["zork"]}}
 
 test text2ui-7 {make gives the JSON of the rules when no model is loaded} -setup {
     foreach f {model search scope calib hybrid} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
@@ -106,3 +107,68 @@ test text2ui-14 {the place of the second widget comes from the words and their p
         [t2u::search::relOfWords {a button next to a label} {F K1 R R F K2}]
 } -result {below below below right right}
 
+
+test text2ui-15 {the strip takes the words of the options out of a request} -body {
+    lmap q {
+        {a disabled blue button that says Go with width 20}
+        {a password box with a Login button below it}
+        {a number field between 0 and 100 in steps of 5, set to 50}
+        {a button that says Disabled}
+        {a field Step 1 in the classic look}
+    } {
+        lassign [t2u::opts::strip [t2u::tokens $q]] toks opts
+        list [join $toks] [lmap o $opts {lrange $o 0 1}]
+    }
+} -result {{{a blue button that says Go} {{state disabled} {width 20}}} {{a field with a Login button below it} {{show *}}} {{a number field} {{from 0} {to 100} {step 5} {value 50}}} {{a button that says Disabled} {}} {{a field Step 1} {{look classic}}}}
+
+test text2ui-16 {an option goes to the widget of its place that takes it} -body {
+    set t2u::opts::pending {{checked 1 0} {width 20 6}}
+    set t2u::opts::split {{a check A and a button B} {F K1 T1 F F K2 T2}}
+    set p [t2u::canon [t2u::widget kind checkbutton text A] [t2u::widget kind button text B] below]
+    set t2u::opts::pending {{lines 4 3}}
+    set t2u::opts::split -1
+    set q [t2u::canon [t2u::widget kind entry] "" none]
+    set t2u::opts::pending {}
+    list [t2u::progString $p] [t2u::progString $q]
+} -result {{col: checkbutton text=A checked=1 | button text=B width=20} {single: text height=4}}
+
+test text2ui-17 {the code of the options and the look} -body {
+    t2u::code [t2u::canon [t2u::widget kind button text Go color red opts {state disabled padding 12}] \
+        [t2u::widget kind spinbox opts {look classic from 1 to 10 value 5}] below]
+} -result {ttk::style configure W1.TButton -background #dc2626
+ttk::button .w1 -text Go -padding 12 -style W1.TButton
+.w1 state disabled
+spinbox .w2 -from 1 -to 10
+.w2 set 5
+pack .w1 .w2 -side top -padx 8 -pady 4}
+
+test text2ui-18 {the English of a program with options parses back to the program} -setup {
+    foreach f {model search scope calib} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
+} -body {
+    lmap p [list \
+        [t2u::canon [t2u::widget kind entry opts {show * width 20}] "" none] \
+        [t2u::canon [t2u::widget kind label text Hi opts {anchor w relief sunken}] "" none] \
+        [t2u::canon [t2u::widget kind button text Go color blue opts {look classic state disabled}] "" none] \
+        [t2u::canon [t2u::widget kind button text Go opts {font Courier foreground red}] "" none]] {
+        expr {[t2u::progString [t2u::opts::parse t2u::rules::parse [t2u::search::describe $p]]] eq [t2u::progString $p]}
+    }
+} -result {1 1 1 1}
+
+test text2ui-19 {each option of a button and a label parses back from its English} -setup {
+    foreach f {model search scope calib} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
+} -body {
+    set bad {}
+    foreach kind {button label} {
+        foreach c [dict get $t2u::kindCmds $kind] {
+            dict for {n e} [dict get $t2u::options $c] {
+                if {[dict get $e type] in {"" slot boolean} || $n in {state background}} continue
+                set v [lindex [dict get $e values] 0]
+                if {[dict get $e type] eq "color"} {set v [t2u::colorOf $v]}
+                set p [t2u::canon [t2u::widget kind $kind opts [list $n $v]] "" none]
+                set back [t2u::opts::parse t2u::rules::parse [t2u::search::describe $p]]
+                if {[t2u::progString $back] ne [t2u::progString $p]} {lappend bad "$c -$n"}
+            }
+        }
+    }
+    set bad
+} -result {}
