@@ -29,6 +29,7 @@ A plugin defines a proc for each hook that it uses. A hook that a plugin does no
 | `html PAGE BODY` | The HTML of the page, after the build reads it. |
 | `nav PAGE NAV` | The HTML of the menu of the page, for the slot `{{nav}}`. |
 | `head PAGE` | More lines for the `<head>` of the page. |
+| `page PAGE HTML` | The whole HTML of the page, after the templates, such as a header that marks the part of the site of the page. |
 | `files` | More files of the output: a list of paths and their text. The build calls it after `pages`, so a page can link to these files. |
 
 A page of the list of `pages` is a dict with the keys `src`, `page`, `group`, and `label`. A plugin can add a page with its HTML and no Markdown file: `src` is empty, and these keys give the page:

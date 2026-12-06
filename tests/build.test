@@ -252,6 +252,19 @@ test build-16b {the hook nav of a plugin changes the menu of each page} -body {
         [regexp -inline {<p class="extra">[^<]*</p>} [fake::out $r two/index.html]]
 } -result {{{<p class="extra"></p>}} {{<p class="extra">two/</p>}}}
 
+test build-16c {the hook page of a plugin changes the whole HTML of each page} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        docs/two.md "# Two\n"
+        p.tcl {
+            proc page {page html} { string map [list </body> "<p class=\"end\">[dict get $page page]</p></body>"] $html }
+        }
+    }
+    set r [fake::build "$site\nplugins p.tcl\nsearch 0"]
+    list [regexp -inline {<p class="end">[^<]*</p></body>} [fake::out $r index.html]] \
+        [regexp -inline {<p class="end">[^<]*</p></body>} [fake::out $r two/index.html]]
+} -result {{{<p class="end"></p></body>}} {{<p class="end">two/</p></body>}}}
+
 test build-17 {a plugin with allow file reads the files, and an error of a hook names the plugin} -body {
     fake::site {
         docs/index.md "# Pad\n"

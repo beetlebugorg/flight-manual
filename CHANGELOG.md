@@ -4,6 +4,7 @@
 
 The first version: a docs site from a folder of Markdown files.
 
+- The hook `page` of a plugin: it changes the whole HTML of a page, after the templates. The ztcl site uses it to mark the link Reference in the header of the pages of the command reference.
 - The hook `nav` of a plugin: it changes the HTML of the menu of a page. The ztcl site uses it for the commands of the reference in the menu. The ztcl site now builds the docs of ztcl, with the pages, the header, the footer, the links of the reference, the icon of the PDF, and the unreleased entries of the changelog of the last build of `tools/build-docs.py`.
 - The docs site has the header of the beetlebug site kit in `style/`: the menu of the beetlebug projects, the links of the site, and the theme button (Auto, Light, or Dark). `style/kit/` is a copy of the kit. The colors are the palette of `modern`, and the search field is at the top of the menu.
 - The PDF output (`pdf` in the site file): a book of the pages of the menu, with the front matter, the contents, a part for each group, and a chapter for each page, and a PDF of each page, set with `ztcl::typeset` in IBM Plex. Each page links its PDF and the book, and the build checks the structure of each PDF. The docs site has its book.
