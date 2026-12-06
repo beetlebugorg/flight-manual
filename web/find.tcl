@@ -350,12 +350,17 @@ proc fm::find::expand {w open} {
         }
     }
     set n [string length $w]
-    # A typo: only when no word has the same form or starts with W, for a
+    # A typo: only when no word has the same form or starts with W (or W
+    # is rare, below), for a
     # word of 4 letters or more, with 2 edits for 8 letters or more, and
     # no edit of the first letter. A swap of two letters is one edit. The
     # word that the reader still types is near the start of a word of a
     # title: "lappn" is near "lappen" of lappend.
-    if {!$exact && $n >= 4 && ![dict size $out]} {
+    # A word of the text of one or two pages, and of no title, can be a
+    # typo there too, such as the word "messgebox" of a changelog: the
+    # typo pass runs for it as well.
+    set rare [expr {$exact && ![dict exists $byToken $w] && [dict exists $words $w] && [dict size [postings $w]] <= 2}]
+    if {(!$exact || $rare) && $n >= 4 && ([dict size $out] <= $rare)} {
         set max [expr {$n >= 8 ? 2 : 1}]
         # The typos of the words of the titles: the names that a reader
         # types.
@@ -403,7 +408,7 @@ proc fm::find::expand {w open} {
         # A name with a part that the typo found: tk_messagebox for
         # "messgebox".
         foreach {k wt} $out {
-            if {![dict exists $partOf $k]} { continue }
+            if {$wt >= 0.5 || ![dict exists $partOf $k]} { continue }
             foreach t [dict get $partOf $k] {
                 if {![dict exists $out $t]} { dict set out $t $wt }
             }
