@@ -185,7 +185,11 @@ proc z::pages {list} {
     }
     # The pages of the widget reference.
     set ref [json zig-out/fm/pages.json]
-    foreach p $ref { dict set refPages [dict get $p title] [dict get $p page] }
+    variable refDesc
+    foreach p $ref {
+        dict set refPages [dict get $p title] [dict get $p page]
+        dict set refDesc [dict get $p page] [dict get $p description]
+    }
     foreach p $ref {
         set at [dict get $p page]
         set body [dict get $p body]
@@ -204,16 +208,163 @@ proc z::pages {list} {
     # The pages of docs/commands/ go in the rail of the reference, not in
     # a group of their own (build-docs.py nav, ztk#1214).
     set extra {}
+    # The order of the pages of pages.fm, for the pager of a page that is
+    # not in the menu.
+    variable listOrder {}
+    foreach p $list { lappend listOrder [dict get $p page] [dict get $p label] }
     set out [lmap p $out {
         set g [expr {[dict exists $p group] ? [dict get $p group] : ""}]
         if {$g eq "Commands" || [string match Commands/* $g]} {
             dict set p menu 0
             if {[string match Commands/* $g]} { lappend extra [dict get $p label] [dict get $p page] [string range $g 9 end] }
+            variable cmdPages
+            dict set cmdPages [dict get $p page] 1
         }
         set p
     }]
     rail $ref $extra
+    # The pages of the reference: the link to the guide page, the links
+    # to the contact sheets, and the pager (build-docs.py ref_index and
+    # ref_pager).
+    variable refGuides
+    variable refSeq {}
+    variable rail
+    set subs {}
+    foreach p $ref { lappend subs [dict get $p page] [dict get $p title] }
+    foreach {area title top} $rail {
+        if {![string match reference/* $top]} { continue }
+        lappend refSeq $top $title
+        foreach {page t} $subs {
+            if {$page ne $top && [string match $top* $page]} { lappend refSeq $page $t }
+        }
+    }
+    set guideOf {}
+    foreach {guide names} $refGuides {
+        foreach n $names {
+            if {![dict exists $refPages $n]} { error "refGuides: $guide: no page of docs/reference/ for $n" }
+            dict set guideOf [dict get $refPages $n] $guide
+        }
+    }
+    set labelOf {}
+    foreach p $out { if {[dict exists $p label]} { dict set labelOf [dict get $p page] [dict get $p label] } }
+    set out [lmap p $out {
+        set at [dict get $p page]
+        if {[dict exists $p body] && [dict get $p src] eq ""} {
+            set body [dict get $p body]
+            foreach {opt sheet} {-relief reliefs -cursor cursors} {
+                if {[regexp -indices "<h3 id=\"$opt\">.*?</h3><p class=\"ref-lead\">.*?</p>" $body m]} {
+                    set e [lindex $m 1]
+                    set body [string range $body 0 $e]<p\ class=\"ref-links\">Each\ value\ side\ by\ side:\ <a\ href=\"[rel $at sheets/$sheet/]\">the\ contact\ sheet\ of\ the\ $sheet</a></p>[string range $body [expr {$e + 1}] end]
+                }
+            }
+            if {[dict exists $guideOf $at]} {
+                set g [dict get $guideOf $at]
+                set link "<p class=\"ref-links\">Guide: <a href=\"[rel $at $g]\">[esc [dict get $labelOf $g]]</a></p>"
+                # After the contact sheet, which stays right below the h1.
+                set sh [string first {<ul class="ztk-sheet"} $body]
+                if {$sh >= 0} {
+                    set e [expr {[string first </ul> $body $sh] + 5}]
+                    set body [string range $body 0 [expr {$e - 1}]]$link[string range $body $e end]
+                } else {
+                    set body [afterH1 $body $link]
+                }
+            }
+            if {[dict exists $refSeq $at]} { append body [refPager $at] }
+            dict set p body $body
+        }
+        set p
+    }]
     return $out
+}
+
+# BODY with TEXT after its first </h1>, or at its start.
+proc z::afterH1 {body text} {
+    set at [string first </h1> $body]
+    if {$at < 0} { return $text$body }
+    incr at 5
+    return [string range $body 0 [expr {$at - 1}]]\n$text[string range $body $at end]
+}
+
+# The previous and the next page of the reference in the order of the
+# rail (each command, then its subcommands), and the index.
+proc z::refPager {at} {
+    variable refSeq
+    set pages [dict keys $refSeq]
+    set i [lsearch -exact $pages $at]
+    set out ""
+    if {$i > 0} {
+        set o [lindex $pages [expr {$i - 1}]]
+        append out "<a class=\"prev\" href=\"[rel $at $o]\"><span>Previous</span>[esc [dict get $refSeq $o]]</a>"
+    }
+    if {$i + 1 < [llength $pages]} {
+        set o [lindex $pages [expr {$i + 1}]]
+        append out "<a class=\"next\" href=\"[rel $at $o]\"><span>Next</span>[esc [dict get $refSeq $o]]</a>"
+    }
+    append out "<a class=\"up\" href=\"[rel $at reference/]\"><span>Index</span>All commands</a>"
+    return "<nav class=\"pager\" aria-label=\"Pages\">$out</nav>"
+}
+
+# The index page reference/: the list of the commands in the areas of the
+# rail, with the summary of each, and a filter field (build-docs.py
+# ref_index). A guide page of refGuides gets the links to the pages of
+# its commands below its title.
+proc z::refHtml {at body} {
+    variable rail
+    variable refAreas
+    variable refGuides
+    variable refPages
+    variable refDesc
+    if {[dict exists $refGuides $at]} {
+        set links {}
+        foreach n [dict get $refGuides $at] {
+            lappend links "<a href=\"[rel $at [dict get $refPages $n]]\"><code>[esc $n]</code></a>"
+        }
+        return [afterH1 $body "<p class=\"ref-links\">Command reference: [join $links {, }]</p>"]
+    }
+    variable cmdPages
+    variable listOrder
+    if {[dict exists $cmdPages $at]} {
+        # A page of docs/commands/ is not in the menu, so Flight Manual
+        # gives it no pager: the pager of build-docs.py, in the order of
+        # pages.fm.
+        set pages [dict keys $listOrder]
+        set i [lsearch -exact $pages $at]
+        set out ""
+        if {$i > 0} {
+            set o [lindex $pages [expr {$i - 1}]]
+            append out "<a class=\"prev\" href=\"[rel $at $o]\"><span>Previous</span>[esc [dict get $listOrder $o]]</a>"
+        }
+        if {$i + 1 < [llength $pages]} {
+            set o [lindex $pages [expr {$i + 1}]]
+            append out "<a class=\"next\" href=\"[rel $at $o]\"><span>Next</span>[esc [dict get $listOrder $o]]</a>"
+        }
+        return "$body<nav class=\"pager\" aria-label=\"Pages\">$out</nav>"
+    }
+    if {$at ne "reference/"} { return $body }
+    set summary {}
+    foreach {- name text} [regexp -all -inline -line {^- \[`([^`]+)`\]\([^)]+\)[^:]*: (.+)$} [fm::read docs/commands/README.md]] {
+        dict set summary $name [string trim $text]
+    }
+    set titles [dict merge $refAreas {platform "Platform commands"}]
+    set areas {}
+    foreach {area title top} $rail {
+        set text [expr {[dict exists $refDesc $top] ? [dict get $refDesc $top] : [dict exists $summary $title] ? [dict get $summary $title] : ""}]
+        dict lappend areas $area [list [string tolower $title] $title $top $text]
+    }
+    set sections ""
+    foreach area [dict keys $titles] {
+        if {![dict exists $areas $area]} { continue }
+        set rows ""
+        foreach e [lsort -index 0 [dict get $areas $area]] {
+            lassign $e key title top text
+            append rows "<li data-name=\"[esc $key]\"><a href=\"[rel reference/ $top]\"><code>[esc $title]</code></a> [esc $text]</li>"
+        }
+        append sections "<section class=\"ref-area\"><h2 id=\"$area\">[esc [dict get $titles $area]]</h2><ul class=\"ref-list\">$rows</ul></section>"
+    }
+    append body {<p class="ref-search"><label>Find a command <input type="search" id="ref-q" autocomplete="off" spellcheck="false" placeholder="grid, ttk::entry, wm"></label></p><p class="ref-none" hidden>No command matches.</p>} \
+        $sections \
+        {<script>{const q=document.getElementById("ref-q"),none=document.querySelector(".ref-none");q.addEventListener("input",()=>{const t=q.value.trim().toLowerCase();let n=0;document.querySelectorAll(".ref-list li").forEach(li=>{const on=!t||li.dataset.name.includes(t);li.hidden=!on;if(on)n++;});document.querySelectorAll(".ref-area").forEach(s=>{s.hidden=!s.querySelector("li:not([hidden])");});none.hidden=n>0;});}</script>}
+    return $body
 }
 
 # The areas of the reference, in the order of `setting areas` of
@@ -229,6 +380,31 @@ namespace eval z {
     # The rail of the reference: a list of the area, the title, and the
     # page of each command, in the order of the rail.
     variable rail {}
+    # The description of each page of the widget reference, by page.
+    variable refDesc {}
+    # The pages of docs/commands/, which are not in the menu.
+    variable cmdPages {}
+    # The guide page of each command of docs/reference/ (build-docs.py
+    # REF_GUIDES): the guide links to the reference pages of its
+    # commands, and each of those pages links back.
+    variable refGuides {
+        widgets/basic/ {frame label button labelframe message toplevel bell destroy}
+        widgets/toggles/ {checkbutton radiobutton}
+        widgets/entry/ {entry spinbox clipboard}
+        widgets/range/ {scale scrollbar}
+        widgets/listbox/ {listbox}
+        widgets/canvas/ {canvas image}
+        widgets/text/ {text selection}
+        widgets/tree/ {ttk::treeview}
+        widgets/panes/ {panedwindow ttk::panedwindow ttk::notebook}
+        widgets/dialogs/ {tk_messageBox tk_getOpenFile tk_getSaveFile tk_chooseDirectory tk_chooseColor}
+        widgets/menus/ {menu menubutton ttk::menubutton tk_popup}
+        widgets/ttk/ {ttk::button ttk::checkbutton ttk::radiobutton ttk::label ttk::frame ttk::labelframe
+            ttk::entry ttk::combobox ttk::spinbox ttk::scale ttk::scrollbar ttk::progressbar ttk::separator ttk::sizegrip}
+        widgets/geometry/ {pack grid place}
+        styling/ {ttk::style option font}
+        game-loop/ {ztk::game}
+    }
 }
 
 # The rail of the reference (build-docs.py nav): each top page of the
@@ -892,6 +1068,7 @@ proc z::html {page body} {
     variable pg
     set p [dict get $page page]
     set src [dict get $page src]
+    set body [refHtml $p $body]
     if {![dict exists $pg $p]} { dict set pg $p [dict create marks {} holes {} scripts {}] }
     # The holes of the markers.
     set holes [dict get $pg $p holes]
