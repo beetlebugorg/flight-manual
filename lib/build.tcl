@@ -367,6 +367,43 @@ proc fm::build::panelfiles {site} {
     return [dict merge $out [dict create $z/ztcl.mjs assets/ztcl.mjs $z/ztcl-host.wasm assets/ztcl-host.wasm]]
 }
 
+# True when the site ranks by meaning: with the search, the panel in Tcl
+# (panel 1), and no "meaning 0".
+proc fm::build::meaningon {site} {
+    expr {[dict get $site search] && [dict get $site panel] eq "1" && [dict get $site meaning] ne "0"}
+}
+
+# The model of the search by meaning (lib/meaning.tcl): the text of
+# meaning.json. The corpus is the HTML of each page of DONE and each
+# Markdown, Tcl, and text file of the folders of the key sources.
+proc fm::build::meaning {site done index io} {
+    variable st
+    set opts [dict get $site meaning]
+    if {$opts eq "1"} { set opts {} }
+    set docs {}
+    set pages {}
+    foreach p $done {
+        lappend docs html [dict get $p body]
+        dict set pages [dict get $p page] [dict get $p body]
+    }
+    if {[dict exists $opts sources]} {
+        foreach dir [dict get $opts sources] {
+            set dir [fm::url::norm $dir]
+            switch -- [{*}$io kind $dir] {
+                file { set files [list $dir] }
+                dir { set files [{*}$io files $dir] }
+                default { fault "site.fm: the source \"$dir\" of meaning does not exist"; continue }
+            }
+            foreach f $files {
+                if {[file extension $f] in {.md .tcl .txt}} { lappend docs text [{*}$io read $f] }
+            }
+        }
+    }
+    lassign [fm::meaning::isolated $index $docs $pages $opts] json stats
+    dict set st meaning $stats
+    return $json
+}
+
 # The content of the search page. web/search.js fills the list.
 proc fm::build::searchpage {page} {
     set root [fm::url::rel $page ""]
@@ -713,6 +750,12 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         }
     }
     if {[dict get $sext script] ne ""} { dict set sext tcl [linsert [dict get $sext tcl] 0 assets/search-ext.tcl] }
+    # The ranking by meaning (lib/meaning.tcl) is an extension too.
+    if {[meaningon $site]} {
+        dict lappend sext tcl assets/meaning.tcl
+        dict lappend sext data {meaning.json fm::meaning::load}
+        dict lappend sext copy fm:web/meaning.tcl assets/meaning.tcl
+    }
     dict set st sext $sext
     set list [lmap p [fm::plugin::call pages $list] {
         dict merge {src "" page "" group "" label ""} $p
@@ -786,9 +829,10 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
 
     # The files of the build and of the plugins, so a link to one of them
     # works.
-    foreach name {sitemap.xml llms.txt llms-full.txt search.json search.txt} {
+    foreach name {sitemap.xml llms.txt llms-full.txt search.json search.txt meaning.json} {
         if {$name in {llms.txt llms-full.txt} && [dict get $site summary] eq ""} { continue }
         if {$name in {search.json search.txt} && ![dict get $site search]} { continue }
+        if {$name eq "meaning.json" && ![meaningon $site]} { continue }
         if {[dict exists $st outputs $name]} { fault "$where: two files go to $name: the build and [dict get $st outputs $name]" }
         dict set st outputs $name build
     }
@@ -965,6 +1009,9 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
             set index ""
         }
         lappend write search.json $index search.txt [fm::search::plain $done]
+        if {$index ne "" && [meaningon $site]} {
+            lappend write meaning.json [meaning $site $done $index $io]
+        }
         if {[dict get $site panel]} {
             set sext [dict get $st sext]
             if {[dict get $sext script] ne ""} { lappend write assets/search-ext.tcl [dict get $sext script] }

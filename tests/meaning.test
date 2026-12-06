@@ -1,0 +1,88 @@
+# The ranking by meaning: the model of lib/meaning.tcl and the hook of
+# web/meaning.tcl on the engine of web/find.tcl.
+source [file join [file dirname [info script]] helpers.tcl]
+source [file join [file dirname [info script]] .. web find.tcl]
+source [file join [file dirname [info script]] .. web meaning.tcl]
+set site "format 1\ntitle Pad\nurl https://a.b/pad/\n"
+package require ztcl::json
+
+# The pages of a small site, with enough text for a model.
+proc meaningPages {} {
+    set say {
+        "" Pad {The launch pad.} {The pad has fuel and lox. The crew checks the fuel before each launch.}
+        ref/lsort/ lsort {Sorts a list.} {The lsort command puts the items of a list in order. It sorts the items by their text, or as numbers with an option. The order can go up or down.}
+        ref/lsearch/ lsearch {Finds an item.} {The lsearch command finds an item in a list. It gives the index of the first item that matches the pattern.}
+        ref/gets/ gets {Reads a line.} {The gets command reads one line of a file from a channel. A loop with gets reads a file line by line until the end of the file.}
+        ref/after/ after {Waits.} {The after command waits for a time in milliseconds. It can also run a script later, after the time.}
+        ref/wm/title/ {wm title} {Sets the title of a window.} {The wm title command sets the title of a window, the text in the bar of the window.}
+    }
+    set out {}
+    foreach {page title desc text} $say {
+        set body "<p>[string repeat "$text " 4]</p>"
+        lappend out [list page $page title $title description $desc body $body group Reference usage [expr {$page eq "" ? "" : "$title ?arg ...?"}]]
+    }
+    return $out
+}
+
+proc meaningModel {} {
+    set pages [meaningPages]
+    set docs {}
+    set bodies {}
+    foreach p $pages {
+        lappend docs html [dict get $p body]
+        dict set bodies [dict get $p page] [dict get $p body]
+    }
+    set index [fm::search::index $pages {Commands Guides}]
+    list $index [fm::meaning::isolated $index $docs $bodies {steps 20}] $pages
+}
+
+test meaning-1 {tokens: a Tcl name stays whole, a command of two words is one token, and a word goes to its stem} -body {
+    fm::meaning::tokens "Sorting the lists with lsort, ttk::combobox, and wm title" {lsort 1 wm 1} {wm title}
+} -result {sort list lsort ttk::combobox {wm title}}
+
+test meaning-2 {the key meaning: 0, 1, or a dict of sources, weight, and steps} -body {
+    set out {}
+    foreach v {0 1 {weight 0.3 steps 40 sources {src}} {weight 2} {bogus 1} {steps 0}} {
+        lappend out [expr {[catch {fm::sitefile::parse "format 1\ntitle Pad\nurl https://a.b/\nmeaning [list $v]\n" site.fm} r] ? $r : "ok"}]
+    }
+    join $out \n
+} -result {ok
+ok
+ok
+site.fm:4: the weight of meaning is a number from 0 to 1
+site.fm:4: unknown key "bogus" of meaning: must be sources, weight, or steps
+site.fm:4: the steps of meaning is an integer from 1 to 1000}
+
+test meaning-3 {two trainings give the same bytes, and the file has a token for each name} -body {
+    lassign [meaningModel] index m1
+    lassign [meaningModel] index m2
+    lassign $m1 json stats
+    set d [ztcl::json parse $json]
+    list [expr {$json eq [lindex $m2 0]}] [dict get $d v] [expr {"lsort" in [dict get $d words]}] \
+        [expr {"wm title" in [dict get $d words]}] [dict get $stats entries]
+} -result {1 2 1 1 6}
+
+test meaning-4 {the hook: a name keeps the order of the engine, a question finds its page, and json gives the results} -body {
+    lassign [meaningModel] index m
+    fm::find::load $index
+    fm::meaning::load [lindex $m 0]
+    fm::meaning::weight 0
+    set off [lmap r [fm::find::flat lsearch] { dict get $r page }]
+    fm::meaning::weight 0.7
+    set on [lmap r [fm::find::flat lsearch] { dict get $r page }]
+    set q [dict get [lindex [fm::find::flat "put items in order"] 0] page]
+    set j [ztcl::json parse [fm::meaning::json "wait some time" 3]]
+    list [expr {$off eq $on}] $q [dict get [lindex $j 0] page] [lsort [dict keys [lindex $j 0]]]
+} -result {1 ref/lsort/ ref/after/ {anchor group kind line page score title}}
+
+test meaning-5 {the build writes meaning.json and runs web/meaning.tcl in the panel, unless meaning 0} -body {
+    set panel {fm:web/panel.js x fm:web/panel.tcl x fm:web/find.tcl x fm:web/panel.css x fm:web/ztcl/ztcl.mjs x fm:web/ztcl/ztcl-host.wasm x fm:web/meaning.tcl x}
+    fake::site [concat {docs/index.md "# Pad\n\nThe pad.\n"} $panel]
+    set r [fake::build "$site\npanel 1"]
+    set off [fake::build "$site\npanel 1\nmeaning 0"]
+    list [dict exists [dict get $r write] meaning.json] [expr {"assets/meaning.tcl" in [dict get $r copy]}] \
+        [regexp -inline {<meta name="fm-search-ext"[^>]*>} [fake::out $r search/index.html]] \
+        [dict exists [dict get $off write] meaning.json]
+} -result {1 1 {{<meta name="fm-search-ext" content="{&quot;tcl&quot;:[&quot;assets/meaning.tcl&quot;],&quot;data&quot;:[[&quot;meaning.json&quot;,&quot;fm::meaning::load&quot;]]}">}} 0}
+
+

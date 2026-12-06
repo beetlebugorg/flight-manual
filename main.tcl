@@ -7,7 +7,7 @@
 # -watch it builds again when a file that the last build read changes.
 
 set here [file dirname [info script]]
-foreach f {cli url sitefile template highlight reference search plugin contrast checks pdf build serve} {
+foreach f {cli url sitefile template highlight reference search meaning plugin contrast checks pdf build serve} {
     source [file join $here lib $f.tcl]
 }
 # Each worker thread of the PDFs loads this file (lib/build.tcl).
@@ -272,7 +272,7 @@ proc fm::host::pdfs::run {n jobs done} {
     if {$tid eq ""} {
         set tid [thread::create]
         thread::send $tid [list apply {{here} {
-            foreach f {cli url sitefile template highlight reference search plugin contrast checks pdf build serve} {
+            foreach f {cli url sitefile template highlight reference search meaning plugin contrast checks pdf build serve} {
                 source [file join $here lib $f.tcl]
             }
             set fm::build::pdflib [file join $here lib pdf.tcl]

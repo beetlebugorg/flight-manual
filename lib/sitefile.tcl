@@ -47,6 +47,7 @@ namespace eval fm::sitefile {
         synonyms    {}
         wasm        {}
         pdf         {}
+        meaning     {}
     }
 }
 
@@ -182,6 +183,24 @@ proc fm::sitefile::parse {text {where site.fm}} {
     # keep writes it as HTML.
     if {[dict exists $site html] && [dict get $site html] ni {escape keep}} {
         fail $where [dict get $lines html] "html must be escape or keep"
+    }
+    # The ranking by meaning (lib/meaning.tcl): 0 turns it off, and 1 or a
+    # dict of its keys turns it on. It is on by default with the panel (panel 1).
+    if {[dict exists $site meaning] && [dict get $site meaning] ni {0 1}} {
+        set v [dict get $site meaning]
+        set l [dict get $lines meaning]
+        if {[catch {dict size $v}]} { fail $where $l "meaning is 0 or a list of keys and values" }
+        dict for {k x} $v {
+            if {$k ni {sources weight steps}} {
+                fail $where $l "unknown key \"$k\" of meaning: must be sources, weight, or steps"
+            }
+            if {$k eq "weight" && !([string is double -strict $x] && $x >= 0 && $x <= 1)} {
+                fail $where $l "the weight of meaning is a number from 0 to 1"
+            }
+            if {$k eq "steps" && !([string is integer -strict $x] && $x >= 1 && $x <= 1000)} {
+                fail $where $l "the steps of meaning is an integer from 1 to 1000"
+            }
+        }
     }
     # The PDF output: a dict of the book, or none.
     if {[dict exists $site pdf]} {

@@ -91,6 +91,48 @@ The weight of a word is 1 for the same word, 0.9 for the same stem, 0.8 for a sy
 
 [Search](../reference/search.md#speed) has the sizes of the files and the time of a key.
 
+## Ranking by meaning
+
+A query in plain words, such as "sort a list" or "wait for some time", often has no word of the title of the right page. The panel also ranks by meaning: the build trains a small model on the text of the site, and the panel uses it in the browser with the scores of the words. It is on by default with `panel 1`.
+
+How the build trains it (`lib/meaning.tcl`):
+
+1. It splits the text of each page and of each source file into tokens. A Tcl name stays whole (`lsort`, `ttk::combobox`, and a command of two words such as `wm title`). An English word goes to its stem, and the common English words go out.
+2. It trains a vector of 64 numbers for each of the 4,096 most used tokens, with the skip-gram model with negative sampling (word2vec): two tokens near each other in the text get near vectors. The gradients are written by hand on the tensors of `ztcl::tensor`.
+3. It trains a vector for each page entry (a command, a subcommand, or a guide page), so that the mean of the token vectors of each sentence of a page points to the entry of that page.
+4. It writes `meaning.json`: the 32 best entries of each token and their scores, as bytes.
+
+The start values come from a fixed seed, and each tensor command adds in a fixed order, so two builds give the same bytes. The training runs in a new interpreter of the build.
+
+In the browser, `assets/meaning.tcl` adds a hook `rank` to the search engine. The tokens of a query go through the same forms as the words of the engine (stems, typos, and prefixes), and the score of a page is the mean of the scores of the tokens. The result mixes the score of the engine and the score by meaning, each from 0 to 1, with the weight of the model. A query of one word, or a query that is the title of a result, keeps the order of the engine, so a name is always first.
+
+The key `meaning` of the site file:
+
+| Value | What it does |
+|---|---|
+| `0` | Turns the ranking by meaning off. |
+| `1` | The default with `panel 1`. |
+| `{sources {docs src/lib}}` | Adds the Markdown, Tcl, and text files of these folders of the source to the text of the training. |
+| `{weight 0.5}` | The part of the score by meaning in the ranking, from 0 to 1. The default is 0.5. |
+| `{steps 60}` | The count of training steps of the token vectors. |
+
+The numbers for the ztcl site (1,059 pages, with `sources {docs src/lib}`), on 2026-12-06 with ztcl 1.0.0-beta.10 on Linux x86_64:
+
+| What | Number |
+|---|---|
+| Time of the build, with the training | 1 min 58 s (the site alone: 11 s) |
+| `meaning.json` | 580,965 bytes, 355,622 with gzip |
+| 20 questions in plain words (`tests/quality/ztcl-meaning.txt`), top 1 / top 3 | 10% / 20% with no model, 10% / 25% with the model |
+| 29 names and words (`tests/quality/ztcl.txt`), top 1 | 96% with no model, 96% with the model |
+
+`tools/meaning-quality.tcl` runs the queries of a file with no model and then with the model, and prints both counts:
+
+```sh
+ztcl --allow file,channels,clock --tclsh tools/meaning-quality.tcl _site/search.json _site/search.txt _site/meaning.json tests/quality/ztcl-meaning.txt
+```
+
+To turn the ranking off, write `meaning 0` in the site file.
+
 ## Test the quality
 
 `tools/search-quality.tcl` runs the queries of a file on the index of a built site, with the search engine of the panel, and checks the first result of each:
