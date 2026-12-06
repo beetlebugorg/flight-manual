@@ -2,8 +2,8 @@
 source [file join [file dirname [info script]] .. lib cli.tcl]
 
 test cli-1 {the version and the help} -body {
-    list [dict get [fm::cli::parse version] text] [dict get [fm::cli::parse --help] do] [string match "usage: flight-manual*" [fm::cli::usage]]
-} -result {{flight-manual 0.1.0} help 1}
+    list [expr {[dict get [fm::cli::parse version] text] eq "flight-manual $fm::cli::version"}] [dict get [fm::cli::parse --help] do] [string match "usage: flight-manual*" [fm::cli::usage]]
+} -result {1 help 1}
 
 test cli-2 {the commands of later stages give an error that says so} -body {
     list [fm::cli::parse check] [fm::cli::parse {check -strict -site d/s.fm -root ..}] \

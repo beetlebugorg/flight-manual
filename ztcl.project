@@ -1,10 +1,11 @@
 # The project file of Flight Manual. ztcl reads it with no command run.
 # `ztcl run` starts the program, and `ztcl build` makes build/flight-manual:
 # one file with the Tcl runtime, lib/, the built-in styles of styles/, and web/.
+# The version of the program is in lib/cli.tcl: the key version of ztcl is
+# MAJOR.MINOR.PATCH only, and a version such as 1.0.0-alpha.1 has more.
 format   1
 kind     tool
 name     flight-manual
-version  0.1.0
 tcl      8.6
 main     main.tcl
 files    {lib styles web fonts}

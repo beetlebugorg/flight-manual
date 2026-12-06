@@ -18,8 +18,8 @@ jobs:
       - uses: actions/checkout@v5
       - name: Get Flight Manual
         run: |
-          curl -fsSL https://github.com/beetlebugorg/flight-manual/releases/download/v0.1.0/flight-manual-0.1.0-x86_64-linux.tar.gz | tar xz
-          echo "$PWD/flight-manual-0.1.0-x86_64-linux" >> "$GITHUB_PATH"
+          curl -fsSL https://github.com/beetlebugorg/flight-manual/releases/download/v1.0.0-alpha.1/flight-manual-1.0.0-alpha.1-x86_64-linux.tar.gz | tar xz
+          echo "$PWD/flight-manual-1.0.0-alpha.1-x86_64-linux" >> "$GITHUB_PATH"
       - run: flight-manual build -strict _site
       - uses: actions/upload-pages-artifact@v3
         with:

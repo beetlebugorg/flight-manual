@@ -1,43 +1,142 @@
 name: Release
+# A tag vX.Y.Z or vX.Y.Z-PRE publishes a release. A tag with a "-" is a
+# prerelease. A pull request that changes this file or setup-ztcl, and a
+# manual run, do each step but the publish.
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/actions/setup-ztcl/**
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  release:
-    name: Release
+  build:
+    name: Build the programs
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: ./.github/actions/setup-ztcl
+        with:
+          runtimes: 'true'
       - name: Test
         run: |
           ztcl test
           tests/examples.sh
           node tests/search.test.mjs
-      # The program for Linux on x86_64, with the Tcl runtime inside. The
-      # version of the program must be the version of the tag.
-      - name: Build the program
+      # The version of the program is the version of the tag, and the
+      # first section of CHANGELOG.md is the section of that version.
+      - name: Check the version
+        id: version
         env:
+          REF_TYPE: ${{ github.ref_type }}
           TAG: ${{ github.ref_name }}
         run: |
-          ztcl build
-          test "$(./build/flight-manual version)" = "flight-manual ${TAG#v}"
-          ./build/flight-manual build -strict _site
-          name="flight-manual-${TAG#v}-x86_64-linux"
-          mkdir -p "dist/$name"
-          cp build/flight-manual LICENSE README.md CHANGELOG.md "dist/$name/"
-          tar -C dist -czf "dist/$name.tar.gz" "$name"
-          rm -r "dist/$name"
-          (cd dist && sha256sum "$name.tar.gz" > SHA256SUMS)
+          version=$(sed -n 's/^ *variable version \(.*\)$/\1/p' lib/cli.tcl)
+          if [ "$REF_TYPE" = tag ]; then
+            test "$version" = "${TAG#v}"
+          fi
+          test "$(grep -m1 '^## ' CHANGELOG.md)" = "## v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # One archive for each platform: the program with the Tcl runtime
+      # and the files of the program in it, the license of Flight Manual,
+      # and the licenses of ztcl and its parts. The program for x86_64
+      # Linux has the runtime of the ztcl program. The others have the
+      # runtimes of `zig build runtimes` at the same commit of ztcl.
+      - name: Build the program for each platform
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ztcl_dir=$(dirname "$(command -v ztcl)")
+          for target in x86_64-linux aarch64-linux x86_64-macos aarch64-macos; do
+            rm -f build/flight-manual
+            if [ "$target" = x86_64-linux ]; then
+              ztcl build
+            else
+              ZTCL_RUNTIME_DIR="$ZTCL_RUNTIME_DIR_ALL" ztcl build --target "$target"
+            fi
+            name="flight-manual-$VERSION-$target"
+            mkdir -p "dist/$name/licenses"
+            cp build/flight-manual LICENSE README.md CHANGELOG.md "dist/$name/"
+            cp "$ztcl_dir"/licenses/* "dist/$name/licenses/"
+            tar -C dist -czf "dist/$name.tar.gz" "$name"
+            rm -r "dist/$name"
+          done
+          (cd dist && sha256sum flight-manual-*.tar.gz > SHA256SUMS)
+          cat dist/SHA256SUMS
+      # The program of the archive for x86_64 Linux, in a clean folder:
+      # its version, and the docs site of this repository with -strict.
+      - name: Check the archive for x86_64 Linux
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/try"
+          tar -C "$RUNNER_TEMP/try" -xzf "dist/flight-manual-$VERSION-x86_64-linux.tar.gz"
+          prog="$RUNNER_TEMP/try/flight-manual-$VERSION-x86_64-linux/flight-manual"
+          test "$("$prog" version)" = "flight-manual $VERSION"
+          "$prog" build -strict "$RUNNER_TEMP/site"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+  check:
+    name: Check on ${{ matrix.target }}
+    needs: build
+    strategy:
+      matrix:
+        include:
+          - target: aarch64-linux
+            os: ubuntu-24.04-arm
+          - target: aarch64-macos
+            os: macos-latest
+          - target: x86_64-macos
+            os: macos-15-intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      # The program of the archive: its version, and the docs site of
+      # this repository with -strict.
+      - name: Run the program
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/try"
+          tar -C "$RUNNER_TEMP/try" -xzf "dist/flight-manual-$VERSION-$TARGET.tar.gz"
+          prog="$RUNNER_TEMP/try/flight-manual-$VERSION-$TARGET/flight-manual"
+          test "$("$prog" version)" = "flight-manual $VERSION"
+          "$prog" build -strict "$RUNNER_TEMP/site"
+  publish:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: [build, check]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          # The notes are the entry of this tag in CHANGELOG.md.
-          awk -v t="## $TAG" '$0 ~ "^## " { on = (index($0, t) == 1) ; next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          # The notes are the section of this tag in CHANGELOG.md.
+          awk -v t="## $TAG" '/^## / { on = ($0 == t); next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           test -s "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --latest \
-            dist/flight-manual-*-x86_64-linux.tar.gz dist/SHA256SUMS
+          # A version with a "-", such as 1.0.0-alpha.1, is a prerelease.
+          case "$TAG" in
+            *-*) kind=--prerelease ;;
+            *) kind=--latest ;;
+          esac
+          gh release create "$TAG" --title "Flight Manual $TAG" --notes-file "$RUNNER_TEMP/notes.md" "$kind" \
+            dist/flight-manual-*.tar.gz dist/SHA256SUMS
