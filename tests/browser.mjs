@@ -130,6 +130,7 @@ const check = (name, ok, detail = "") => {
 
 // A key. TEXT is the character that it types, and MODS the modifiers
 // (2 is Ctrl).
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const key = async (k, code, vk, text = "", mods = 0) => {
   await send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key: k, code, windowsVirtualKeyCode: vk, text, modifiers: mods });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk, modifiers: mods });
@@ -249,6 +250,9 @@ if (panel) {
     const poll = () => { if (${shown}.length) fmTime.panel = performance.now(); else requestAnimationFrame(poll); };
     requestAnimationFrame(poll);
   })()`;
+  // The queries of the test of the same list, from the words of the
+  // command and of -word, and words of most docs sites.
+  const consistent = [...new Set([command, many, command.slice(0, 3), many.slice(0, 2), "a", "se", "page", "site", "the", "link", "build", "searc", "panel", "pnael", "key", "list of", "how to", "x", "style", "plugin"])].slice(0, 20);
   const views = [
     { name: "desktop", width: 1200, height: 900, mobile: false, cpu: 1 },
     { name: "desktop cpu/4", width: 1200, height: 900, mobile: false, cpu: 4 },
@@ -263,6 +267,9 @@ if (panel) {
     await send("Network.clearBrowserCache");
     faults = [];
     await open(panel);
+    // The engine starts at idle after the load of the page.
+    const ready = await until(`document.documentElement.dataset.fmReady === "1"`, 20000);
+    check(`panel ${v.name}: the engine starts at idle after the load`, ready === true, String(ready));
     await js(clock);
     loaded = [];
     await key("/", "Slash", 191, "/");
@@ -287,6 +294,19 @@ if (panel) {
     if (shots) {
       const r = await send("Page.captureScreenshot", { format: "png" });
       writeFileSync(join(shots, `panel-${v.name.replace(/\W+/g, "-")}.png`), Buffer.from(r.result.data, "base64"));
+    }
+    // Each key of the command, one at a time, with the panel loaded.
+    if (v.cpu !== 1 && !v.dark) {
+      await js(`(() => { const f = document.getElementById("site-q"); f.value = ""; f.dispatchEvent(new Event("input")); })()`);
+      const times = [];
+      for (const ch of command) {
+        await js(`window.fmKey = performance.now(); new Promise((ok) => { const f = document.getElementById("site-q"); const l = document.getElementById(f.getAttribute("aria-controls")); const want = f.value + ${JSON.stringify(ch)}; const poll = () => (l.dataset.q === want ? (window.fmDone = performance.now(), ok()) : requestAnimationFrame(poll)); requestAnimationFrame(poll); }); undefined`);
+        await key(ch, "Key" + ch.toUpperCase(), ch.toUpperCase().charCodeAt(0), ch);
+        await until(`window.fmDone > window.fmKey`);
+        times.push(Math.round(await js("fmDone - fmKey")));
+        await js("window.fmDone = 0");
+      }
+      console.log(`time panel ${v.name}: each key of "${command}": ${times.join(", ")} ms, the slowest ${Math.max(...times)} ms`);
     }
     if (v.cpu !== 1 || v.dark) { await send("Emulation.setCPUThrottlingRate", { rate: 1 }); continue; }
     if (v.mobile) {
@@ -336,6 +356,32 @@ if (panel) {
     await key("/", "Slash", 191, "/");
     const typed = await until(`document.getElementById("site-q").value === "j/"`);
     check(`panel ${v.name}: "j" and "/" in the field type the character`, typed === true, await js(`document.getElementById("site-q").value`));
+    // The same query gives the same list, typed with random pauses,
+    // pasted, after a Backspace, or set at once.
+    await until(`document.documentElement.dataset.fmData === "1"`, 20000);
+    const list = `[...document.querySelectorAll("#fm-list .fm-option:not(.fm-hidden) .fm-title")].filter((t) => !t.closest(".fm-hidden")).slice(0, 10).map((t) => t.textContent).join(" | ")`;
+    const settle = async (q) => { await until(`document.getElementById(document.getElementById("site-q").getAttribute("aria-controls")).dataset.q === ${JSON.stringify(q)}`); await sleep(80); return js(list); };
+    const clear = () => js(`(() => { const f = document.getElementById("site-q"); f.focus(); f.value = ""; f.dispatchEvent(new Event("input")); })()`);
+    const typeKey = (ch) => ch === " " ? key(" ", "Space", 32, " ") : key(ch, "Key" + ch.toUpperCase(), ch.toUpperCase().charCodeAt(0), ch);
+    let odd = [];
+    for (const q of consistent) {
+      await clear();
+      await js(`(() => { const f = document.getElementById("site-q"); f.value = ${JSON.stringify(q)}; f.dispatchEvent(new Event("input")); })()`);
+      const direct = await settle(q);
+      await clear();
+      for (const ch of q) { await typeKey(ch); await sleep(Math.floor(Math.random() * 120)); }
+      const typed = await settle(q);
+      await clear();
+      await send("Input.insertText", { text: q });
+      const pasted = await settle(q);
+      await typeKey("x");
+      await key("Backspace", "Backspace", 8);
+      const back = await settle(q);
+      for (const [how, got] of [["typed", typed], ["pasted", pasted], ["after Backspace", back]]) {
+        if (got !== direct) odd.push(`${q} ${how}: ${got} / at once: ${direct}`);
+      }
+    }
+    check(`panel ${v.name}: ${consistent.length} queries give the same list typed, pasted, after Backspace, and at once`, odd.length === 0, odd.join("; "));
     // A query on a page with the panel loaded.
     await js(`(() => { const f = document.getElementById("site-q"); f.value = ""; f.dispatchEvent(new Event("input")); window.fmTime = {}; })()`);
     await until(`!${shown}.length`);

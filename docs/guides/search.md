@@ -77,7 +77,9 @@ The build writes the index `search.json` and the text `search.txt` ([Search](../
 
 The panel is Tcl. `assets/find.tcl` is the search engine: it parses the query, finds the words of the index for each word of the query, and ranks the entries. `assets/panel.tcl` is the view: the field, the list, the pane, and the keys. The pane draws 50 ms after the last move of the selection, so a fast move through the list draws only the last result. Both run in the WebAssembly build of ztcl in the browser, with the capabilities `dom` and `event` only. A small JavaScript file, `assets/panel.js`, starts ztcl and gives it the files. It also gives the services that ztcl in the browser does not have: the clipboard and a new tab. The same `find.tcl` runs in the `ztcl` program for the quality test.
 
-The browser loads ztcl, the index, and the Tcl files on the first use: the first focus of the field, `/`, Ctrl+K, or the search button. It loads `search.txt` after the first results, for the snippets. The other page loads need no file of the search.
+The browser loads ztcl, the index, and the Tcl files when the page is idle after its load, or on the first use before that: the first focus of the field, `/`, Ctrl+K, or the search button. So the first key finds the engine ready. It loads the model of the ranking by meaning after the engine, and `search.txt` after the first results, for the snippets. The keyword results show first, and the panel shows the query again when the model is ready.
+
+A query of one or two letters shows the names that start with them: the commands first, then the subcommands, the guides, the options, and the sections, each in the order of the alphabet and the shortest first.
 
 The ranking of an entry adds these scores:
 
