@@ -964,10 +964,14 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     set list [pages $site $io]
     set style [styledir $site $io]
     set st [dict create sext {script "" tcl {} data {} copy {}} site $site io $io errors {} warnings {} srcs {} paths {} copies {} outputs {} anchors {} ids {} cur {}]
-    set names [lmap n [dict get $site plugins] { string cat site: [fm::url::norm $n] }]
+    # A name "fm:PATH" is a plugin of Flight Manual, such as
+    # fm:web/text2ui/plugin.tcl.
+    set names [lmap n [dict get $site plugins] {
+        expr {[string match fm:* $n] ? "fm:[fm::url::norm [string range $n 3 end]]" : "site:[fm::url::norm $n]"}
+    }]
     foreach n $names {
         if {[{*}$io kind $n] ne "file"} {
-            return -code error -errorcode {FM SITE} "$where: the plugin [string range $n 5 end] does not exist"
+            return -code error -errorcode {FM SITE} "$where: the plugin [regsub {^site:} $n ""] does not exist"
         }
     }
     fm::plugin::load $names $io [dict get $site allow]
