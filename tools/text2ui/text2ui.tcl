@@ -96,56 +96,57 @@ proc readModel {file} {
 
 switch -- [lindex $argv 0] {
     gradcheck {
+        # The gradients of the tape against the central difference of the
+        # loss, for some elements of each weight and of one row of the
+        # embedding.
         namespace path ::ztcl::tensor
         set m [t2u::model::init 64 6 8 3]
         lassign [trainData 3 64 5] data
         set bt [t2u::model::batch $m $data]
-        # The loss as a function of the model.
-        proc loss {m bt} {
-            set f [t2u::model::forward $m $bt]
-            set L [dict get $bt L]
-            set lsm [logsoftmax [dict get $f Z]]
-            set lt [expr {-[item [sum [mul [reshape [pick $lsm [dict get $bt ys]] [list $L 1]] [dict get $bt mask]]]] / [dict get $bt nreal]}]
-            set lr [expr {-[item [sum [mul [reshape [pick [logsoftmax [dict get $f Y]] [dict get $bt ss]] [list $L 1]] [dict get $bt mask]]]] / [dict get $bt nreal]}]
-            expr {$lt + $lr}
+        proc lossOf {m bt} {
+            set t [tape]
+            set l [item [$t value [lindex [t2u::model::loss $t $m $bt] 0]]]
+            $t destroy
+            return $l
         }
-        # A step with lr 0 is no change; the gradient is in m after one
-        # step of Adam: m = 0.1 g.
-        lassign [t2u::model::trainStep $m $bt 0.0] m2
+        set t [tape]
+        lassign [t2u::model::loss $t $m $bt] l Eu p
+        $t backward $l
         foreach k {W1 b1 Ug W2 b2 Wo bo Wb bb} {
-            set g [div [dict get $m2 m $k] 0.1]
+            set gl [flat [$t grad [dict get $p $k]]]
             set fl [flat [dict get $m p $k]]
-            set gl [flat $g]
+            set sh [shape [dict get $m p $k]]
             set worst 0
             foreach i {0 3 7 11} {
                 if {$i >= [llength $fl]} continue
                 set e 1e-2
                 set mp $m; set mm $m
-                set sh [shape [dict get $m p $k]]
                 set a $fl; lset a $i [expr {[lindex $fl $i] + $e}]
                 dict set mp p $k [of $a -shape $sh]
                 set a $fl; lset a $i [expr {[lindex $fl $i] - $e}]
                 dict set mm p $k [of $a -shape $sh]
-                set num [expr {([loss $mp $bt] - [loss $mm $bt]) / (2*$e)}]
+                set num [expr {([lossOf $mp $bt] - [lossOf $mm $bt]) / (2*$e)}]
                 set worst [expr {max($worst, abs($num - [lindex $gl $i]))}]
             }
             puts [format "%-3s max |num - grad| = %.2e" $k $worst]
         }
-        # The embedding: one row of the batch.
+        # The embedding: the row of the second feature of the batch.
         set id [lindex [dict get $bt uniq] 1]
-        set gE [div [lindex [dict get $m2 embM] $id] 0.1]
-        set row [flat [lindex [dict get $m emb] $id]]
+        set gE [flat [rows [$t grad $Eu] 1 1]]
+        set E [dict get $m emb]
+        set row [flat [rows $E $id $id]]
         set worst 0
         foreach i {0 2 5} {
             set mp $m; set mm $m
             set a $row; lset a $i [expr {[lindex $row $i] + 1e-2}]
-            set em [dict get $m emb]; lset em $id [of $a]; dict set mp emb $em
+            dict set mp emb [scatter $E [list $id] [of $a -shape [list 1 [llength $row]]]]
             set a $row; lset a $i [expr {[lindex $row $i] - 1e-2}]
-            set em [dict get $m emb]; lset em $id [of $a]; dict set mm emb $em
-            set num [expr {([loss $mp $bt] - [loss $mm $bt]) / 2e-2}]
-            set worst [expr {max($worst, abs($num - [lindex [flat $gE] $i]))}]
+            dict set mm emb [scatter $E [list $id] [of $a -shape [list 1 [llength $row]]]]
+            set num [expr {([lossOf $mp $bt] - [lossOf $mm $bt]) / 2e-2}]
+            set worst [expr {max($worst, abs($num - [lindex $gE $i]))}]
         }
         puts [format "emb max |num - grad| = %.2e" $worst]
+        $t destroy
     }
     train {
         lassign [dict get $sizes [opt -size S]] V d h
@@ -158,6 +159,7 @@ switch -- [lindex $argv 0] {
         set tgen [expr {[clock milliseconds] - $t0}]
         set m [t2u::model::init $V $d $h 17]
         dict set m seen $seen
+        set st [t2u::model::trainer $m $lr]
         set t0 [clock milliseconds]
         for {set ep 0} {$ep < $epochs} {incr ep} {
             # The order of each epoch: a fixed permutation by the seed.
@@ -166,7 +168,8 @@ switch -- [lindex $argv 0] {
             set rate [expr {$lr * (1.0 - 0.8 * $ep / max(1, $epochs - 1))}]
             for {set i 0} {$i < [llength $perm]} {incr i $bs} {
                 set exs [lmap j [lrange $perm $i [expr {$i + $bs - 1}]] {lindex $data $j}]
-                lassign [t2u::model::trainStep $m [t2u::model::batch $m $exs] $rate] m l
+                dict set st opt opts -lr $rate
+                lassign [t2u::model::trainStep $m $st [t2u::model::batch $m $exs]] m st l
                 set tot [expr {$tot + $l}]; incr nb
             }
             puts stderr [format "epoch %d loss %.4f  %.1f s" $ep [expr {$tot / $nb}] [expr {([clock milliseconds] - $t0) / 1000.0}]]
