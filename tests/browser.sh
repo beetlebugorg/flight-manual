@@ -42,7 +42,7 @@ server=$!
 trap 'kill "$server"; rm -rf "$tmp"' EXIT
 sleep 1
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" \
-    "" install/ first-site/ examples/ reference/site-file/ reference/templates/ search/ -search site \
+    "" install/ first-site/ examples/ reference/site-file/ reference/templates/ search/ -pdf -search site \
     -panel "http://127.0.0.1:$port/geo/" -command distance -word point
 for s in $styles; do
     node tests/browser.mjs "$browser" "http://127.0.0.1:$port/gallery/$s/" "" guide/count/ reference/commands/ -search words

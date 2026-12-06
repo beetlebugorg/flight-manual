@@ -55,3 +55,22 @@ a.anchor {
 a.anchor:hover, a.anchor:focus-visible { color: var(--link, var(--accent, LinkText)); }
 @media (hover: none) { a.anchor { opacity: 1; } }
 @media print { a.anchor { display: none; } }
+
+/* The link to the PDF of the page, at the right end of the first heading
+   (the class page-head), on the baseline of its first line: a document
+   icon and the word PDF. On a phone it is under the heading, on one
+   line. The colors are the variables of the style, with system colors. */
+
+.page-head { display: flex; align-items: baseline; gap: 1rem; }
+.page-head > h1 { flex: 1; min-width: 0; }
+.page-head-bare { justify-content: flex-end; }
+.page-pdfs { flex: none; display: flex; gap: .9rem; }
+.page-pdf {
+  display: inline-block; white-space: nowrap; font-size: .8rem; line-height: 1;
+  text-decoration: none; color: var(--muted, var(--text-3, GrayText));
+}
+.page-pdf svg { vertical-align: -.3em; margin-right: .35em; }
+.page-pdf:hover, .page-pdf:focus-visible { color: var(--link, var(--accent, LinkText)); }
+.page-pdf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-width: 40rem) { .page-head { display: block; } .page-pdfs { margin: -.4rem 0 .8rem; } }
+@media print { .page-pdfs { display: none; } }

@@ -3,7 +3,7 @@
 // Checks a built site in a headless Chromium:
 //
 //   node tests/browser.mjs CHROMIUM BASE PAGE... [-search WORD] [-shots DIR]
-//       [-panel URL -command NAME -word WORD]
+//       [-pdf] [-panel URL -command NAME -word WORD]
 //
 // BASE is the URL of the site, with a "/" at its end. Each PAGE is a path
 // below BASE. The script opens each page in three views: light at
@@ -16,6 +16,9 @@
 // - the first Tab gives the skip link, Enter on it moves the focus to
 //   <main>, and the focus has a visible outline;
 // - the colors of the text change between the light and the dark view.
+//
+// With -pdf, each page with a heading must have the link to its PDF, in
+// the row of its title; the PDF has the title of the page.
 //
 // With -search, it opens BASE + "search/", types WORD with the keyboard,
 // and checks that results show.
@@ -56,6 +59,8 @@ const opt = (name) => {
 };
 const word = opt("-search");
 const shots = opt("-shots");
+const needPdf = args.includes("-pdf");
+if (needPdf) args.splice(args.indexOf("-pdf"), 1);
 const panel = opt("-panel");
 const command = opt("-command");
 const many = opt("-word");
@@ -197,7 +202,7 @@ for (const page of pages) {
     const pdf = await js(`(() => {
       const a = document.querySelector(".page-head .page-pdf");
       const h = document.querySelector(".page-head > h1");
-      if (!a) return document.querySelector("main h1") && !location.pathname.endsWith("/search/") ? "no link" : "none";
+      if (!a) return ${needPdf} && document.querySelector("main h1") && !location.pathname.endsWith("/search/") ? "no link" : "none";
       const r = a.getBoundingClientRect(), t = h.getBoundingClientRect();
       const phone = innerWidth < 600;
       const row = phone ? (r.top >= t.bottom - 2 && r.top - t.bottom < 24 && r.height < 30)
