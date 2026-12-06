@@ -719,7 +719,7 @@ proc z::source {page text} {
                         lappend edits [list $s0 [expr {$e0 - 1}] ""]
                     }
                 }
-                dict set meta shot [isfile docs/site/shots/widget-$name-light.png]
+                dict set meta shot [expr {[shotFile widget-$name-light.png] ne ""}]
             }
             lappend edits [mark $p $text $s2 [list live $meta]]
             continue
@@ -753,6 +753,7 @@ proc z::source {page text} {
             {^<!-- tab: (.+?) -->$} { set h "\x01tab\x01[lindex $m 1]\x01" }
             {^<!-- end tabs -->$} { set h "\x01endtabs\x01" }
             {^<!-- more: (.+?) -->$} { set h "<details class=\"more\"><summary>[lindex $m 1]</summary>" }
+            {^<!-- sheet: ([a-z]+) -->$} { set h [contactSheet $p [lindex $m 1] $text] }
             {^<!-- end more -->$} { set h "</details>" }
             default { set h "" }
         }
@@ -788,10 +789,59 @@ proc z::picture {src p c} {
     return "<p class=\"hero-pic\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"[image $src $p $dark]\"><img src=\"[image $src $p $light]\" width=\"$width\" alt=\"$alt\"></picture></p>"
 }
 
+# The path of the picture FILE of assets/shots/: a stored picture of
+# docs/site/shots/, or a picture that the build makes in
+# zig-out/fm/shots/ (tools/site-prepare.tcl). Empty when neither has it.
+proc z::shotFile {file} {
+    foreach dir {docs/site/shots zig-out/fm/shots} {
+        if {[isfile $dir/$file]} { return $dir/$file }
+    }
+    return ""
+}
+
+# The grid of the contact sheet NAME (`<!-- sheet: NAME -->`,
+# build-docs.py sheet_fill): a row of cells for each group of
+# zig-out/fm/sheets.txt (tools/sheets.tcl), each cell a picture in
+# the light and the dark scheme with its names and its note. The notes of
+# the `<!-- same: A B: TEXT -->` lines of TEXT follow the grid.
+# tools/site-prepare.tcl of ztk checks the cells with the same pixels.
+proc z::contactSheet {p name text} {
+    variable sizes
+    set root [root $p]assets/sheets/
+    set groups {}
+    foreach line [split [string trim [fm::read zig-out/fm/sheets.txt]] \n] {
+        lassign [split $line \t] sheet cell group note labels
+        if {$sheet ne $name} { continue }
+        dict lappend groups $group [list $cell $note [lmap x [split $labels |] { if {$x eq ""} continue; set x }]]
+    }
+    if {![dict size $groups]} { error "$p: no sheet $name in tools/sheets.tcl" }
+    set rows ""
+    dict for {group cells} $groups {
+        set out ""
+        foreach c $cells {
+            lassign $c cell note names
+            lassign [dict get $sizes zig-out/fm/sheets/$name/$cell-light.png] w h
+            set file $root$name/$cell
+            set css [expr {$name eq "cursors" ? " style=\"cursor: [esc [string range $note 4 end]]\"" : ""}]
+            set labels [join [lmap n $names { string cat "<code>[esc $n]</code>" }] ""]
+            if {$labels eq ""} { set labels "<code>(CSS only)</code>" }
+            set small [expr {$note ne "" ? "<small>[esc $note]</small>" : ""}]
+            set alt [expr {[llength $names] ? [join $names " "] : $note}]
+            append out "<span class=\"ref-look-cell sheet-cell\"$css><picture><source srcset=\"[esc $file]-dark.png\" media=\"(prefers-color-scheme: dark)\"><img src=\"[esc $file]-light.png\" width=\"[expr {$w / 2}]\" height=\"[expr {$h / 2}]\" loading=\"lazy\" alt=\"[esc $alt]\"></picture>$labels$small</span>"
+        }
+        append rows "<div class=\"ref-look-row\">$out</div>"
+    }
+    set notes ""
+    foreach {- a b t} [regexp -all -inline -line {^<!-- same: ([a-z0-9_-]+) ([a-z0-9_-]+): (.+?) -->$} $text] {
+        append notes "<li>[inline $t]</li>"
+    }
+    return "<figure class=\"ref-look sheet\">$rows</figure>[expr {$notes ne "" ? "<ul class=\"sheet-notes\">$notes</ul>" : ""}]\n"
+}
+
 # The URL of a picture of docs/site/shots/ from the page P of SRC.
 proc z::image {src p href} {
     set target [resolve $src $href]
-    if {![string match docs/site/shots/* $target] || ![isfile $target]} {
+    if {![string match docs/site/shots/* $target] || [shotFile [regsub {^.*/} $target ""]] eq ""} {
         error "the image is not a file in docs/site/shots: $href"
     }
     return [root $p]assets/[string range $target 10 end]
@@ -804,14 +854,14 @@ proc z::figure {p name alt caption} {
     set root [root $p]assets/shots/
     set light ""
     foreach f [list $name-light.png $name.png] {
-        if {[isfile docs/site/shots/$f]} { set light $f; break }
+        if {[expr {[shotFile $f] ne ""}]} { set light $f; break }
     }
     if {$light eq ""} { return "" }
-    lassign [dict get $sizes docs/site/shots/$light] w h
+    lassign [dict get $sizes [shotFile $light]] w h
     set w [expr {$w / 2}]
     set h [expr {$h / 2}]
     set source ""
-    if {[isfile docs/site/shots/$name-dark.png]} {
+    if {[expr {[shotFile $name-dark.png] ne ""}]} {
         set source "<source srcset=\"$root$name-dark.png\" media=\"(prefers-color-scheme: dark)\">"
     }
     set tall [expr {$h > $w ? " tall" : ""}]
@@ -851,7 +901,7 @@ proc z::toyPicker {p} {
     set first [lindex $toys 0]
     set n [dict get $first name]
     set meta [dict create name $n id live-toys alt "The title screen of [dict get $first title]" still 1 \
-        shot [isfile docs/site/shots/widget-$n-light.png]]
+        shot [expr {[shotFile widget-$n-light.png] ne ""}]]
     return "<div class=\"toy-picker\"><div class=\"toy-pick\" role=\"group\" aria-label=\"Pick a game\">$buttons</div>[live $p $meta [dict get $first code]]$notes$pres</div>\n"
 }
 
@@ -871,7 +921,7 @@ proc z::toyPlay {p name} {
     set g [toy $p $name]
     set n [dict get $g name]
     set meta [dict create name $n id live-$n alt "The title screen of [dict get $g title]" still 1 \
-        shot [isfile docs/site/shots/widget-$n-light.png]]
+        shot [expr {[shotFile widget-$n-light.png] ne ""}]]
     return [live $p $meta [dict get $g code]]
 }
 
@@ -915,7 +965,7 @@ proc z::widgetList {} {
             if {$kind ne "html"} { continue }
             set c [string trim [string range $text $s [expr {$e - 1}]]]
             if {![regexp {^<!-- widget: ([a-z0-9-]+);(.*) -->$} $c -> name m]} { continue }
-            if {[string match toy-* $name] || ![isfile docs/site/shots/widget-$name-light.png]} { continue }
+            if {[string match toy-* $name] || ![expr {[shotFile widget-$name-light.png] ne ""}]} { continue }
             set title [expr {[regexp {(?:^|;)\s*title: ([^;]+);} $m -> t] ? [string trim $t] : $heading}]
             lassign [lindex $blocks [expr {$i + 1}]] k2 s2 e2
             set words {}
@@ -1102,7 +1152,7 @@ proc z::html {page body} {
         }
         append t [string range $text $pos end]
         set dark ""
-        if {[isfile docs/site/shots/$name-dark.png]} {
+        if {[expr {[shotFile $name-dark.png] ne ""}]} {
             set dark "<source srcset=\"$path$name-dark.png\" media=\"(prefers-color-scheme: dark)\">"
         }
         append out "<span class=\"ld-win ld-shot\">[titlebar [wtitle $t $name]]<picture>$dark$img</picture></span>"
@@ -1229,20 +1279,19 @@ proc z::landing {} {
     variable toys
     set html [fm::read docs/site/index.html]
     # The tablet of the hero: only with its picture from the iPad Simulator.
-    set tablet docs/site/shots/ios-ipad-toy-lamplighter
-    if {![isfile $tablet-light.png]} {
+    if {[shotFile ios-ipad-toy-lamplighter-light.png] eq ""} {
         regsub {\n *<div class="hl-tablet">.*?</div>} $html "" html
-    } elseif {![isfile $tablet-dark.png]} {
+    } elseif {[shotFile ios-ipad-toy-lamplighter-dark.png] eq ""} {
         regsub -all {<source srcset="assets/shots/ios-ipad-[^"]*"[^>]*>} $html "" html
     }
     set hero [dict create name hero id live-hero alt "The window of the snippet: a greeting form, a scale that drives a progress bar, and a switch" \
-        still 1 shot [isfile docs/site/shots/widget-hero-light.png]]
+        still 1 shot [expr {[shotFile widget-hero-light.png] ne ""}]]
     set fig [string map {{class="live-demo"} {class="live-demo stack"}} [live "" $hero [fm::read docs/site/hero.tcl]]]
     set html [string map [list "<!-- live: hero -->" $fig] $html]
     foreach {- name} [regexp -all -inline {<!-- live: (toy-[a-z]+) -->} $html] {
         set g [toy docs/site/index.html [string range $name 4 end]]
         set meta [dict create name $name id live-$name alt "The toy [string range $name 4 end] before it runs" still 1 \
-            shot [isfile docs/site/shots/widget-$name-light.png]]
+            shot [expr {[shotFile widget-$name-light.png] ne ""}]]
         set html [string map [list "<!-- live: $name -->" [live "" $meta [dict get $g code]]] $html]
     }
     set html [regsub {</head>} $html "<script type=\"module\" src=\"assets/live.js\"></script>\n</head>"]
@@ -1270,6 +1319,11 @@ proc z::link {page href} {
     regexp {^([^#]*)(#.*)?$} $href -> href frag
     if {[regexp {^docs/reference/([A-Za-z0-9_-]+)\.tcl$} [resolve $src $href] -> name] && $name ne "_settings" && [isfile docs/reference/$name.tcl]} {
         return "[rel [dict get $page page] reference/$name/]$frag"
+    }
+    # A picture that the build makes is in zig-out/fm/shots/, not in
+    # docs/site/shots/.
+    if {[regexp {^docs/site/shots/([^/]+)$} [resolve $src $href] -> file] && ![isfile docs/site/shots/$file] && [isfile zig-out/fm/shots/$file]} {
+        return "[root [dict get $page page]]assets/shots/$file$frag"
     }
     return ""
 }

@@ -64,5 +64,7 @@ assets {
     docs/site/replays        assets/replays
     zig-out/fm/looks         assets/looks
     zig-out/fm/samples       assets/samples
+    zig-out/fm/shots         assets/shots
+    zig-out/fm/sheets        assets/sheets
     docs/site/api.json       ""
 }
