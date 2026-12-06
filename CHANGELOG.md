@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- The GitHub Action of `action.yml`: `uses: beetlebugorg/flight-manual@VERSION` downloads the program of the release for the runner, checks it against `SHA256SUMS`, keeps it in the cache, and builds the site, with the inputs `version`, `site`, `out`, `args`, `check`, and `archive`. A release with no `-` in its version moves the major tag, such as `v1`. The guide "Deploy to GitHub Pages" has the workflow of a site.
+
 ## v1.0.0-alpha.1
 
 The first release: a docs site and a PDF book from a folder of Markdown files and one site file. The program is one file with the Tcl runtime of ztcl in it, for Linux and macOS on x86_64 and arm64. This is an alpha: the keys of the site file, the slots of a template, and the hooks of a plugin can change before 1.0.0.

@@ -1,0 +1,35 @@
+name: Major tag
+# After the workflow Release of a tag vX.Y.Z succeeds, the tag vX points to
+# the commit of vX.Y.Z, so `uses: beetlebugorg/flight-manual@vX` gets that
+# release. A prerelease tag, such as v1.0.0-alpha.1, has a "-" and does not
+# move vX.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+permissions:
+  contents: write
+jobs:
+  move:
+    name: Move the major tag
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      startsWith(github.event.workflow_run.head_branch, 'v') &&
+      !contains(github.event.workflow_run.head_branch, '-')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Move the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::$TAG is not a tag vX.Y.Z"; exit 1; }
+          major="${TAG%%.*}"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$major" > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$major" -f sha="$SHA" -F force=true > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$major" -f sha="$SHA" > /dev/null
+          fi
+          echo "$major -> $TAG ($SHA)"
