@@ -172,7 +172,19 @@ With the model S5 and these rules (no new train run):
 | Fuzz (300) | 233 | 246 (82.0%) |
 | Cases (25) | 15 | 8 of the 12 kind cases; the 13 count and scope cases need the check of the scope |
 
-Fresh 2 is the number of requests that no one tuned for. 8 of its 100 have a count or a thing out of scope.
+Fresh 2 is the number of requests that no one tuned for. 8 of its 100 have a count or a thing out of scope. With the check of the scope (the next section), fresh 2 is 84 and the case set is 21 of 25.
+
+### No silent wrong answers
+
+`lib/text2ui/scope.tcl` checks a request before the parse, because the program has one or two widgets of six kinds:
+
+- **A count of two** before a plural kind word ("two buttons", "a pair of checkboxes", "2 sliders") is two widgets of that kind. The parse reads the request with "a" and the singular kind word. "side by side", "next to each other", and "in a row" put them in a row. With two texts ("two buttons: Yes and No"), each widget gets its text.
+- **A count of three or more** gives no program and a message: "I can make two buttons at most. Three buttons are not supported yet."
+- **A thing that is not a widget** ("a login form", "a settings page", "a dropdown menu") gives no program and a message. The check needs no kind word in the request, or an article right before the noun or one word before it, so "a button that says Open menu" stays a button.
+
+The JSON of `t2u::make` has `supported` and `message`. With `supported` false, the pane shows the message and no widget.
+
+**Calibration.** The confidence of the search was a softmax over the programs of the beam, so a wrong program often had 1.000. `text2ui.tcl calib` runs the search on the dev set and 600 fuzz requests of the seed 555, which no test reads. It puts each result in a bin of its raw confidence, and writes the accuracy of each bin, pooled until it does not fall, into `lib/text2ui/calib.tcl`. The pane shows that accuracy: the shown percent is the measured accuracy at that score. With S5, a raw confidence of 0.999 or more shows 93%, and below 0.5 shows 38%.
 
 ## The live view
 

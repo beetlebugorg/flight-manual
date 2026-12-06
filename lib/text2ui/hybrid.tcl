@@ -61,22 +61,31 @@ proc t2u::useModel {bytes} {
 }
 
 # The JSON of a request: {program, code, confidence, unknown_words,
-# alternatives}. With a model, the search decoder (search.tcl) gives the
-# program, and a second program that is close goes in alternatives,
-# so a page shows both as chips. With no model, the rules give it.
+# describe, alternatives, supported, message}. The check of the scope
+# (scope.tcl) runs first: a count of two makes two widgets, and a
+# request that the program cannot express gives supported false, the
+# message, and no program. With a model, the search decoder (search.tcl)
+# gives the program, the confidence is the measured accuracy at its
+# score (calib.tcl), and a second program that is close goes in
+# alternatives, so a page shows both as chips. With no model, the rules
+# give the program.
 proc t2u::make {text} {
     variable model
     if {$model eq ""} {
-        set p [rules::parse $text]
-        set j [json $p 1.0 {}]
-        return "[string range $j 0 end-1],\"describe\":[jstr [search::describe $p]],\"alternatives\":\[\]\}"
+        set parse {apply {{t} {list [t2u::rules::parse $t] 1.0 {} {}}}}
+    } else {
+        set parse [list search::parse $model]
     }
-    lassign [search::parse $model $text] p conf unknown alts
+    lassign [scope::parse $parse $text] p conf unknown alts message
+    if {$p eq ""} {
+        return "\{\"program\":null,\"code\":\"\",\"confidence\":0.000,\"unknown_words\":\[\],\"describe\":\"\",\"alternatives\":\[\],\"supported\":false,\"message\":[jstr $message]\}"
+    }
+    if {$model ne ""} {set conf [calibrate $conf]}
     set aj {}
     foreach a $alts {
         lassign $a ap apr adesc
         lappend aj "{\"describe\":[jstr $adesc],\"probability\":[format %.3f $apr],\"code\":[jstr [code $ap]]}"
     }
     set j [json $p $conf $unknown]
-    return "[string range $j 0 end-1],\"describe\":[jstr [search::describe $p]],\"alternatives\":\[[join $aj ,]\]\}"
+    return "[string range $j 0 end-1],\"describe\":[jstr [search::describe $p]],\"alternatives\":\[[join $aj ,]\],\"supported\":true,\"message\":\"\"\}"
 }

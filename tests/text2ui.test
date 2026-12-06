@@ -31,7 +31,7 @@ test text2ui-6 {the JSON of a result} -body {
 } -result {{"program":{"layout":"single","widgets":[{"kind":"label","text":"say \"hi\"","color":"","size":"normal","weight":"normal"}]},"code":"label .w1 -text {say \"hi\"}\npack .w1 -side top -padx 8 -pady 4","confidence":0.500,"unknown_words":["zork"]}}
 
 test text2ui-7 {make gives the JSON of the rules when no model is loaded} -setup {
-    foreach f {model search hybrid} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
+    foreach f {model search scope calib hybrid} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
 } -body {
     string match {*"kind":"button","text":"Delete","color":"red"*"confidence":1.000*} \
         [t2u::make {a red button that says Delete}]
@@ -47,7 +47,7 @@ test text2ui-8 {the English of a program parses back to the program} -body {
     }
     set out
 } -setup {
-    foreach f {model search} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
+    foreach f {model search scope calib} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
 } -result {1 1 1}
 
 test text2ui-9 {the panel asks for a widget only for a request} -setup {
@@ -64,3 +64,20 @@ test text2ui-10 {the fence make-widget of the plugin} -setup {
     list [string match {<div class="t2u-page" data-fm-start>*value="a &quot;Go&quot; button"*} \
         [t2uplugin::fence {page x} make-widget {a "Go" button}]] [t2uplugin::fence {page x} tcl {x}]
 } -result {1 {}}
+
+test text2ui-11 {a count of two makes two widgets, and more is out of scope} -setup {
+    foreach f {model search scope calib hybrid} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
+} -body {
+    set rules {apply {{t} {list [t2u::rules::parse $t] 1.0 {} {}}}}
+    list [t2u::progString [lindex [t2u::scope::parse $rules {two red buttons side by side}] 0]] \
+        [lindex [t2u::scope::parse $rules {three buttons}] 4] \
+        [expr {[string first {"supported":false} [t2u::make {a settings page}]] >= 0}] \
+        [lindex [t2u::scope::check {a button that says Open menu}] 0]
+} -result {{row: button color=red | button color=red} {I can make two buttons at most. Three buttons are not supported yet.} 1 ok}
+
+test text2ui-12 {the shown confidence is the accuracy of its bin} -setup {
+    source [file join [file dirname [info script]] .. lib text2ui calib.tcl]
+} -body {
+    set t2u::calib {{0.0 0.4} {0.9 0.8} {0.99 0.95}}
+    lmap c {0.3 0.95 0.999} {t2u::calibrate $c}
+} -result {0.4 0.8 0.95}
