@@ -239,6 +239,25 @@ test build-16 {the hooks of a plugin: pages, source, fence, link, html, head, an
 <p>!</p></main>} {{<meta name="p" content="extra/">} {<meta name="x" content="1">}} {User-agent: *
 } {{<title>Extra · Pad</title>}} 0}
 
+test build-16c {a page of the hook files gets the search field of the docs pages} -body {
+    set p {
+        proc files {} {
+            set s [fm::searchparts ../]
+            list app/index.html "<head>[dict get $s head]</head><header>[dict get $s form]</header>"
+        }
+    }
+    fake::site [list docs/index.md "# Pad\n" p.tcl $p fm:web/panel.js x fm:web/panel.tcl x fm:web/find.tcl x \
+        fm:web/panel.css x fm:web/ztcl/ztcl.mjs x fm:web/ztcl/ztcl-host.wasm x]
+    set r [fake::build "$site\nplugins p.tcl\npanel 1\nmeaning 0\nwasm play/"]
+    set app [fake::out $r app/index.html]
+    set off [fake::out [fake::build "$site\nplugins p.tcl\nsearch 0"] app/index.html]
+    fake::site { docs/index.md "# Pad\n" }
+    set form {<form class="search fm-search".*?</button>}
+    list [regexp -inline {<form class="search fm-search"[^>]*>} $app] \
+        [string equal [regexp -inline $form $app] [list [fm::build::searchform ../ 1]]] \
+        [regexp -all -inline {<(?:script|meta name="fm|link rel="stylesheet" href="../assets/panel)[^>]*>} $app] $off
+} -result {{{<form class="search fm-search" role="search" action="../search/" method="get">}} 1 {{<meta name="fm-wasm" content="../play/">} {<link rel="stylesheet" href="../assets/panel.css">} {<script type="module" src="../assets/panel.js">}} <head></head><header></header>}
+
 test build-16b {the hook nav of a plugin changes the menu of each page} -body {
     fake::site {
         docs/index.md "# Pad\n"

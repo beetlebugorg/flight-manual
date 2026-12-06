@@ -819,6 +819,8 @@ proc z::kitpages {} {
     return $out
 }
 
+# The header of the kit, with the search field of the docs pages after
+# the name of the site.
 proc z::kitheader {root current} {
     set links {}
     foreach {href name attr} {try/ Shell {} playground/ Playground {} reference/ Reference { title="Command reference"} https://github.com/beetlebugorg/ztcl GitHub {} overview/ Docs { class="bb-keep"}} {
@@ -835,14 +837,21 @@ proc z::kitheader {root current} {
         set i [string first $here $t]
         set t [string replace $t $i [expr {$i + [string length $here] - 1}] "$here aria-current=\"page\""]
     }
-    string map [list "{{SELF}}" $self "{{HERE_URL}}" [expr {$root eq "" ? "./" : $root}] "{{GLYPH}}" tcl "{{HERE_NAME}}" ztcl "{{LINKS}}" $links \
-        "{{SIBS}}" {<a class="bb-sib" href="https://beetlebug.org/ztk/">ztk</a>}] $t
+    set t [string map [list "{{SELF}}" $self "{{HERE_URL}}" [expr {$root eq "" ? "./" : $root}] "{{GLYPH}}" tcl "{{HERE_NAME}}" ztcl "{{LINKS}}" $links \
+        "{{SIBS}}" {<a class="bb-sib" href="https://beetlebug.org/ztk/">ztk</a>}] $t]
+    set form [dict get [fm::searchparts $root] form]
+    set i [string first {<a class="bb-logo"} $t]
+    if {$i >= 0} {
+        set e [expr {[string first </a> $t $i] + 3}]
+        set t "[string range $t 0 $e]\n  $form[string range $t $e+1 end]"
+    }
+    return $t
 }
 
 proc z::kitpage {src path} {
     set root [string repeat ../ [regexp -all / $path]]
     set text [fm::read $src]
-    set head "<script>try{var t=localStorage.getItem(\"beetlebug-theme\");if(t==\"light\"||t==\"dark\")document.documentElement.dataset.theme=t}catch(e){}</script><script src=\"https://beetlebug.org/kit/menu.js\" defer></script><link rel=\"stylesheet\" href=\"${root}assets/kit/bb.css\"><script src=\"${root}assets/kit/bb.js\" defer></script>\n"
+    set head "[dict get [fm::searchparts $root] head]<script>try{var t=localStorage.getItem(\"beetlebug-theme\");if(t==\"light\"||t==\"dark\")document.documentElement.dataset.theme=t}catch(e){}</script><script src=\"https://beetlebug.org/kit/menu.js\" defer></script><link rel=\"stylesheet\" href=\"${root}assets/kit/bb.css\"><script src=\"${root}assets/kit/bb.js\" defer></script>\n"
     if {[regexp -indices {<link rel="stylesheet"|<style|</head>} $text at]} {
         set text [string replace $text [lindex $at 0] [lindex $at 0] "$head[string index $text [lindex $at 0]]"]
     }
