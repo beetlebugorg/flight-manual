@@ -11,7 +11,7 @@ test build-1 {each Markdown file of docs/ is a page when the site file has no li
     }
     set r [fake::build $site]
     list [dict keys [dict get $r write]] [dict get $r copy] [lmap p [dict get $r pages] { dict get $p page }]
-} -result {{guide/fuel/index.html index.html search/index.html search.json search.txt sitemap.xml} {fm:web/anchor.css assets/anchor.css fm:styles/modern/site.css assets/site.css fm:web/search.js assets/search.js} {guide/fuel/ {} search/}}
+} -result {{guide/fuel/index.html index.html search/index.html search.json search.txt sitemap.xml assets/site.css} {fm:web/search.js assets/search.js} {guide/fuel/ {} search/}}
 
 test build-2 {a page has lang, its title, the meta description, the canonical link, and the style sheet} -body {
     fake::site { docs/guide/fuel.md "# Fuel & oxygen\n\nThe *fuel* of the \"pad\".\n" }
@@ -24,7 +24,6 @@ test build-2 {a page has lang, its title, the meta description, the canonical li
 <title>Fuel &amp; oxygen · Pad</title>
 <meta name="description" content="The fuel of the &quot;pad&quot;.">
 <link rel="canonical" href="https://a.b/pad/guide/fuel/">
-<link rel="stylesheet" href="../../assets/anchor.css">
 <link rel="stylesheet" href="../../assets/site.css">
 </head>}
 
@@ -208,7 +207,7 @@ test build-15 {search 0 turns the search off, and a page with the path search/ i
     fake::site { docs/index.md "# Pad\n" docs/search.md "# Find\n" }
     set off [fake::build "$site\nsearch 0"]
     list [dict keys [dict get $off write]] [fake::build $site]
-} -result {{index.html search/index.html sitemap.xml} {error: site.fm: the page path search/ is the page of the search: give the page another path}}
+} -result {{index.html search/index.html sitemap.xml assets/site.css} {error: site.fm: the page path search/ is the page of the search: give the page another path}}
 
 test build-16 {the hooks of a plugin: pages, source, fence, link, html, head, and files} -body {
     fake::site {
@@ -361,7 +360,7 @@ test build-22 {the built-in style beetlebug comes from styles/beetlebug of Fligh
     }
     set html [fake::out [fake::build "$site\nstyle beetlebug"] index.html]
     list [string match {*<details class="bb-switch">*} $html] [regexp -all -inline {assets/[a-z]+\.(?:css|js)} $html]
-} -result {1 {assets/anchor.css assets/site.css}}
+} -result {1 assets/site.css}
 
 test build-23 {raw HTML of a page is text, and HTML with html keep} -body {
     fake::site { docs/index.md "# Pad\n\n<div class=\"x\">hi</div>\n\n<p><iframe src=\"d/\"></iframe></p>\n" }
@@ -406,7 +405,7 @@ test build-25 {the keys logo, icons, and image: the files, the slot, the links, 
         [regexp -inline {<a class="logo"[^\n]*} $b] \
         [regexp -all -inline {<link rel="(?:icon|apple-touch-icon)"[^\n]*} $b] \
         [regexp -all -inline {<meta (?:property="og|name="twitter)[^\n]*} [fake::out $r index.html]]
-} -result {{assets/anchor.css assets/apple-touch-icon.png assets/favicon-32.png assets/favicon.ico assets/favicon.svg assets/mark.svg assets/site.css} assets/favicon.svg {{<a class="logo" href="../"><img class="mark" src="../assets/mark.svg" alt="">Pad</a>}} {{<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">} {<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">} {<link rel="icon" sizes="32x32" href="../assets/favicon.ico">} {<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">}} {{<meta property="og:type" content="website">} {<meta property="og:site_name" content="Pad">} {<meta property="og:title" content="Pad">} {<meta property="og:description" content="The start.">} {<meta property="og:url" content="https://a.b/pad/">} {<meta property="og:image" content="https://a.b/pad/social.png">} {<meta name="twitter:card" content="summary_large_image">}}}
+} -result {{assets/apple-touch-icon.png assets/favicon-32.png assets/favicon.ico assets/favicon.svg assets/mark.svg} assets/favicon.svg {{<a class="logo" href="../"><img class="mark" src="../assets/mark.svg" alt="">Pad</a>}} {{<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">} {<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">} {<link rel="icon" sizes="32x32" href="../assets/favicon.ico">} {<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">}} {{<meta property="og:type" content="website">} {<meta property="og:site_name" content="Pad">} {<meta property="og:title" content="Pad">} {<meta property="og:description" content="The start.">} {<meta property="og:url" content="https://a.b/pad/">} {<meta property="og:image" content="https://a.b/pad/social.png">} {<meta name="twitter:card" content="summary_large_image">}}}
 
 test build-26 {with no logo, icons, or image, the slot is empty, the icon of the style stays, and there is no card} -body {
     fake::site {
@@ -505,8 +504,8 @@ test build-30 {panel 1: the files of the panel, the head of each page, the key z
     set z [fake::build "$site\npanel 1\nmeaning 0\nztcl z/"]
     set w [fake::build "$site\npanel 1\nmeaning 0\nwasm play/"]
     fake::site { docs/index.md "# Pad\n" }
-    list [lrange [dict get $r copy] 4 end] [regexp -all -inline {<(?:script|meta name="fm|link rel="stylesheet" href="../assets/panel)[^>]*>} [fake::out $r search/index.html]] \
-        [lrange [dict get $z copy] end-3 end] [lrange [dict get $w copy] 4 end] \
+    list [lrange [dict get $r copy] 0 end] [regexp -all -inline {<(?:script|meta name="fm|link rel="stylesheet" href="../assets/panel)[^>]*>} [fake::out $r search/index.html]] \
+        [lrange [dict get $z copy] end-3 end] [lrange [dict get $w copy] 0 end] \
         [regexp -inline {<meta name="fm-wasm"[^>]*>} [fake::out $w search/index.html]] [fake::build "$site\npanel 1\nmeaning 0"]
 } -result {{fm:web/panel.js assets/panel.js fm:web/panel.tcl assets/panel.tcl fm:web/find.tcl assets/find.tcl fm:web/panel.css assets/panel.css fm:web/ztcl/ztcl.mjs assets/ztcl.mjs fm:web/ztcl/ztcl-host.wasm assets/ztcl-host.wasm} {{<link rel="stylesheet" href="../assets/panel.css">} {<script type="module" src="../assets/panel.js">}} {z/ztcl.mjs assets/ztcl.mjs z/ztcl-host.wasm assets/ztcl-host.wasm} {fm:web/panel.js assets/panel.js fm:web/panel.tcl assets/panel.tcl fm:web/find.tcl assets/find.tcl fm:web/panel.css assets/panel.css} {{<meta name="fm-wasm" content="../play/">}} {error: site.fm: the file fm:web/find.tcl of the panel does not exist
 site.fm: the file fm:web/panel.css of the panel does not exist
@@ -537,3 +536,9 @@ test build-anchor {each heading h2 to h4 with an id has a link to its anchor, an
         [string match {*<h3 id="valves">Valves<a class="anchor" href="#valves" aria-label="Link to the section Valves">#</a></h3>*} $html] \
         [regexp -all {class="anchor"} $html] [regexp {"#"} [fake::out $r search.json]]
 } -result {1 1 2 0}
+
+test build-anchor-css {the rules of the anchors are at the end of the style sheet of the page, with no other request} -body {
+    fake::site {docs/index.md "# Pad\n"}
+    set r [fake::build $site]
+    list [string match *a.anchor* [dict get [dict get $r write] assets/site.css]] [string match *anchor.css* [fake::out $r index.html]]
+} -result {1 0}
