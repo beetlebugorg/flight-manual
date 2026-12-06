@@ -46,6 +46,7 @@ namespace eval fm::sitefile {
         kinds       {}
         synonyms    {}
         wasm        {}
+        ztk         {}
         preload     {}
         pdf         {}
         meaning     {}
@@ -179,6 +180,9 @@ proc fm::sitefile::parse {text {where site.fm}} {
     }
     if {[dict exists $site ztcl] && [llength [dict get $site ztcl]] > 1} {
         fail $where [dict get $lines ztcl] "ztcl is one folder"
+    }
+    if {[dict exists $site ztk] && [llength [dict get $site ztk]] > 1} {
+        fail $where [dict get $lines ztk] "ztk is one folder"
     }
     # Raw HTML of a page: escape (the default) writes it as text, and
     # keep writes it as HTML.

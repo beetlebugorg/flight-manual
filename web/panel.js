@@ -31,6 +31,17 @@
 // the window, and on the search page puts the query in the URL from the
 // attribute data-fm-url of #fm-page.
 //
+// <meta name="fm-ztk"> names the folder of ztk.js and ztk.wasm, the
+// WebAssembly build of ztk (the key ztk of the site file). The same Tcl
+// then runs in ztk.wasm in place of ztcl-host.wasm, with the grants
+// "dom" and "dom-html", and fm::panel::live is 1: the panel can draw ztk
+// widgets. Tcl puts the code of a live window in data-fm-live of an
+// element, and the loader runs it in a new instance of the same compiled
+// module on a canvas in the element, with a limit of compute units and
+// of memory. The loader gives the output and the result to
+// fm::panel::liveDone, and ends the instance when the element leaves the
+// page. A site with no ztk keeps ztcl-host.wasm.
+//
 // <meta name="fm-search-ext"> lists the extensions of the site (the hook
 // searchext of a plugin) as JSON: "tcl", the Tcl files to run after
 // web/find.tcl and web/panel.tcl, and "data", pairs of a file and a proc
@@ -43,6 +54,7 @@ const root = new URL("..", assets).href;
 const metaOf = (n) => document.querySelector(`meta[name="${n}"]`)?.content;
 const wasm = metaOf("fm-wasm") ? new URL(metaOf("fm-wasm"), location.href) : assets;
 const ext = JSON.parse(metaOf("fm-search-ext") || "{}");
+const ztkBase = metaOf("fm-ztk") ? new URL(metaOf("fm-ztk"), location.href) : null;
 const field = document.getElementById("site-q");
 // The fields of a page that filter a list of the page, such as the field
 // of the index of a reference (panel.tcl, `addLocal`).
@@ -74,19 +86,25 @@ function start(first) {
     // The data files of the extensions, such as the model of the ranking
     // by meaning, load after the engine: the keyword results come first.
     const texts = Promise.all(data.map(([f]) => text(f)));
-    const [{ Interp }, index, scripts] = await Promise.all([
-      import(new URL("ztcl.mjs", wasm)),
+    const [mod, index, scripts] = await Promise.all([
+      import(new URL(ztkBase ? "ztk.js" : "ztcl.mjs", ztkBase || wasm)),
       text("search.json"),
       Promise.all(tclFiles.map(text)),
     ]);
-    const tcl = await Interp.create(new URL("ztcl-host.wasm", wasm), {
+    const onEvents = (r) => { if (!r.ok) console.error("panel.tcl: " + r.result); };
+    const tcl = ztkBase
+      // ztk has `after` of its own, and the search page runs "Run it
+      // here" in a live window.
+      ? await mod.Interp.create(new URL("ztk.wasm", ztkBase), { allow: ["dom", "dom-html"], domRoot: document.documentElement, computeLimit: 4_000_000_000, memLimit: 256 << 20, dark: pageDark(), scale: 2, onEvents })
       // The search page runs the examples of "Run it here" in safe child
       // interpreters of this one.
-      allow: page ? ["dom", "dom-html", "event", "interp"] : ["dom", "dom-html", "event"], domRoot: document.documentElement, computeLimit: 4_000_000_000,
-      onEvents: (r) => { if (!r.ok) console.error("panel.tcl: " + r.result); },
-    });
+      : await mod.Interp.create(new URL("ztcl-host.wasm", wasm), {
+        allow: page ? ["dom", "dom-html", "event", "interp"] : ["dom", "dom-html", "event"], domRoot: document.documentElement, computeLimit: 4_000_000_000, onEvents,
+      });
     run = (s) => { const r = tcl.eval(s); if (!r.ok) console.error("panel.tcl: " + r.result); return r; };
+    if (ztkBase) run("namespace eval fm::panel { variable live 1 }");
     scripts.forEach((s) => run(`namespace eval :: ${word(s)}`));
+    if (ztkBase) live(mod, tcl);
     // The search page shows all its results at once, with the data.
     const early = first === "page";
     if (early) { const t = await texts; data.forEach(([, proc], i) => run(`${proc} ${word(t[i])}`)); document.documentElement.dataset.fmData = "1"; }
@@ -125,6 +143,88 @@ function start(first) {
     // The text of the pages, for the snippets, after the first results.
     text("search.txt").then((t) => run(`fm::panel::text ${word(t)}`));
   })();
+}
+
+// The live windows of the panel: an element with data-fm-live gets a
+// canvas and a new instance of the module of the panel, which runs the
+// code of the attribute. data-fm-live-id is the number that
+// fm::panel::liveDone gets with the result, and data-fm-live-size the
+// size of the window in logical pixels ("W H"). A change of the code
+// starts a new instance, and an instance ends when its element leaves
+// the page. Each instance has the limits of LIVE_LIMITS.
+const LIVE_LIMITS = { computeLimit: 50_000_000, memLimit: 64 << 20 };
+// The scheme of the page: data-theme on <html> (a theme button of the
+// site), else the scheme of the system.
+const pageDark = () => {
+  const t = document.documentElement.dataset.theme;
+  return t === "dark" ? true : t === "light" ? false : matchMedia("(prefers-color-scheme: dark)").matches;
+};
+function live(mod, tcl) {
+  const boxes = new Map();
+  const end = (box) => {
+    const st = boxes.get(box);
+    if (!st) return;
+    st.seq++;
+    st.app?.destroy();
+    st.canvas?.remove();
+    boxes.delete(box);
+  };
+  const draw = async (box) => {
+    const st = boxes.get(box) ?? { seq: 0 };
+    boxes.set(box, st);
+    const seq = ++st.seq;
+    st.app?.destroy();
+    st.canvas?.remove();
+    st.app = st.canvas = null;
+    const code = box.dataset.fmLive ?? "";
+    const id = box.dataset.fmLiveId ?? "0";
+    const [w, h] = (box.dataset.fmLiveSize || "240 120").split(/\s+/).map(Number);
+    const canvas = document.createElement("canvas");
+    canvas.className = "fm-live-canvas";
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+    box.append(canvas);
+    let out = "";
+    let r = { ok: false, result: "" };
+    try {
+      const app = await mod.start(canvas, { module: tcl.module, width: w, height: h, ...LIVE_LIMITS, log: (t) => { out += t.endsWith("\n") ? t : t + "\n"; } });
+      if (seq !== st.seq) return app.destroy();
+      st.app = app;
+      st.canvas = canvas;
+      // The log of an error repeats the result.
+      out = "";
+      r = app.eval(code);
+      if (!r.ok) out = out.replace(/(^|\n)error: [^]*$/, "$1");
+      app.frame?.(performance.now());
+    } catch (e) {
+      canvas.remove();
+      r = { ok: false, result: String(e.message || e) };
+    }
+    if (seq !== st.seq) return;
+    box.dataset.fmLiveState = r.ok ? "1" : "error";
+    run(`fm::panel::liveDone ${word(id)} ${r.ok ? 1 : 0} ${word(r.result)} ${word(out)}`);
+  };
+  const watch = (n) => {
+    if (n.nodeType !== 1) return;
+    if (n.matches("[data-fm-live]")) draw(n);
+    n.querySelectorAll?.("[data-fm-live]").forEach(draw);
+  };
+  new MutationObserver((records) => {
+    for (const r of records) {
+      if (r.type === "attributes") draw(r.target);
+      r.addedNodes.forEach(watch);
+    }
+    // An element that left the page ends its instance.
+    for (const box of boxes.keys()) if (!box.isConnected) end(box);
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-fm-live"] });
+  document.querySelectorAll("[data-fm-live]").forEach(draw);
+  // The fonts of ztk come after the first results: then the panel draws
+  // its widgets again with them.
+  // A change of the color scheme draws them again too.
+  idle(() => tcl.loadFonts?.().then(() => run("fm::panel::liveRedraw")));
+  const scheme = () => { tcl.setDark?.(pageDark()); run("fm::panel::liveRedraw"); };
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", scheme);
+  document.addEventListener("themechange", scheme);
 }
 
 // Copies the example of the pane, or the value of the button B.

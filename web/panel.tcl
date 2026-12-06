@@ -48,6 +48,15 @@
 # result; another kind shows a snippet of its page with the match marked,
 # and the first code block of its section. A button with the attribute
 # data-fm-copy copies its value.
+#
+# Live windows. With the module of ztk (`<meta name="fm-ztk">`), the
+# loader sets `live` to 1. Then `liveBox` makes an element that the
+# loader fills with a canvas and a live window of the code, in a new
+# instance of ztk with its own limits, and "Run it here" runs its
+# example in such a window. The loader gives the output to `liveDone`,
+# and calls `liveRedraw` when the fonts of ztk come and when the color
+# scheme changes. An extension draws more with `ztk::snapshot` in this
+# interpreter, and with `onLive`.
 
 namespace eval fm::panel {
     variable root ""
@@ -108,6 +117,66 @@ namespace eval fm::panel {
     # that filters a list (`localList`).
     variable fstate {}
     variable rowsOf {}
+    # In a panel with live windows: the element of the window of the
+    # last box, and a proc that gets a result and gives 1 when its
+    # example draws a window (the window shows), or "" for each result.
+    variable runArea ""
+    variable runWindow ""
+    # 1: the panel runs in ztk.wasm, and the loader draws live windows.
+    # The loader sets it before it runs this file and the extensions.
+    variable live
+    if {![info exists live]} { set live 0 }
+    # The live windows by number: the proc that gets the output.
+    variable lives {}
+    variable liveGen 0
+    # The procs that run when the loader calls liveRedraw.
+    variable onLive {}
+}
+
+# A live window of CODE in a new element of size W by H CSS pixels, with
+# a window of the same size in logical pixels. The loader gives the
+# output to DONE, a command that gets ok (1 or 0), the result or the
+# error, and the output of puts. Gives the element, or "" when the panel
+# has no live windows. The element has a fixed size, so the window does
+# not move the page.
+proc fm::panel::liveBox {code w h {done ""}} {
+    variable live
+    variable lives
+    variable liveGen
+    if {!$live} { return "" }
+    set n [incr liveGen]
+    set box [dom create div]
+    dom class $box add fm-live
+    dom style $box width ${w}px
+    dom style $box height ${h}px
+    dom attr $box data-fm-live-id $n
+    dom attr $box data-fm-live-size "$w $h"
+    dom attr $box data-fm-live $code
+    dict set lives $n $done
+    return $box
+}
+
+# The loader ran the code of the live window N.
+proc fm::panel::liveDone {n ok res out} {
+    variable lives
+    if {![dict exists $lives $n]} { return }
+    set done [dict get $lives $n]
+    dict unset lives $n
+    if {$done ne ""} { {*}$done $ok $res $out }
+}
+
+# Adds PROC to the procs that run when the fonts of ztk come or the
+# color scheme changes, such as a strip of `ztk::snapshot` pictures.
+proc fm::panel::onLive {proc} {
+    variable onLive
+    if {$proc ni $onLive} { lappend onLive $proc }
+}
+
+proc fm::panel::liveRedraw {} {
+    variable onLive
+    foreach p $onLive {
+        if {[catch {$p} msg]} { puts stderr "liveRedraw $p: $msg" }
+    }
 }
 
 # Adds PROC to the procs that run after each query of the search page,
@@ -732,7 +801,18 @@ proc fm::panel::runBox {body r} {
     dom class $out add fm-run-out
     dom attr $out aria-live polite
     dom text $out [expr {$want eq "" ? "" : "Gives: $want"}]
-    foreach e [list $bar $ta $out] { dom append $box $e }
+    variable live
+    variable runArea
+    variable runWindow
+    set parts [list $bar $ta $out]
+    if {$live} {
+        # The live window of the run, between the field and the output.
+        set runArea [dom create div]
+        dom class $runArea add fm-run-live
+        if {$runWindow ne "" && ![{*}$runWindow $r]} { dom class $runArea add fm-live-text }
+        set parts [list $bar $ta $runArea $out]
+    }
+    foreach e $parts { dom append $box $e }
     dom append $body $box
     set g [incr runGen]
     dom on $b click [list fm::panel::runNow $g $ta $out]
@@ -753,6 +833,8 @@ proc fm::panel::runNow {g ta out {auto 0}} {
     variable runOut
     if {$auto && $g != $runGen} { return }
     if {[catch {dom value $ta} code]} { return }
+    variable live
+    if {$live} { return [runLive $g $code $out] }
     set runOut ""
     set c [interp create -safe]
     interp alias $c puts {} fm::panel::runPuts
@@ -765,11 +847,39 @@ proc fm::panel::runNow {g ta out {auto 0}} {
     } elseif {$res ne ""} {
         append text $res
     }
+    runShow $out $bad $text
+}
+
+# Puts TEXT, the output of a run, in OUT. BAD is 1 for an error.
+proc fm::panel::runShow {out bad text} {
     if {$text eq ""} { set text "(no output)" }
     catch {
         dom text $out [string trimright $text \n]
         dom class $out [expr {$bad ? "add" : "remove"}] fm-run-error
     }
+}
+
+# Runs CODE of the box G in a new live window, in place of the window of
+# the last run. The window has a limit of compute units and of memory
+# (panel.js). The output comes to `runDone`.
+proc fm::panel::runLive {g code out} {
+    variable runArea
+    if {$runArea eq ""} { return }
+    catch {
+        foreach old [dom queryAll $runArea .fm-live] { dom remove $old }
+        dom append $runArea [liveBox $code 320 160 [list fm::panel::runDone $g $out]]
+    }
+}
+
+proc fm::panel::runDone {g out ok res text} {
+    variable runGen
+    if {$g != $runGen} { return }
+    if {!$ok} {
+        append text "error: $res"
+    } elseif {$res ne ""} {
+        append text $res
+    }
+    runShow $out [expr {!$ok}] $text
 }
 
 # The command puts of the run: the text goes to the output of the box.

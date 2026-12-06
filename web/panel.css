@@ -289,3 +289,9 @@ form.fm-search.fm-local input { height: 44px; }
   form.fm-search.fm-local { display: block; position: relative; }
   form.fm-local .fm-panel { top: var(--fm-top, 60px); max-height: calc(100vh - var(--fm-top, 60px)); }
 }
+/* A live window of ztk (fm::panel::liveBox): the element has a fixed
+   size, so the window does not move the page. */
+.fm-live { display: flex; align-items: center; justify-content: center; overflow: hidden; max-width: 100%; margin: 0 auto; }
+.fm-live canvas { display: block; flex: none; }
+.fm-run-live { margin: 0.5rem 0; }
+.fm-live-text { display: none; }
