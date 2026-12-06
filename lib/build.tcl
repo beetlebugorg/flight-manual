@@ -371,6 +371,44 @@ proc fm::build::searchform {root {panel 0}} {
     return "<form class=\"search\" role=\"search\" action=\"${root}search/\" method=\"get\"><label class=\"visually-hidden\" for=\"site-q\">Search the pages</label><input id=\"site-q\" type=\"search\" name=\"q\" placeholder=\"Search\"></form>"
 }
 
+# The preload links of a page, for the site key preload and, with a
+# panel, for the files that the loader of the panel fetches: ztcl.mjs,
+# ztcl-host.wasm, and search.json. ROOT is the path to the top of the
+# site. Each link has the fetch mode of the file that its user opens, so
+# the browser makes one request for it: a font and a fetch use CORS with
+# the credentials of the same origin ("crossorigin"), a module uses
+# modulepreload. The files of the panel have a low priority: they must
+# not delay the first paint, and the panel starts on the first use.
+proc fm::build::preloads {site root} {
+    set links {}
+    foreach f [dict get $site preload] {
+        lappend links [preloadlink $root$f 0]
+    }
+    if {[dict get $site panel]} {
+        set w [dict get $site wasm]
+        set dir [expr {$w eq "" ? "assets/" : "[string trimright $w /]/"}]
+        lappend links [preloadlink ${root}${dir}ztcl.mjs 1]
+        lappend links [preloadlink ${root}${dir}ztcl-host.wasm 1]
+        lappend links [preloadlink ${root}search.json 1]
+    }
+    return [join $links ""]
+}
+
+# One preload link for the file HREF. The type comes from the extension.
+proc fm::build::preloadlink {href low} {
+    set h [esc $href]
+    set pri [expr {$low ? " fetchpriority=\"low\"" : ""}]
+    switch -- [string tolower [file extension $href]] {
+        .woff2 { return "<link rel=\"preload\" href=\"$h\" as=\"font\" type=\"font/woff2\" crossorigin>\n" }
+        .woff  { return "<link rel=\"preload\" href=\"$h\" as=\"font\" type=\"font/woff\" crossorigin>\n" }
+        .ttf   { return "<link rel=\"preload\" href=\"$h\" as=\"font\" type=\"font/ttf\" crossorigin>\n" }
+        .wasm  { return "<link rel=\"preload\" href=\"$h\" as=\"fetch\" type=\"application/wasm\" crossorigin$pri>\n" }
+        .mjs - .js { return "<link rel=\"modulepreload\" href=\"$h\"$pri>\n" }
+        .css   { return "<link rel=\"preload\" href=\"$h\" as=\"style\">\n" }
+        default { return "<link rel=\"preload\" href=\"$h\" as=\"fetch\" crossorigin$pri>\n" }
+    }
+}
+
 # The files of the panel of the search field: a dict of the source and
 # the output. The key ztcl of the site file names a folder of the source
 # with a newer ztcl-host.wasm and ztcl.mjs. With the key wasm, the site
@@ -505,6 +543,7 @@ proc fm::build::document {site tpl p nav pager script} {
         append head "<meta property=\"og:image\" content=\"[esc $image]\">\n"
         append head "<meta name=\"twitter:card\" content=\"summary_large_image\">\n"
     }
+    append head [preloads $site $root]
     # The panel of the search field: its style sheet, and the loader that
     # runs web/panel.tcl on the first use.
     if {[dict get $site panel]} {

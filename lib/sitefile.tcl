@@ -46,6 +46,7 @@ namespace eval fm::sitefile {
         kinds       {}
         synonyms    {}
         wasm        {}
+        preload     {}
         pdf         {}
         meaning     {}
     }
