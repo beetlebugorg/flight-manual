@@ -112,6 +112,16 @@ proc fm::search::plain {pages} {
 }
 
 # A JSON string.
+# The first code block of the HTML of a section: at most 4 lines and 160
+# characters, for the preview of the panel.
+proc fm::search::code {html} {
+    if {![regexp {<pre[^>]*>(.*?)</pre>} $html -> inner]} { return "" }
+    set t [string trimright [string map {&lt; < &gt; > &amp; & &quot; \" &#39; '} [regsub -all {<[^>]*>} $inner ""]]]
+    set t [join [lrange [split $t \n] 0 3] \n]
+    if {[string length $t] > 160} { set t [string range $t 0 159]… }
+    return $t
+}
+
 proc fm::search::str {text} {
     set text [string map {\\ \\\\ \" \\\" \n \\n \r \\r \t \\t} $text]
     regsub -all {[\x00-\x1f]} $text {} text
@@ -196,12 +206,20 @@ proc fm::search::index {pages {order {}} {refs {}} {korder {}} {synonyms {}} {ho
             set r [dict get $byref $path]
             set line [expr {[dict get $r synopsis] ne "" ? [dict get $r synopsis] : [dict get $r summary]}]
         }
+        set hs [regexp -all -inline -indices {<h[23] id="([^"]*?)">(.*?)</h[23]>} $body]
         set data [expr {[dict exists $p data] ? [dict get $p data] : ""}]
+        if {$data eq "" && $kind eq "guide"} {
+            set data [code [string range $body 0 [expr {[llength $hs] ? [lindex $hs 0 0] - 1 : "end"}]]]
+        }
         lappend entries [entry $kinds $kind $path "" [dict get $p title] $line $data]
-        foreach {- id inner} [regexp -all -inline {<h[23] id="([^"]*?)">(.*?)</h[23]>} $body] {
-            set htext [string trim [regsub -all {\s+} [text $inner] " "]]
+        for {set h 0} {$h < [llength $hs]} {incr h 3} {
+            lassign [lrange $hs $h [expr {$h + 2}]] whole idr innerr
+            set id [string range $body {*}$idr]
+            set htext [string trim [regsub -all {\s+} [text [string range $body {*}$innerr]] " "]]
+            set next [expr {$h + 3 < [llength $hs] ? [lindex $hs [expr {$h + 3}] 0] - 1 : "end"}]
             lappend heads "\[$i,[str [text $id]],[str $htext]\]"
-            lappend entries [entry $kinds heading $path [text $id] $htext [dict get $p title]]
+            lappend entries [entry $kinds heading $path [text $id] $htext [dict get $p title] \
+                [code [string range $body [lindex $whole 1] $next]]]
         }
         set all [regexp -all -inline {\w{2,32}} [string tolower "[dict get $p title] [text $body]"]]
         set count [dict create]

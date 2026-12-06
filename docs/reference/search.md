@@ -18,7 +18,7 @@ With `panel 1`, these parts take the place of `assets/search.js`:
 | `search.txt` | The plain text of each page on one line, in the order of the pages of the index, for the snippets. |
 | `assets/panel.js` | The loader, a small JavaScript module on each page. It starts ztcl and gives it the files, and has no logic of the search. |
 | `assets/find.tcl` | The search engine in Tcl: the words of a query, the match, the ranking, the groups, and the snippets. |
-| `assets/panel.tcl` | The panel, its keys, and the previews, in Tcl. It fills the search page too. |
+| `assets/panel.tcl` | The panel, its pane, and its keys, in Tcl. It fills the search page too. |
 | `assets/search-ext.tcl` | The Tcl of the hook `searchext` of the plugins, when it has a script. |
 | `assets/panel.css` | The look of the field and the panel, with the colors of the style. On a screen of 720 px or less, the field is a button that opens it over the full width of the top bar. |
 | `assets/ztcl.mjs`, `assets/ztcl-host.wasm` | ztcl in the browser. `web/ztcl/PIN` of Flight Manual has their version and their SHA-256. With the key `wasm`, the site serves them, and the build does not copy them. |
@@ -63,11 +63,30 @@ On a site of 20 pages or more, a word of more than half of the pages is a common
 
 ## The panel
 
-The field and the panel follow the combobox pattern of ARIA: `role="combobox"`, `aria-expanded`, and `aria-activedescendant` on the field, a listbox with a `role="group"` for each group, and a status line with the count of results. Each result is a link, so a click or a tap opens it.
+The field and the panel follow the combobox pattern of ARIA: `role="combobox"`, `aria-expanded`, and `aria-activedescendant` on the field, a listbox with a `role="group"` for each group, and a status line with the count of results. Each result is a link, so a click or a tap opens it. The pane is a `role="region"` with the label "Preview". [Search](../guides/search.md#what-the-reader-gets) has the keys.
 
 ## Speed
 
-SPEEDTABLE
+Measured on 2026-12-06 with a headless Chromium on Linux x86_64, the cache empty, on the ztcl docs site (1,059 pages):
+
+| File | Bytes | With gzip |
+|---|---|---|
+| `ztcl-host.wasm` | 2,553,259 | 913,227 |
+| `ztcl.mjs` | 61,507 | 17,884 |
+| `find.tcl` | 23,576 | 7,004 |
+| `panel.tcl` | 20,567 | 6,152 |
+| `panel.js` | 5,955 | 2,387 |
+| `search.json` | 2,019,022 | 411,773 |
+| `search.txt`, after the first results | 3,016,673 | 605,825 |
+
+With the key `wasm`, the site serves `ztcl-host.wasm` and `ztcl.mjs` for its playground too, so a reader of the playground has them in the cache.
+
+| | First result after the first focus | A key, most | A key, worst |
+|---|---|---|---|
+| Desktop | 505 ms | 13 to 70 ms | 92 ms |
+| Desktop, CPU 4 times slower | 2,124 ms | 55 to 300 ms | 363 ms |
+
+The worst keys are a query of one or two letters, which match many words.
 
 `tests/find.test` checks the search engine on a small index, `tests/search.test.mjs` checks `assets/search.js`, and `tools/search-quality.tcl` checks the first results of the queries of `tests/quality/` on the indexes of the ztcl site and the ztk site.
 
