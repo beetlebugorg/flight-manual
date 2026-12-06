@@ -46,6 +46,7 @@ namespace eval fm::meaning {
     variable sims {}
     variable cache {}
     variable fixes {}
+    variable v 2
     # The count of entries by meaning that join the results.
     variable extra 12
     # The constant K of the reciprocal rank fusion.
@@ -67,13 +68,17 @@ proc fm::meaning::load {json} {
     variable fixes {}
     set d [ztcl::json parse $json]
     set weight [dict get $d weight]
-    set top [dict get $d top]
+    variable v [expr {[dict exists $d v] ? [dict get $d v] : 2}]
+    set top [expr {[dict exists $d top] ? [dict get $d top] : 0}]
+    if {$v >= 3} { vectors $d }
     set ids {}
     set i 0
     foreach w [dict get $d words] { dict set ids $w $i; incr i }
     set idf [dict get $d idf]
-    binary scan [binary decode base64 [dict get $d near]] su* near
-    binary scan [binary decode base64 [dict get $d sims]] cu* sims
+    if {$v < 3} {
+        binary scan [binary decode base64 [dict get $d near]] su* near
+        binary scan [binary decode base64 [dict get $d sims]] cu* sims
+    }
     variable grams {}
     variable letters {}
     variable seconds {}
@@ -287,7 +292,127 @@ proc fm::meaning::terms {query} {
 # mean of the cosines of the tokens to the entry, so it ranks the entries
 # as the cosine of the mean of the token vectors does. An entry that is
 # not in the best entries of a token counts 0 for that token.
+# The vectors of format 3 (lib/meaning.tcl). With ztcl::tensor, the rows
+# are two tensors; else they are lists of bytes, for the loops of
+# `dot`.
+proc fm::meaning::vectors {d} {
+    variable dims [dict get $d dims]
+    variable tensor [expr {![catch {package require ztcl::tensor}]}]
+    variable tok
+    variable tokscale
+    variable pents
+    variable page
+    variable pagescale
+    set words [llength [dict get $d words]]
+    binary scan [binary decode base64 [dict get $d entries]] su* pents
+    set n [llength $pents]
+    variable entrow {}
+    set i 0
+    foreach e $pents { dict set entrow $e $i; incr i }
+    set tb [binary decode base64 [dict get $d tok]]
+    set pb [binary decode base64 [dict get $d page]]
+    binary scan [binary decode base64 [dict get $d tokscale]] f* tokscale
+    binary scan [binary decode base64 [dict get $d pagescale]] f* pagescale
+    if {$tensor} {
+        set T ::ztcl::tensor
+        set tok [$T mul [$T sub [$T frombytes $tb [list $words $dims]] 128.0] [$T of $tokscale -shape [list $words 1]]]
+        set page [$T mul [$T sub [$T frombytes $pb [list $n $dims]] 128.0] [$T of $pagescale -shape [list $n 1]]]
+    } else {
+        binary scan $tb cu* tok
+        binary scan $pb cu* page
+    }
+}
+
+# The score of each entry for the terms of format 3: q·P, with q the sum
+# of the token vectors times their weights over the sum of the weights.
+# Gives a dict of the entry number and its score.
+proc fm::meaning::dot {terms} {
+    variable dims
+    variable tensor
+    variable pents
+    variable page
+    variable pagescale
+    set q [query $terms]
+    if {$tensor} {
+        set sum [::ztcl::tensor flat [::ztcl::tensor linear $q $page]]
+    } else {
+        set sum {}
+        set at 0
+        foreach s $pagescale {
+            set x 0.0
+            foreach qi $q b [lrange $page $at [expr {$at + $dims - 1}]] { set x [expr {$x + $qi * ($b - 128)}] }
+            lappend sum [expr {$x * $s}]
+            incr at $dims
+        }
+    }
+    set out {}
+    foreach id $pents x $sum {
+        if {$id != 65535} { dict set out $id $x }
+    }
+    return $out
+}
+
+# The query vector of TERMS (a dict of the token number and its weight):
+# a tensor {1 dims}, or a list without ztcl::tensor.
+proc fm::meaning::query {terms} {
+    variable dims
+    variable tensor
+    variable tok
+    variable tokscale
+    set total 0.0
+    dict for {r a} $terms { set total [expr {$total + $a}] }
+    set rs [dict keys $terms]
+    set as [lmap a [dict values $terms] { expr {$a / $total} }]
+    if {$tensor} {
+        set T ::ztcl::tensor
+        return [$T matmul [$T of $as -shape [list 1 [llength $as]]] [$T gather $tok $rs]]
+    }
+    set q [lrepeat $dims 0.0]
+    foreach r $rs a $as {
+        set f [expr {$a * [lindex $tokscale $r]}]
+        set q [lmap x $q b [lrange $tok [expr {$r * $dims}] [expr {($r + 1) * $dims - 1}]] { expr {$x + $f * ($b - 128)} }]
+    }
+    return $q
+}
+
+# The part of each term of TERMS in the score of the entry E of format 3:
+# a list of the token number and its part.
+proc fm::meaning::parts {terms e} {
+    variable pents
+    variable entrow
+    if {![dict exists $entrow $e]} { return {} }
+    set out {}
+    dict for {r a} $terms {
+        lappend out $r [dict get [dot1 [dict create $r $a] [dict get $entrow $e]] score]
+    }
+    return $out
+}
+
+# The score of one row of P for the terms: a dict with the key score.
+proc fm::meaning::dot1 {terms row} {
+    variable dims
+    variable tensor
+    variable page
+    variable pagescale
+    set q [query $terms]
+    if {$tensor} {
+        set T ::ztcl::tensor
+        return [dict create score [$T item [$T linear $q [$T rows $page $row $row]]]]
+    }
+    set x 0.0
+    foreach qi $q b [lrange $page [expr {$row * $dims}] [expr {($row + 1) * $dims - 1}]] { set x [expr {$x + $qi * ($b - 128)}] }
+    dict create score [expr {$x * [lindex $pagescale $row]}]
+}
+
 proc fm::meaning::scores {terms {whyvar ""}} {
+    variable v
+    if {$v >= 3} {
+        if {$whyvar ne ""} {
+            upvar 1 $whyvar why
+            set why {}
+        }
+        return [dot $terms]
+    }
     variable top
     variable near
     variable sims
@@ -322,7 +447,8 @@ proc fm::meaning::hits {query k} {
     if {![dict size $cos]} { return {} }
     # The order: the score, then the number of the entry.
     set l {}
-    dict for {e c} $cos { lappend l [list $e $c] }
+    dict for {e c} $cos { if {$c > 0} { lappend l [list $e $c] } }
+    if {![llength $l]} { return {} }
     set l [lsort -real -decreasing -index 1 [lsort -integer -index 0 $l]]
     # The page of a corrected name ("lsearch" for "lsrch") goes first.
     variable fixes
@@ -343,7 +469,9 @@ proc fm::meaning::hits {query k} {
     foreach x [lrange $l 0 [expr {$k - 1}]] {
         lassign $x e c
         set by {}
-        foreach {r a} [dict get $why $e] { dict set by [lindex $words $r] [expr {[dict exists $by [lindex $words $r]] ? [dict get $by [lindex $words $r]] + $a : $a}] }
+        variable v
+        set mine [expr {$v >= 3 ? [parts $terms $e] : [dict exists $why $e] ? [dict get $why $e] : {}}]
+        foreach {r a} $mine { dict set by [lindex $words $r] [expr {[dict exists $by [lindex $words $r]] ? [dict get $by [lindex $words $r]] + $a : $a}] }
         set best [lmap {t a} [lrange [lsort -real -decreasing -stride 2 -index 1 $by] 0 5] { set t }]
         variable named
         set path [lindex $::fm::find::entries $e 1]

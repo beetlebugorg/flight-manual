@@ -499,7 +499,7 @@ proc fm::build::meaning {site done index io} {
         dict for {h n} $sums { if {![dict exists $old $h]} { incr new $n } }
         set pct [expr {$total ? 100.0 * $new / $total : 0.0}]
         if {$pct <= [dict get $o reuse]} {
-            set json [fm::meaning::apart [list fm::meaning::remap $ljson $paths $d [dict get $o weight]]]
+            set json [fm::meaning::remap $ljson $paths $d [dict get $o weight]]
             catch {{*}$io cacheput $name $json}
             return [list $json [format "meaning: the last model, with %.1f%% of the text new" $pct]]
         }
@@ -510,7 +510,7 @@ proc fm::build::meaning {site done index io} {
         if {$res ne "time limit exceeded"} { return -code error $res }
         set secs [dict get $o limit]
         if {$last ne ""} {
-            set json [fm::meaning::apart [list fm::meaning::remap $ljson $paths $d [dict get $o weight]]]
+            set json [fm::meaning::remap $ljson $paths $d [dict get $o weight]]
             return [list $json "meaning: the training passed the limit of $secs s; the last model"]
         }
         set json [fm::meaning::empty [dict get $o weight]]

@@ -61,7 +61,7 @@ test meaning-3 {two trainings give the same bytes, and the file has a token for 
     set d [ztcl::json parse $json]
     list [expr {$json eq [lindex $m2 0]}] [dict get $d v] [expr {"lsort" in [dict get $d words]}] \
         [expr {"wm title" in [dict get $d words]}] [dict get $stats entries]
-} -result {1 2 1 1 6}
+} -result {1 3 1 1 6}
 
 test meaning-4 {the hook: a name keeps the order of the engine, a question finds its page, and json gives the results} -body {
     lassign [meaningModel] index m
@@ -145,7 +145,7 @@ test meaning-9 {the cost of a build: the cache, the last model for a small chang
     lassign [fm::build::meaning [dict create meaning {steps 20 reuse 50}] $done2 $index2 $io] json line
     lappend out [string range $line 0 22]
     set d [ztcl::json parse $json]
-    lappend out [expr {[dict get $d top] > 0}]
+    lappend out [expr {[dict get $d dims] > 0}]
     lappend out [lindex [fm::build::meaning [dict create meaning {steps 20 reuse 0 limit 1}] $done2 $index2 $io] 1]
     set out
 } -match glob -result {{meaning: trained in *} {meaning: the model of the cache} {meaning: the last model} 1 *}
