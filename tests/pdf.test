@@ -36,14 +36,29 @@ test pdf-2 {the key pdf writes the book and a PDF of each page} -body {
     set out
 } -result {pad-book.pdf %PDF-1.7 1 pad-book-start.pdf %PDF-1.7 1 fuel/fuel.pdf %PDF-1.7 1}
 
-test pdf-3 {each page has the links to its PDF and to the book on the line of its heading} -body {
+test pdf-3 {each page has the link to its PDF (not the book) on the line of its heading} -body {
     fake::site [dict merge $fontfiles $pages]
     set r [fake::build "$site\npdf {file pad.pdf}"]
     set html [fake::out $r fuel/index.html]
     list [regexp {<div class="page-head"><h1 id="fuel">Fuel</h1><span class="page-pdfs">} $html] \
         [regexp -all {class="page-pdf" href="([^"]*)"} $html] \
         [lmap {- h} [regexp -inline -all {href="([^"]*\.pdf)"} $html] { set h }]
-} -result {1 2 {fuel.pdf ../pad.pdf}}
+} -result {1 1 fuel.pdf}
+
+test pdf-3b {the start page also links to the book, with a text label and a tooltip} -body {
+    fake::site [dict merge $fontfiles $pages]
+    set r [fake::build "$site\npdf {file pad.pdf}"]
+    set html [fake::out $r index.html]
+    list [regexp -all {class="page-pdf[^"]*" href="([^"]*)"} $html] \
+        [regexp {title="This page as PDF" aria-label="This page as PDF">.*?<span>PDF</span>} $html] \
+        [regexp {href="pad.pdf"[^>]*>.*?All docs PDF} $html]
+} -result {2 1 1}
+
+test pdf-3c {pages 0 writes only the book and no link on the pages} -body {
+    fake::site [dict merge $fontfiles $pages]
+    set r [fake::build "$site\npdf {pages 0}"]
+    list [dict keys [dict get $r binary]] [string match *page-pdf* [fake::out $r fuel/index.html]]
+} -result {pad-book.pdf 0}
 
 test pdf-4 {the title of the book is the title of the site} -body {
     fake::site [dict merge $fontfiles $pages]
@@ -75,7 +90,7 @@ test pdf-11 {with pdf defer, as serve builds, the pages have their links, and th
     lassign [dict get $r pdfjobs] o jobs fonts
     lassign [fm::build::pdffiles [fm::build::setpdfs $o $jobs $fonts]] files notes
     list [dict get $r binary] [regexp -all {class="page-pdf"} [fake::out $r fuel/index.html]] [dict keys $files] $notes
-} -result {{} 2 {pad-book.pdf pad-book-start.pdf fuel/fuel.pdf} {}}
+} -result {{} 1 {pad-book.pdf pad-book-start.pdf fuel/fuel.pdf} {}}
 
 test pdf-12 {a second build sets only the PDFs whose pages changed} -body {
     fake::site [dict merge $fontfiles $pages]
@@ -92,7 +107,7 @@ test pdf-12 {a second build sets only the PDFs whose pages changed} -body {
 test pdf-5 {a key of pdf that is not known is an error with its line} -body {
     fake::site [dict merge $fontfiles $pages]
     fake::build "$site\npdf {color red}"
-} -result {error: site.fm:11: unknown key "color" of pdf: must be title, subtitle, author, publisher, edition, license, size, or file}
+} -result {error: site.fm:11: unknown key "color" of pdf: must be title, subtitle, author, publisher, edition, license, size, file, or pages}
 
 test pdf-6 {the size is in inches, and the file has no folder} -body {
     fake::site [dict merge $fontfiles $pages]

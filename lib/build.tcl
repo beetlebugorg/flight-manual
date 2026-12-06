@@ -581,8 +581,12 @@ proc fm::build::document {site tpl p nav pager script} {
     set search [expr {[dict get $site search] ? [searchform $root [dict get $site panel]] : ""}]
     set logo [dict get $tpl logo]
     if {$logo ne ""} { set logo "<img class=\"mark\" src=\"$root$logo\" alt=\"\">" }
+    set bookpdf ""
+    if {[dict exists [dict get $site lines] pdf]} {
+        set bookpdf "<a class=\"book-pdf\" href=\"[esc $root[dict get [fm::pdf::options $site] file]]\">All the docs as one PDF</a>"
+    }
     set slots [dict create \
-        site [esc $stitle] title [esc $title] root $root lang $lang \
+        bookpdf $bookpdf site [esc $stitle] title [esc $title] root $root lang $lang \
         url [esc $url$page] nav $nav content [dict get $p body] \
         toc [dict get $p toc] pager $pager search $search logo $logo]
     set head "<!doctype html>\n<html lang=\"$lang\"><head><meta charset=\"utf-8\">\n"
@@ -667,7 +671,7 @@ proc fm::build::pdfprep {o menu io} {
         }
         dict set p images $images
         lappend pages $p
-        dict set files [dict get $p page] [fm::pdf::pagefile [dict get $p page] $book]
+        if {[dict get $o pages]} { dict set files [dict get $p page] [fm::pdf::pagefile [dict get $p page] $book] }
     }
     foreach name [concat $book [dict values $files]] {
         if {[dict exists $st outputs $name]} {
@@ -677,6 +681,7 @@ proc fm::build::pdfprep {o menu io} {
     }
     set jobs [list [list $book book $pages "the PDF $book"]]
     foreach p $pages {
+        if {![dict exists $files [dict get $p page]]} { continue }
         lappend jobs [list [dict get $files [dict get $p page]] page $p "the PDF of [dict get $p src]"]
     }
     return [list $jobs $files $fonts]
@@ -787,14 +792,19 @@ proc fm::build::pool {fonts} {
     return $pool
 }
 
-# BODY with the links to the PDF of the page and to the book on the line
-# of its first heading, as small icons in square frames.
+# BODY with the link to the PDF of the page at the right end of the line
+# of its first heading: a small document icon and the word PDF. The start
+# page has a second link to the book (the footer of a style has it on each
+# page: see the slot bookpdf).
 proc fm::build::pdfhead {body page file book} {
     set root [fm::url::rel $page ""]
     if {$root eq "./"} { set root "" }
-    set icon {<svg width="16" height="16" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">}
-    set links "<a class=\"page-pdf\" href=\"[esc [fm::url::rel $page $file]]\" title=\"This page as a PDF\" aria-label=\"Download this page as a PDF\">$icon<path d=\"M19 3H8a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V10Z\"/><path d=\"M19 3v7h7\"/><path d=\"M16 14v9M12 19.5l4 4 4-4\"/></svg></a>"
-    append links "<a class=\"page-pdf\" href=\"[esc $root$book]\" title=\"All the pages as one book (PDF)\" aria-label=\"Download all the pages as one book, as a PDF\">$icon<path d=\"M5 6.5C8 5 12 5 16 7c4-2 8-2 11-.5V26c-3-1.5-7-1.5-11 .5-4-2-8-2-11-.5Z\"/><path d=\"M16 7v19.5\"/></svg></a>"
+    set icon {<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">}
+    set doc "<path d=\"M14 2.5H7a1.5 1.5 0 0 0-1.5 1.5v16A1.5 1.5 0 0 0 7 21.5h10a1.5 1.5 0 0 0 1.5-1.5V7Z\"/><path d=\"M14 2.5V7h4.5\"/><path d=\"M8.5 11h7M8.5 14h7M8.5 17h4\"/></svg>"
+    set links "<a class=\"page-pdf\" href=\"[esc [fm::url::rel $page $file]]\" title=\"This page as PDF\" aria-label=\"This page as PDF\">$icon$doc<span>PDF</span></a>"
+    if {$page eq ""} {
+        append links "<a class=\"page-pdf page-pdf-book\" href=\"[esc $root$book]\" title=\"All the docs as one PDF\" aria-label=\"All the docs as one PDF\">$icon$doc<span>All docs PDF</span></a>"
+    }
     if {[regexp -indices {^\s*?<h1[^>]*?>.*?</h1>} $body m]} {
         set h1 [string range $body [lindex $m 0] [lindex $m 1]]
         return "<div class=\"page-head\">[string trim $h1]<span class=\"page-pdfs\">$links</span></div>[string range $body [expr {[lindex $m 1] + 1}] end]"

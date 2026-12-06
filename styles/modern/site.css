@@ -158,15 +158,6 @@ main p:has(> img:only-child) { margin: 1.75rem 0; padding: 1rem; text-align: cen
   .top { padding: .6rem 1rem; }
 }
 
-/* The links to the PDF of the page and to the book, at the right of the
-   first heading. */
-.page-head { display: flex; align-items: center; gap: 1rem; }
-.page-head > h1 { flex: 1; min-width: 0; }
-.page-head-bare { justify-content: flex-end; }
-.page-pdfs { flex: none; display: flex; gap: .4rem; }
-.page-pdf { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); text-decoration: none; }
-.page-pdf:hover { color: var(--text); }
-.page-pdf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media print {
   .top, .menu, .toc, .pager, .page-pdfs { display: none; }
   .docs { display: block; padding: 0; }

@@ -52,6 +52,7 @@ A template is HTML with slots, such as `{{title}}`. A slot has no logic. The bui
 | `{{pager}}` | The links to the previous and the next page of the list: a `<nav class="pager">` with `<a class="prev" rel="prev">` and `<a class="next" rel="next">`. Each link has a `<span>` with the word Previous or Next, then the label of the page. |
 | `{{logo}}` | The logo of the key `logo`: an `<img class="mark" alt="">` before the name, or empty with no logo. |
 | `{{search}}` | The search form: a `<form class="search" role="search">` with a field that sends the query to the search page. It is empty with `search 0`. |
+| `{{bookpdf}}` | A link `<a class="book-pdf">` to the PDF of the whole site, or empty with no key `pdf`. |
 | `{{lang}}` | The value of the key `lang`. |
 | `{{url}}` | The full URL of the page. |
 

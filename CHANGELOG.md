@@ -8,6 +8,7 @@ The first version: a docs site from a folder of Markdown files.
 - The style `beetlebug` is no longer a built-in style. A site that used it keeps a copy of the style folder, and names the folder with the key `style`.
 - A style folder can be outside the folder of the site file: a relative path can start with `..`, and an absolute path stays as it is. The option `-style` of `build`, `serve`, and `check` replaces the key `style` of the site file.
 
+- The link to the PDF of a page is a document icon with the word PDF at the right end of the first heading, on a phone under it. It links the PDF of that page only. The start page and the footer of the Beetlebug style link the book (slot `bookpdf`). The key `pages` of `pdf` turns off the PDF of each page.
 - The ztk site: a contact sheet on each page of the widget reference, right below the name, with the sample of the widget in each look of ztk (Linux, a phone, Windows, macOS) and its states. Each picture links to its full size. `sites/ztk/prepare.sh` draws the samples with `tools/samples.tcl` of ztk, and `tests/ztk-sheet.tcl` checks that the sheet is in the first screen at 1280 by 800 and at 390 by 844.
 - A heading h2 to h4 with an id has a link to its own anchor, at the end of the text. It shows when the pointer is over the heading or the link has the focus, and always on a screen with no hover. The build adds its rules to the end of the style sheet of the page, so there is no other request. The search index, the table of contents, and the PDF do not have it.
 

@@ -37,7 +37,7 @@ namespace eval fm::pdf {
 # default of each key.
 proc fm::pdf::options {site} {
     set title [dict get $site title]
-    set o [dict merge [dict create title $title subtitle "" author "" publisher "" edition "" license "" size 6x9 file ""] [dict get $site pdf]]
+    set o [dict merge [dict create title $title subtitle "" author "" publisher "" edition "" license "" size 6x9 file "" pages 1] [dict get $site pdf]]
     if {[dict get $o file] eq ""} {
         set slug [string trim [regsub -all {[^a-z0-9]+} [string tolower [dict get $o title]] -] -]
         dict set o file [expr {$slug eq "" ? "book.pdf" : "$slug.pdf"}]
