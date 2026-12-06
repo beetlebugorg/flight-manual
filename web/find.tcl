@@ -623,7 +623,10 @@ proc fm::find::find {query {limit 20}} {
         # A title that starts with the query that the reader still types:
         # a name, such as array for "arr", more than a title of words.
         if {$open && [string first $q $lt] == 0} {
-            set score [expr {$score + ([string first " " $lt] < 0 ? ($kind eq "command" ? 120 : 60) : 30)}]
+            # A name of more words that the query starts ("canvas creat"
+            # for canvas create) comes before the command of its first
+            # word, which has the bonus of a name in the query.
+            set score [expr {$score + ([string first " " $lt] < 0 ? ($kind eq "command" ? 120 : 60) : ([string first " " $q] > 0 && $kind in {subcommand option command} ? 250 : 30))}]
         }
         set group [dict get $groupOf [expr {[dict exists $groupOf $kind] ? $kind : "guide"}]]
         if {!$hit} { set group Text }
