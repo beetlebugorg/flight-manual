@@ -46,10 +46,12 @@ proc fake::io {op args} {
         }
         plugin {
             # A plugin runs in a namespace of its own, with the aliases
-            # fm::read and fm::files of the capability file.
+            # fm::read and fm::files of the capability file, and
+            # fm::searchparts.
             lassign $args name text allow
             set ns ::fake::plugin[incr ::fake::count]
             namespace eval ${ns}::fm {}
+            proc ${ns}::fm::searchparts {root} { fm::build::searchparts $root }
             if {"file" in $allow} {
                 proc ${ns}::fm::read {p} { fake::io read $p }
                 proc ${ns}::fm::files {p} { fake::io files $p }

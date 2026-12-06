@@ -115,10 +115,11 @@ proc fm::host::plugpath {p} {
 
 # A plugin: a safe child interpreter. With the capability file of the
 # key allow, it has fm::read, fm::files, and fm::kind, for the files of
-# the source folder.
+# the source folder. Each plugin has fm::searchparts.
 proc fm::host::plugin {name text allow} {
     set c [interp create -safe]
     $c eval {namespace eval fm {}}
+    interp alias $c fm::searchparts {} fm::build::searchparts
     if {"file" in $allow} {
         interp alias $c fm::read {} fm::host::plugread
         interp alias $c fm::files {} fm::host::plugfiles

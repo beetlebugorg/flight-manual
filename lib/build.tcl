@@ -381,6 +381,49 @@ proc fm::build::searchform {root {panel 0}} {
     return "<form class=\"search\" role=\"search\" action=\"${root}search/\" method=\"get\"><label class=\"visually-hidden\" for=\"site-q\">Search the pages</label><input id=\"site-q\" type=\"search\" name=\"q\" placeholder=\"Search\"></form>"
 }
 
+# The lines of the <head> of a page for the panel of the search field:
+# the folder of the WebAssembly build, the extensions of the site, the
+# style sheet, and the loader that runs web/panel.tcl on the first use.
+# ROOT is the path to the top of the site. With no panel, it gives "".
+proc fm::build::panelhead {site root} {
+    variable st
+    if {![dict get $site panel]} { return "" }
+    set head ""
+    set wasm [dict get $site wasm]
+    if {$wasm ne ""} { append head "<meta name=\"fm-wasm\" content=\"[esc $root[string trimright $wasm /]/]\">\n" }
+    set sext [dict get $st sext]
+    if {[llength [dict get $sext tcl]] || [llength [dict get $sext data]]} {
+        set tl [lmap f [dict get $sext tcl] { fm::search::str $f }]
+        set dl [lmap pr [dict get $sext data] { string cat "\[" [fm::search::str [lindex $pr 0]] , [fm::search::str [lindex $pr 1]] "\]" }]
+        append head "<meta name=\"fm-search-ext\" content=\"[esc "{\"tcl\":\[[join $tl ,]\],\"data\":\[[join $dl ,]\]}"]\">\n"
+    }
+    append head "<link rel=\"stylesheet\" href=\"${root}assets/panel.css\">\n"
+    append head "<script type=\"module\" src=\"${root}assets/panel.js\"></script>\n"
+    return $head
+}
+
+# The search field of a page that a plugin writes with the hook files,
+# so that each page of the site has the field of the docs pages. ROOT is
+# the path from the page to the top of the site, such as "../" or
+# "/ztcl/". It gives a dict: form, the field for the header, and head,
+# the lines for the <head> (the preloads and the loader of the panel).
+# A site with no search gives two empty strings.
+proc fm::build::searchparts {root} {
+    variable st
+    set site [dict get $st site]
+    if {![dict get $site search]} { return {form "" head ""} }
+    set head ""
+    if {[dict get $site panel]} {
+        set w [dict get $site wasm]
+        set dir [expr {$w eq "" ? "assets/" : "[string trimright $w /]/"}]
+        append head [fm::build::preloadlink ${root}${dir}ztcl.mjs 1]
+        append head [fm::build::preloadlink ${root}${dir}ztcl-host.wasm 1]
+        append head [fm::build::preloadlink ${root}search.json 1]
+    }
+    append head [fm::build::panelhead $site $root]
+    dict create form [fm::build::searchform $root [dict get $site panel]] head $head
+}
+
 # The preload links of a page, for the site key preload and, with a
 # panel, for the files that the loader of the panel fetches: ztcl.mjs,
 # ztcl-host.wasm, and search.json. ROOT is the path to the top of the
@@ -613,20 +656,7 @@ proc fm::build::document {site tpl p nav pager script} {
         append head "<meta name=\"twitter:card\" content=\"summary_large_image\">\n"
     }
     append head [preloads $site $root]
-    # The panel of the search field: its style sheet, and the loader that
-    # runs web/panel.tcl on the first use.
-    if {[dict get $site panel]} {
-        set wasm [dict get $site wasm]
-        if {$wasm ne ""} { append head "<meta name=\"fm-wasm\" content=\"[esc $root[string trimright $wasm /]/]\">\n" }
-        set sext [dict get $st sext]
-        if {[llength [dict get $sext tcl]] || [llength [dict get $sext data]]} {
-            set tl [lmap f [dict get $sext tcl] { fm::search::str $f }]
-            set dl [lmap pr [dict get $sext data] { string cat "\[" [fm::search::str [lindex $pr 0]] , [fm::search::str [lindex $pr 1]] "\]" }]
-            append head "<meta name=\"fm-search-ext\" content=\"[esc "{\"tcl\":\[[join $tl ,]\],\"data\":\[[join $dl ,]\]}"]\">\n"
-        }
-        append head "<link rel=\"stylesheet\" href=\"${root}assets/panel.css\">\n"
-        append head "<script type=\"module\" src=\"${root}assets/panel.js\"></script>\n"
-    }
+    append head [panelhead $site $root]
     append head $script
     if {[catch {
         append head [fm::template::fill [dict get $tpl head] $slots [dict get $tpl hwhere]]
