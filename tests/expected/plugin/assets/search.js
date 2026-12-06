@@ -16,10 +16,11 @@ export function words(text) {
   return (text.toLowerCase().match(WORD) || []);
 }
 
-// The page numbers of a list of steps in base 36.
+// The page numbers of a list of steps in base 36. Format 3 adds ";" and
+// the counts of the word on the pages, which this script does not use.
 function decode(list) {
   let n = 0;
-  return list.split(",").map((s) => (n += parseInt(s, 36)));
+  return list.split(";")[0].split(",").map((s) => (n += parseInt(s, 36)));
 }
 
 export function load(json) {

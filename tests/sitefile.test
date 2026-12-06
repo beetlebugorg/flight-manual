@@ -95,7 +95,7 @@ test sitefile-10 {the key parts: labels, details, or an error} -body {
 
 test sitefile-11 {the keys panel, groups, and ztcl of the panel of the search} -body {
     set r [list [dict get [fm::sitefile::parse "format 1\ntitle a\nurl https://a.b/"] panel]]
-    foreach extra {"panel 1\ngroups {Commands Guides}" "panel js" "panel 2" "search 0\npanel 1" "ztcl {a b}"} {
+    foreach extra {"panel 1\ngroups {Commands Guides}" "panel 2" "search 0\npanel 1" "ztcl {a b}"} {
         if {[catch {fm::sitefile::parse "format 1\ntitle a\nurl https://a.b/\n$extra"} x]} {
             lappend r $x
         } else {
@@ -103,7 +103,7 @@ test sitefile-11 {the keys panel, groups, and ztcl of the panel of the search} -
         }
     }
     set r
-} -result {0 1 {Commands Guides} js {} {site.fm:4: panel must be 1, js, or 0} {site.fm:5: panel 1 needs the search: remove search 0} {site.fm:4: ztcl is one folder}}
+} -result {0 1 {Commands Guides} {site.fm:4: panel must be 1 or 0} {site.fm:5: panel 1 needs the search: remove search 0} {site.fm:4: ztcl is one folder}}
 
 test sitefile-12 {the key reference: a folder and the folder of its pages, no more} -body {
     list [dict get [fm::sitefile::parse "format 1\ntitle T\nurl https://a.b/\nreference {docs/reference ref}\nkinds {command heading}\n"] reference] \

@@ -1,12 +1,12 @@
 # The search index.
 source [file join [file dirname [info script]] helpers.tcl]
 
-test search-1 {the index has the pages, the headings, and the steps of the pages of each word in base 36} -body {
+test search-1 {the index has the pages, the headings, the steps of the pages of each word in base 36 with its counts, the lengths, and the stems} -body {
     fm::search::index {
         {page "" title Pad description {The pad.} body {<h1 id="pad">Pad</h1><p>Fuel &amp; lox.</p>}}
         {page fuel/ title Fuel description {} body {<h2 id="tanks">The <code>tanks</code></h2><p>Fuel.</p>}}
     }
-} -result {{"v":2,
+} -result {{"v":3,
 "kinds":["command","option","subcommand","guide","heading","text"],
 "entries":[[3,"","","Pad","The pad."],
 [3,"fuel/","","Fuel",""],
@@ -16,11 +16,14 @@ test search-1 {the index has the pages, the headings, and the steps of the pages
 ["fuel/","Fuel","",0]],
 "heads":[[1,"tanks","The tanks"]],
 "common":[],
-"words":{"fuel":"0,1",
-"lox":"0",
-"pad":"0",
-"tanks":"1",
-"the":"1"}}
+"words":{"fuel":"0,1;12",
+"lox":"0;1",
+"pad":"0;2",
+"tanks":"1;1",
+"the":"1;1"},
+"lens":[4,4],
+"stems":{"tank":["tanks"]},
+"synonyms":{}}
 }
 
 test search-2 {a word of more than half of 20 pages or more is common} -body {

@@ -31,6 +31,8 @@ A plugin defines a proc for each hook that it uses. A hook that a plugin does no
 | `head PAGE` | More lines for the `<head>` of the page. |
 | `page PAGE HTML` | The whole HTML of the page, after the templates, such as a header that marks the part of the site of the page. |
 | `files` | More files of the output: a list of paths and their text. The build calls it after `pages`, so a page can link to these files. |
+| `search INDEX` | The entries of the search index. INDEX is a dict with the keys `entries` (a list of dicts with the keys `kind`, `page`, `anchor`, `title`, `line`, and `data`), `kinds`, and `synonyms`. The hook gives the dict. Each plugin gets the dict of the plugin before it ([Extend the search](../guides/extend-search.md)). |
+| `searchext` | The extensions of the panel of the search: a dict with the optional keys `script` (Tcl for the browser), `tcl` (served paths of Tcl files), `data` (pairs of a served file and a proc that gets its text), and `copy` (pairs of a source and an output path). The build calls it one time, and joins the dicts of the plugins ([Extend the search](../guides/extend-search.md)). |
 
 A page of the list of `pages` is a dict with the keys `src`, `page`, `group`, and `label`. A plugin can add a page with its HTML and no Markdown file: `src` is empty, and these keys give the page:
 
@@ -46,6 +48,7 @@ A page of the list of `pages` is a dict with the keys `src`, `page`, `group`, an
 | `kind` | The group of the page in the results of the search. The default is the group of the menu before its `/`. |
 | `entry` | The kind of the entry of the page in the index of the search, such as `tutorial`. The default is `command` for a page with `usage`, and `guide` for another page ([Search](search.md)). |
 | `usage` | The usage line of a command, such as `lsort ?-option ...? list`. A page with `usage` is a command: its title is the name of the command, and the panel of the search shows the usage line. |
+| `data` | A text for the entry of the page in the index of the search, for a preview of the panel ([Extend the search](../guides/extend-search.md)). |
 | `class` | The class of the `<body>` of the page. A page of a Markdown file can have it too: the hook `pages` sets it in the dict of the page. |
 
 The build does not check the links of the HTML of a plugin. `tools/compare-sites.tcl` checks each link of a built site.

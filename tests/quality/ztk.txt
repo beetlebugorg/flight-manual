@@ -1,0 +1,32 @@
+# The queries of the quality test of the ztk site, and the page of the
+# first result that a reader expects. A "|" separates pages that are all
+# right. tools/search-quality.tcl reads this file.
+button	reference/button/
+buton	reference/button/
+make a button	reference/button/
+wm title	reference/wm/title/
+window title	reference/wm/title/
+canvas	reference/canvas/
+grid	reference/grid/
+ttk::combobox	reference/ttk-combobox/
+comobox	reference/ttk-combobox/
+combo box	reference/ttk-combobox/
+scale	reference/scale/
+scrollbar	reference/scrollbar/
+treeview	reference/ttk-treeview/
+tree view	reference/ttk-treeview/
+getopenfile	reference/tk_getOpenFile/
+bind	reference/bind/
+entry	reference/entry/
+text widget	reference/text/
+menu	reference/menu/
+pack	reference/pack/
+place	reference/place/
+font	reference/font/
+messagebox	reference/tk_messageBox/
+notebook	reference/ttk-notebook/
+progress bar	reference/ttk-progressbar/
+checkbox	reference/checkbutton/
+listbox	reference/listbox/
+spinbox	reference/spinbox/
+panedwindow	reference/panedwindow/

@@ -1,0 +1,32 @@
+# The queries of the quality test of the ztcl site, and the page of the
+# first result that a reader expects. A "|" separates pages that are all
+# right. tools/search-quality.tcl reads this file.
+lsort	reference/lsort/
+lso	reference/lsort/
+lsrot	reference/lsort/
+sorting	reference/lsort/
+sort a list	reference/lsort/
+string map	reference/string/map/
+strng map	reference/string/map/
+dict get	reference/dict/get/
+ztcl::browser	reference/ztcl-browser/
+browser	reference/ztcl-browser/
+after	reference/after/
+read a file	reference/read/|reference/open/|learn/08-files-and-json/|reference/readFile/
+regexp	reference/regexp/
+regex	reference/regexp/
+foreach	reference/foreach/
+proc	reference/proc/
+sockt	reference/socket/
+json	reference/ztcl-json/
+split a string	reference/split/
+list length	reference/llength/
+current time	reference/clock/
+upvar	reference/upvar/
+string length	reference/string/length/
+lappend	reference/lappend/
+expr	reference/expr/
+install	install/
+webassembly	webassembly/
+jit	jit/
+compute limit	limits/

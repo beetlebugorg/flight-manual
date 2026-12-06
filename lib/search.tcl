@@ -13,7 +13,9 @@
 #           level 2 and 3
 #   words   a map of each word to the pages that have it: the page
 #           numbers in order, each as the step from the number before it
-#           in base 36, joined with ","
+#           in base 36, joined with ",", then ";" and the count of the
+#           word on each page, one base-36 digit for each page (at most
+#           35)
 #   kinds   the kinds of the entries, in the order of the results
 #   entries a list of [kind number, page path, anchor, title, line] for
 #           each entry: a command, an option, a subcommand, a guide
@@ -21,6 +23,18 @@
 #   common  the words that more than half of the pages have, when the
 #           site has 20 pages or more. They are not in `words`, and a
 #           query does not use them.
+#   lens    the count of the words of each page (format 3)
+#   stems   a map of a stem to the words of the index with that stem
+#           and another form, such as "sort" to "sorted sorting sorts"
+#   synonyms a map of a word to other words that a query of it also
+#           finds: the key `synonyms` of the site file and the hook
+#           `search` of a plugin
+#
+# The sixth item of an entry, when it has one, is its data: a text that
+# the site gives with the page key `data` or with the hook `search`, for
+# a hook of the panel (web/find.tcl). search.txt has the plain text of
+# each page on one line, in the order of `pages`, for the snippets of
+# the panel.
 #
 # A word is a run of letters, digits, and "_", in lower case, of 2 to 32
 # characters. The page script web/search.js reads the index and finds
@@ -57,10 +71,44 @@ proc fm::search::kinds {order} {
     return $out
 }
 
-# An entry of the index.
-proc fm::search::entry {kinds kind page anchor title line} {
-    set k [lsearch -exact $kinds $kind]
-    return "\[$k,[str $page],[str $anchor],[str [text $title]],[str [string trim [regsub -all {\s+} [text $line] " "]]]\]"
+# An entry of the index, as a dict for the hook `search`.
+proc fm::search::entry {kinds kind page anchor title line {data ""}} {
+    dict create kind $kind page $page anchor $anchor title [text $title] \
+        line [string trim [regsub -all {\s+} [text $line] " "]] data $data
+}
+
+# The JSON of the entry E.
+proc fm::search::ejson {kinds e} {
+    set k [lsearch -exact $kinds [dict get $e kind]]
+    set data [expr {[dict exists $e data] && [dict get $e data] ne "" ? ",[str [dict get $e data]]" : ""}]
+    return "\[$k,[str [dict get $e page]],[str [dict get $e anchor]],[str [dict get $e title]],[str [dict get $e line]]$data\]"
+}
+
+# The stem of a word: a short form for the English endings, so that
+# "sorting", "sorted", and "sorts" are "sort". web/find.tcl has the same
+# rules, and a test checks that they agree.
+proc fm::search::stem {w} {
+    set n [string length $w]
+    if {$n <= 3} { return $w }
+    if {[regexp {^(.+[^aeiou])ies$} $w -> b]} { return ${b}y }
+    if {$n > 5 && [regexp {^(.+?)(ing|ed)$} $w -> b]} {
+        if {[regexp {^(.*)([bdgklmnprt])\2$} $b -> c d]} { return $c$d }
+        return $b
+    }
+    if {[regexp {^(.+(?:ss|sh|ch|x|z))es$} $w -> b]} { return $b }
+    if {[regexp {^(.+[^su])s$} $w -> b]} { return $b }
+    return $w
+}
+
+# The plain text of the page bodies for search.txt: one line for each
+# page, at most 20,000 characters.
+proc fm::search::plain {pages} {
+    set out {}
+    foreach p $pages {
+        set t [string trim [regsub -all {\s+} [text [dict get $p body]] " "]]
+        lappend out [string range $t 0 19999]
+    }
+    return "[join $out \n]\n"
 }
 
 # A JSON string.
@@ -109,9 +157,13 @@ proc fm::search::group {p} {
 
 # PAGES is a list of dicts with the keys page, title, description, and
 # body (the HTML of the page), and the optional keys group, kind, usage,
-# and entry. ORDER is the list of the first groups. REFS is a list of the
-# records of lib/reference.tcl, and KORDER the order of the kinds.
-proc fm::search::index {pages {order {}} {refs {}} {korder {}}} {
+# entry, and data. ORDER is the list of the first groups. REFS is a list
+# of the records of lib/reference.tcl, and KORDER the order of the kinds.
+# SYNONYMS is a dict of a word and its other words. HOOK is a command
+# prefix, or "": it gets a dict with the keys entries (a list of dicts
+# with the keys kind, page, anchor, title, line, and data), kinds, and
+# synonyms, and gives the dict, such as with more entries.
+proc fm::search::index {pages {order {}} {refs {}} {korder {}} {synonyms {}} {hook ""}} {
     set kinds [kinds $korder]
     set byref [dict create]
     foreach r $refs { dict set byref [dict get $r page] $r }
@@ -123,6 +175,7 @@ proc fm::search::index {pages {order {}} {refs {}} {korder {}}} {
     set plist {}
     set heads {}
     set post [dict create]
+    set lens {}
     set i 0
     foreach p $pages {
         set body [dict get $p body]
@@ -143,15 +196,18 @@ proc fm::search::index {pages {order {}} {refs {}} {korder {}}} {
             set r [dict get $byref $path]
             set line [expr {[dict get $r synopsis] ne "" ? [dict get $r synopsis] : [dict get $r summary]}]
         }
-        lappend entries [entry $kinds $kind $path "" [dict get $p title] $line]
+        set data [expr {[dict exists $p data] ? [dict get $p data] : ""}]
+        lappend entries [entry $kinds $kind $path "" [dict get $p title] $line $data]
         foreach {- id inner} [regexp -all -inline {<h[23] id="([^"]*?)">(.*?)</h[23]>} $body] {
             set htext [string trim [regsub -all {\s+} [text $inner] " "]]
             lappend heads "\[$i,[str [text $id]],[str $htext]\]"
             lappend entries [entry $kinds heading $path [text $id] $htext [dict get $p title]]
         }
-        foreach w [words "[dict get $p title] [text $body]"] {
-            dict lappend post $w $i
-        }
+        set all [regexp -all -inline {\w{2,32}} [string tolower "[dict get $p title] [text $body]"]]
+        set count [dict create]
+        foreach w $all { dict incr count $w }
+        dict for {w c} $count { dict lappend post $w [list $i $c] }
+        lappend lens [llength $all]
         incr i
     }
     set common {}
@@ -164,11 +220,14 @@ proc fm::search::index {pages {order {}} {refs {}} {korder {}}} {
         }
         set last 0
         set steps {}
-        foreach n $list {
+        set tfs ""
+        foreach pc $list {
+            lassign $pc n c
             lappend steps [b36 [expr {$n - $last}]]
+            append tfs [b36 [expr {min($c, 35)}]]
             set last $n
         }
-        lappend out "[str $w]:[str [join $steps ,]]"
+        lappend out "[str $w]:[str [join $steps ,]\;$tfs]"
     }
     # The records of the reference: a command with no page of the site,
     # and each option and subcommand.
@@ -185,7 +244,31 @@ proc fm::search::index {pages {order {}} {refs {}} {korder {}}} {
             lappend entries [entry $kinds subcommand [dict get $s page] "" [dict get $s name] [expr {[dict get $s synopsis] ne "" ? [dict get $s synopsis] : [dict get $s summary]}]]
         }
     }
+    # The hook of the plugins: more entries, kinds, and synonyms.
+    if {$hook ne ""} {
+        set d [{*}$hook [dict create entries $entries kinds $kinds synonyms $synonyms]]
+        set entries [dict get $d entries]
+        set kinds [dict get $d kinds]
+        set synonyms [dict get $d synonyms]
+        foreach e $entries {
+            if {[dict get $e kind] ni $kinds} { lappend kinds [dict get $e kind] }
+        }
+    }
+    # The stems of the words that have more than one form.
+    set forms [dict create]
+    foreach w [concat [dict keys $post] [lmap c $common { string trim $c \" }]] {
+        set st [stem $w]
+        if {$st ne $w} { dict lappend forms $st $w }
+    }
+    set sl {}
+    dict for {st ws} $forms { lappend sl "[str $st]:\[[join [lmap w [lsort -unique $ws] { str $w }] ,]\]" }
+    set yl {}
+    dict for {w others} $synonyms {
+        set w [string tolower $w]
+        lappend yl "[str $w]:\[[join [lmap o $others { str [string tolower $o] }] ,]\]"
+    }
+    set el [lmap e $entries { ejson $kinds $e }]
     set gl [lmap g $gnames { str $g }]
     set kl [lmap k $kinds { str $k }]
-    return "{\"v\":2,\n\"kinds\":\[[join $kl ,]\],\n\"entries\":\[[join $entries ,\n]\],\n\"groups\":\[[join $gl ,]\],\n\"pages\":\[[join $plist ,\n]\],\n\"heads\":\[[join $heads ,\n]\],\n\"common\":\[[join $common ,]\],\n\"words\":{[join $out ,\n]}}\n"
+    return "{\"v\":3,\n\"kinds\":\[[join $kl ,]\],\n\"entries\":\[[join $el ,\n]\],\n\"groups\":\[[join $gl ,]\],\n\"pages\":\[[join $plist ,\n]\],\n\"heads\":\[[join $heads ,\n]\],\n\"common\":\[[join $common ,]\],\n\"words\":{[join $out ,\n]},\n\"lens\":\[[join $lens ,]\],\n\"stems\":{[join $sl ,\n]},\n\"synonyms\":{[join $yl ,\n]}}\n"
 }

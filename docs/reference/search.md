@@ -15,17 +15,13 @@ With `panel 1`, these parts take the place of `assets/search.js`:
 
 | Part | What it is |
 |---|---|
-| `assets/panel.js` | The loader, a small JavaScript module on each page. |
-| `assets/panel.tcl` | The panel, the groups, the ranking, and the keys, in Tcl. It fills the search page too. |
-| `assets/panel.css` | The look of the panel, with the colors of the style. |
-| `assets/ztcl.mjs`, `assets/ztcl-host.wasm` | ztcl in the browser. `web/ztcl/PIN` of Flight Manual has their version and their SHA-256. |
-
-With `panel js`, these parts come with `assets/search.js`:
-
-| Part | What it is |
-|---|---|
-| `assets/drop.js` | The drop-down of the search field in JavaScript: the ranking, the groups, and the keys. It needs no WebAssembly. |
-| `assets/drop.css` | The look of the field and of the drop-down, with the colors of the style. On a screen of 720 px or less, the field is a button that opens it over the full width of the top bar. |
+| `search.txt` | The plain text of each page on one line, in the order of the pages of the index, for the snippets. |
+| `assets/panel.js` | The loader, a small JavaScript module on each page. It starts ztcl and gives it the files, and has no logic of the search. |
+| `assets/find.tcl` | The search engine in Tcl: the words of a query, the match, the ranking, the groups, and the snippets. |
+| `assets/panel.tcl` | The panel, its keys, and the previews, in Tcl. It fills the search page too. |
+| `assets/search-ext.tcl` | The Tcl of the hook `searchext` of the plugins, when it has a script. |
+| `assets/panel.css` | The look of the field and the panel, with the colors of the style. On a screen of 720 px or less, the field is a button that opens it over the full width of the top bar. |
+| `assets/ztcl.mjs`, `assets/ztcl-host.wasm` | ztcl in the browser. `web/ztcl/PIN` of Flight Manual has their version and their SHA-256. With the key `wasm`, the site serves them, and the build does not copy them. |
 
 With no JavaScript, the search page says that the search needs JavaScript. Each other page works with no script. The search page loads the index with `fetch`, so it works on a server and not from a file on the disk.
 
@@ -48,51 +44,31 @@ The key `kinds` of the site file changes the order and adds kinds, and the page 
 
 The index has:
 
-- the names of the groups of the results, in their order;
-- each page: its path, its title, its meta description, the number of its group, and the usage line of a command;
-- each heading of level 2 and 3: its page, its anchor, and its text;
-- the kinds of the entries, in their order, and each entry: its kind, its page, its anchor, its title, and one line of text (format 2).
-- each word and the pages that have it. A list of pages is the steps between the page numbers in base 36, so a word of each page costs about two bytes for each page.
+- `v`: 3, the format;
+- `groups`: the names of the groups of the search page, in their order;
+- `pages`: each page, with its path, its title, its meta description, the number of its group, and the usage line of a command;
+- `heads`: each heading of level 2 and 3, with its page, its anchor, and its text;
+- `kinds` and `entries`: the kinds of the entries in their order, and each entry, with its kind, its page, its anchor, its title, one line of text, and its data when it has data;
+- `words`: each word and the pages that have it. A list of pages is the steps between the page numbers in base 36, then `;` and the count of the word on each page, one base-36 digit for each page (at most 35);
+- `common`: the common words;
+- `lens`: the count of the words of each page;
+- `stems`: each stem and the words of the index with that stem, such as `sort` and `sorted sorting sorts`;
+- `synonyms`: each word and its other words, from the key `synonyms` of the site file and the hook `search`.
 
-On a site of 20 pages or more, a word of more than half of the pages is a common word, such as "the". The index lists the common words with no pages, and a query skips them. A query of common words only gives the pages with each word in the title or in a heading.
-
-The index of the 337 Markdown files of `docs/` of ztcl (2.4 MB of text) is 516 KB. The server sends it compressed.
+On a site of 20 pages or more, a word of more than half of the pages is a common word, such as "the". The index lists the common words with no pages. A common word does not limit the pages of a query.
 
 ## A query
 
-A page is a result when it has each word of the query. The last word also matches each word that starts with it, so the results show while the reader types. A query that ends with a space has only whole words.
-
-The order of the results is the score of each page: 4 for each word of the query in the title, and 2 for each word in the heading with the most words of the query. Pages with the same score are in the order of the menu. The link of a result goes to that heading, when a heading has a word of the query.
+[Search](../guides/search.md#how-it-works) has the rules of the panel: the words of a query, their forms, and the scores. The search page with no panel (`assets/search.js`) uses simpler rules. A page is a result when it has each word of the query, and the last word also matches each word that starts with it. The score of a page is 4 for each word of the query in the title, and 2 for each word in the heading with the most words of the query.
 
 ## The panel
 
-The panel finds the pages of a query by the same rules. Its score also gives 1000 to a command whose name is the query, and 100 to another page whose title is the query. It shows the 10 best results in their groups. The group of an exact name goes first, so an exact command name is always the first result. A result shows its title and one line: the usage of a command, the best heading, or the description, with the first word of the query marked.
-
 The field and the panel follow the combobox pattern of ARIA: `role="combobox"`, `aria-expanded`, and `aria-activedescendant` on the field, a listbox with a `role="group"` for each group, and a status line with the count of results. Each result is a link, so a click or a tap opens it.
 
-Measured on 2026-12-02 with a headless Chromium on Linux x86_64, the cache empty, on the ztcl docs site (968 pages):
+## Speed
 
-| | Bytes |
-|---|---|
-| `ztcl-host.wasm` | 2,594,043 (888,276 with gzip) |
-| `ztcl.mjs` | 55,619 (16,205 with gzip) |
-| `panel.tcl` | about 19,000 (5,651 with gzip) |
-| `search.json` | 587,379 (150,561 with gzip) |
+SPEEDTABLE
 
-| | First key to the panel | A key with the panel loaded |
-|---|---|---|
-| Desktop | 343 ms | 20 ms |
-| Desktop, CPU 4 times slower | 733 ms | |
-| Phone size | 268 ms | |
-
-`tests/search.test.mjs` checks the results of fixed queries on the index of `examples/basic`.
+`tests/find.test` checks the search engine on a small index, `tests/search.test.mjs` checks `assets/search.js`, and `tools/search-quality.tcl` checks the first results of the queries of `tests/quality/` on the indexes of the ztcl site and the ztk site.
 
 Next: [Plugins](plugins.md).
-
-## The drop-down of `panel js`
-
-The drop-down loads `search.json` on the first focus of the field. It scores each entry of the index by its title: 1000 when the title is the query, 600 when the title starts with the query, 400 when each word of the query starts a word of the title, 200 when the title has the query, and 60 when the line of the entry has each word of the query. A command and a subcommand get 50 more, and a short title gets a little more. The pages that have the words of the query in their text fill the group Text.
-
-The groups are Commands (command and subcommand), Guides, Options, Sections (headings), and Text, in this order. The group of the best result goes first, so an exact command name is the first result. A result shows its title, its group, and one line: the synopsis of a command, or the description of a page.
-
-The first result is selected. Down and Up move, Enter opens the selected result, and Escape closes the drop-down and keeps the text. Enter with no result opens the search page. `/`, Ctrl+K, and Cmd+K put the focus in the field. The field and the drop-down follow the same combobox pattern of ARIA as the panel.
