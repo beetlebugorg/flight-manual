@@ -16,7 +16,7 @@ pages   pages.fm
 search  0
 # Fonts of the first view: Inter Regular (text) and Inter Bold (headings)
 # load on every page. IBM Plex Mono loads late, from the style sheet.
-preload {assets/fonts/Inter-Regular-Latin1.woff2 assets/fonts/Inter-Bold-Latin1.woff2}
+preload {assets/kit/fonts/Inter-Regular-Latin1.woff2 assets/kit/fonts/Inter-Bold-Latin1.woff2}
 parts   details
 plugins {ztk.tcl}
 allow   {file}
@@ -33,7 +33,9 @@ assets {
     docs/site/showcase.js    assets
     docs/site/tabs.js        assets
     docs/site/shots          assets/shots
-    docs/site/fonts          assets/fonts
+    docs/site/kit/bb.css     assets/kit
+    docs/site/kit/bb.js      assets/kit
+    docs/site/kit/fonts      assets/kit/fonts
     docs/site/replays        assets/replays
     zig-out/fm/looks         assets/looks
     docs/site/api.json       ""
