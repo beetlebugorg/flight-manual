@@ -8,10 +8,10 @@ inputs:
     description: >-
       A commit of beetlebugorg/ztcl to build. Flight Manual needs
       ztcl::markdown, the book of ztcl::typeset, and its keys of the
-      look of a page (ztcl#1832), which no release
+      look of a page (ztcl#1832, ztcl#1834), which no release
       has yet. The build is for the baseline CPU, so the program in the
       cache runs on each runner.
-    default: f44bb4c91339458d6137754d1abe7beddb776738
+    default: 2a1f034764bf8e3ccba26afb3506493f5ac1beeb
   version:
     description: The tag of the ztcl release, when commit is empty
     default: v1.0.0-beta.7

@@ -25,5 +25,5 @@ style {
     code_bg #f5f2ea  aside_bg #f5f2ea  rule #8a836f
     head_upper 1  head_bold 1  number_inline 1  head_rule 1
     table_grid 1  table_label 1  code_frame 1
-    folio_chapter 1  folio_word {Page }
+    folio_chapter 1  folio_word {Page }  opener_lines 6
 }
