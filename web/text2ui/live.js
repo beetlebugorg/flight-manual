@@ -7,12 +7,18 @@
 // last change. The module comes from <meta name="t2u-ztk"> (the folder
 // of ztk.js and ztk.wasm), else play/ at the top of the site. An error
 // of the code shows under the canvas, and the last good widget stays.
+// After the code, it runs lamp.tcl in the same window: the widget waits
+// in the dark, or the lamplighter lights it (data-t2u-lamp).
 
 const assets = new URL("..", import.meta.url);
 const root = new URL("..", assets);
 const base = new URL(document.querySelector('meta[name="t2u-ztk"]')?.content || "play/", root);
 const W = 260, H = 140;
 let lib = null;
+// The scene of the lamplighter (lamp.tcl), and prefers-reduced-motion.
+let lamp = null;
+const lampTcl = () => (lamp ??= fetch(new URL("lamp.tcl", import.meta.url)).then((r) => (r.ok ? r.text() : "")));
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const load = () => (lib ??= import(new URL("ztk.js", base).href).then(async (m) => ({ m, module: await m.compileModule(new URL("ztk.wasm", base)) })));
 const boxes = new Map();
 
@@ -45,6 +51,11 @@ async function draw(box) {
   if (seq !== st.seq) { h.destroy(); canvas.remove(); return; }
   const r = h.eval(`wm geometry . ${W}x${H}\n${code}`, true);
   if (!r.ok) { h.destroy(); canvas.remove(); return fail(box, r.result); }
+  // The Tcl of the panel gives the state of the light in data-t2u-lamp:
+  // dark, go:N (the scene, one time for each Enter), or lit.
+  const mode = (box.dataset.t2uLamp || "lit").split(":")[0];
+  const scene = await lampTcl();
+  if (scene && seq === st.seq) h.eval(`${scene}\nt2u_lamp::show ${mode} ${calm.matches ? 1 : 0}`);
   h.frame?.(performance.now());
   st.h?.destroy();
   st.h = h;
@@ -82,5 +93,5 @@ new MutationObserver((records) => {
       n.querySelectorAll?.("[data-t2u-code]").forEach(soon);
     }
   }
-}).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-t2u-code"] });
+}).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-t2u-code", "data-t2u-lamp"] });
 document.querySelectorAll("[data-t2u-code]").forEach(soon);

@@ -165,6 +165,8 @@ allow   {file}
 4. **The model.** A file `text2ui-model.b64` next to the site file (`text2ui.tcl export MODEL FILE`) is the model. The loader of the panel fetches it with the other files, and `t2u::web::model` loads it when the build of ztcl has `ztcl::tensor`. With no model file, or with no `ztcl::tensor`, the rules give the program. The pin of the panel (`web/ztcl/`, beta.7) has no `ztcl::tensor`, so a site needs the key `wasm` with a ztcl of main after ztcl#1807.
 5. **The ztk wasm.** `live.js` loads `play/ztk.js` and `play/ztk.wasm` of the site, or the folder of `<meta name="t2u-ztk">`. The ztk site has both.
 
+6. **The lamplighter.** The widget waits in the dark until Enter: on the field of a page box, or on the result "Make" of the panel (`fm::panel::enter`). Then the lamplighter walks in, raises his pole to the widget, and lights it: the night fades, with the warm glow of the lamp, and he walks off. The scene takes about 1.4 s, on the clock of `ztk::animate`, so it takes the same time at each frame rate. A click or Escape ends it. Each Enter plays it one time, and an edit of the code draws the lit widget at once. With `prefers-reduced-motion`, he does not walk: he stands beside the widget, and the night fades in 0.25 s. `web/text2ui/lamp.tcl` draws the scene in the ztk window of the widget, on a canvas with a clear background over the window, so the box keeps its size. The lamplighter is the hero of the game Lamplighter, drawn with the shapes and colors of the 404 page of the site. The code gives no right to the character.
+
 All the logic is Tcl in the wasm: the parser, the request check, the pane, the chips, and the edits. `live.js` only runs code on a canvas, and `panel.js` only fetches files.
 
 ## Limits

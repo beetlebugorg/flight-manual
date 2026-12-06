@@ -72,6 +72,8 @@ fm::find::hook rank my::rank
 
 By default, the pane shows the part of the page of the result from `pane/N.txt`, as the page shows it. `fm::panel::preview KIND PROC` sets the pane of each result of a kind in its place. The panel calls PROC with the element of the pane, the result, and the query. PROC fills the element with `dom`. The pane already has the title and the group of the result. The panel calls PROC for the selected result only, 50 ms after the last move of the selection.
 
+`fm::panel::enter KIND PROC` gives Enter on a selected result of a kind to PROC in place of its link. The panel calls PROC with the result and the query. "Make a widget" uses it: Enter lights the widget in the pane.
+
 With no part of the page, as on a site that writes its own index, the defaults of Flight Manual are:
 
 - `command`, `subcommand`, and `option`: the usage line, and the `data` of the entry as a terminal. A `data` of the form `CODE => RESULT` shows the code after a prompt, and the result below it.

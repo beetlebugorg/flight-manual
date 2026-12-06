@@ -59,6 +59,8 @@ namespace eval fm::panel {
     variable field ""
     variable query ""
     variable previews {}
+    # The procs of Enter of the kinds of results that do not open a page.
+    variable enters {}
     # The parts of the pages for the pane (pane/N.txt): a dict of the
     # page number and its dict of an anchor and HTML.
     variable parts {}
@@ -77,6 +79,13 @@ namespace eval fm::panel {
     # 1 on the search page: the field of the page, and the list and the
     # pane in the page, always open.
     variable page 0
+}
+
+# Sets the proc that Enter calls on a selected result of KIND, in place
+# of the link of the result: the proc gets the result and the query.
+proc fm::panel::enter {kind name} {
+    variable enters
+    dict set enters $kind $name
 }
 
 # Sets the preview proc of the results of KIND.
@@ -777,7 +786,11 @@ proc fm::panel::fieldKey {key mods} {
         }
         Enter {
             variable page
-            if {$sel >= 0 && $open} {
+            variable enters
+            variable query
+            if {$sel >= 0 && $open && [dict exists $enters [dict get [lindex $shown $sel] kind]]} {
+                [dict get $enters [dict get [lindex $shown $sel] kind]] [lindex $shown $sel] $query
+            } elseif {$sel >= 0 && $open} {
                 dom go [href [lindex $shown $sel]]
             } elseif {$page} {
                 if {$n} { select 0 }
