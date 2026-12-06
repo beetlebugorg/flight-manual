@@ -341,6 +341,25 @@ The pad.
 # Fuel
 }}
 
+test build-19b {sitemap.xml has the pages of the hook files, with no redirect} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        p.tcl {
+            proc files {} {
+                list app/index.html "<!doctype html><title>App</title><h1>App</h1>" \
+                    old/index.html "<meta http-equiv=\"refresh\" content=\"0; url=../\"><title>Moved</title>" \
+                    robots.txt "User-agent: *\n"
+            }
+        }
+    }
+    fake::out [fake::build "$site\nplugins p.tcl\nsearch 0"] sitemap.xml
+} -result {<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://a.b/pad/</loc></url>
+<url><loc>https://a.b/pad/app/</loc></url>
+</urlset>
+}
+
 test build-20 {the checks give warnings, and -strict makes them errors} -body {
     fake::site {
         docs/index.md "# Pad\n\n### Deep\n\n![](a.png) ![](a.png \"\")\n"

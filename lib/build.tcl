@@ -1281,6 +1281,14 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     }
     set all $done
     if {[dict get $site search]} { lappend all [dict create page search/] }
+    # A page that a plugin writes with the hook files, such as a landing
+    # page: an index.html with a <title> that is not a redirect.
+    foreach {name text} $more {
+        if {[regexp {(^|/)index\.html$} $name] && [string match *<title>* $text]
+            && ![string match {*http-equiv="refresh"*} $text]} {
+            lappend all [dict create page [string range $name 0 end-10]]
+        }
+    }
     lappend write sitemap.xml [sitemap $url $all]
     if {[dict get $site summary] ne ""} {
         lassign [llms $site $menu] short full
