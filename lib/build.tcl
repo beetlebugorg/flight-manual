@@ -340,7 +340,24 @@ proc fm::build::finish {body} {
         <table> {<div class="table"><table>}
         </table> </table></div>
     } $body]
-    return [alerts $body]
+    return [alerts [anchors $body]]
+}
+
+# The link of each heading h2 to h4 with an id: a link to its own
+# anchor, at the end of the text. The style sheet web/anchor.css shows it
+# on the hover and on the focus.
+proc fm::build::anchors {body} {
+    set out ""
+    while {[regexp -indices {<(h[234]) id="([^"]*?)">(.*?)</h[234]>} $body all tag id inner]} {
+        lassign $all s e
+        set t [string range $body {*}$tag]
+        set i [string range $body {*}$id]
+        set label [string trim [regsub -all {\s+} [regsub -all {<[^>]*>} [string range $body {*}$inner] ""] " "]]
+        append out [string range $body 0 [lindex $inner 1]]
+        append out "<a class=\"anchor\" href=\"#$i\" aria-label=\"Link to the section [string map {\" &quot;} $label]\">#</a></$t>"
+        set body [string range $body [expr {$e + 1}] end]
+    }
+    return $out$body
 }
 
 # The form of the search in the header of each page, for the slot
@@ -475,6 +492,7 @@ proc fm::build::document {site tpl p nav pager script} {
     } elseif {[dict get $tpl icon] ne ""} {
         append head "<link rel=\"icon\" href=\"$root[dict get $tpl icon]\">\n"
     }
+    append head "<link rel=\"stylesheet\" href=\"${root}assets/anchor.css\">\n"
     foreach c [dict get $tpl css] { append head "<link rel=\"stylesheet\" href=\"$root$c\">\n" }
     # The card of a link in a chat or a social site, with the key image.
     set image [dict get $site image]
@@ -786,7 +804,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
 
     # The files of the output that are copies: the files of the style
     # other than its templates go to assets/, then each pair of assets.
-    set copy {}
+    set copy [list fm:web/anchor.css assets/anchor.css]
     set css {}
     set icons {}
     set sfiles [{*}$io files $style]
