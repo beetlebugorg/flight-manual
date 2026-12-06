@@ -42,7 +42,7 @@ test meaning-1 {tokens: a Tcl name stays whole, a command of two words is one to
 
 test meaning-2 {the key meaning: 0, 1, or a dict of sources, weight, and steps} -body {
     set out {}
-    foreach v {0 1 {weight 0.3 steps 40 sources {src}} {weight 2} {bogus 1} {steps 0}} {
+    foreach v {0 1 {weight 0.3 steps 40 sources {src} synonyms {{sort items} ref/lsort/}} {weight 2} {bogus 1} {steps 0} {synonyms {a}}} {
         lappend out [expr {[catch {fm::sitefile::parse "format 1\ntitle Pad\nurl https://a.b/\nmeaning [list $v]\n" site.fm} r] ? $r : "ok"}]
     }
     join $out \n
@@ -50,8 +50,9 @@ test meaning-2 {the key meaning: 0, 1, or a dict of sources, weight, and steps} 
 ok
 ok
 site.fm:4: the weight of meaning is a number from 0 to 1
-site.fm:4: unknown key "bogus" of meaning: must be sources, weight, or steps
-site.fm:4: the steps of meaning is an integer from 1 to 1000}
+site.fm:4: unknown key "bogus" of meaning: must be sources, weight, steps, synonyms, reuse, or limit
+site.fm:4: the steps of meaning is an integer from 1 to 1000
+site.fm:4: the synonyms of meaning are pairs of a text and a page path}
 
 test meaning-3 {two trainings give the same bytes, and the file has a token for each name} -body {
     lassign [meaningModel] index m1
@@ -73,7 +74,7 @@ test meaning-4 {the hook: a name keeps the order of the engine, a question finds
     set q [dict get [lindex [fm::find::flat "put items in order"] 0] page]
     set j [ztcl::json parse [fm::meaning::json "wait some time" 3]]
     list [expr {$off eq $on}] $q [dict get [lindex $j 0] page] [lsort [dict keys [lindex $j 0]]]
-} -result {1 ref/lsort/ ref/after/ {anchor group kind line page score title}}
+} -result {1 ref/lsort/ ref/after/ {anchor group kind line model page score title}}
 
 test meaning-5 {the build writes meaning.json and runs web/meaning.tcl in the panel, unless meaning 0} -body {
     set panel {fm:web/panel.js x fm:web/panel.tcl x fm:web/find.tcl x fm:web/panel.css x fm:web/ztcl/ztcl.mjs x fm:web/ztcl/ztcl-host.wasm x fm:web/meaning.tcl x}
@@ -94,3 +95,57 @@ test meaning-6 {a typo that the engine does not find: the model gives the page o
     set r [lindex [fm::find::flat "tsorl"] 0]
     list [dict get $r page] [dict get $r model] [dict keys [fm::meaning::typos lsearhc]]
 } -result {ref/lsort/ 1 lsearch}
+
+test meaning-7 {search: the model alone gives JSON with the reasons, in the same order each time} -body {
+    lassign [meaningModel] index m
+    fm::find::load $index
+    fm::meaning::load [lindex $m 0]
+    set a [fm::meaning::search "put items in order" -k 2]
+    set j [ztcl::json parse $a]
+    set t [ztcl::json parse [fm::meaning::search "lsrot" -k 1]]
+    list [llength $j] [lsort [dict keys [lindex $j 0]]] [dict get [lindex $j 0] page] \
+        [expr {$a eq [fm::meaning::search "put items in order" -k 2]}] \
+        [expr {[dict get [lindex $j 0] score] == 1.0}] [lindex [dict get [lindex $t 0] why] 0] \
+        [catch {fm::meaning::search x -k 0}]
+} -result [list 2 {anchor kind page score title why} ref/lsort/ 1 1 "typo: lsrot\u2192lsort" 1]
+
+test meaning-8 {pairs: an option, a command in code in a sentence, a comment over code, and a synonym} -body {
+    set index [fm::search::index [meaningPages] {Commands Guides}]
+    set d [ztcl::json parse $index]
+    set docs [list html {<p>Use <code>lsort</code> to put the names in order.</p><pre><code># wait a moment
+after 100</code></pre>} text "# look for a name\nlsearch \$l x\n"]
+    set out {}
+    foreach {path text} [fm::meaning::pairs $d $docs {synonyms {{window caption} ref/wm/title/}}] {
+        lappend out [list $path [string trim $text]]
+    }
+    lsort -unique $out
+} -result {{ref/after/ {wait a moment}} {ref/lsearch/ {look for a name}} {ref/lsort/ {Use   to put the names in order.}} {ref/wm/title/ {window caption}}}
+
+test meaning-9 {the cost of a build: the cache, the last model for a small change, and the time limit} -body {
+    # A cache in memory.
+    set ::mcache {}
+    set io [list apply {{op args} {
+        switch -- $op {
+            cacheget { return [expr {[dict exists $::mcache [lindex $args 0]] ? [dict get $::mcache [lindex $args 0]] : ""}] }
+            cacheput { dict set ::mcache [lindex $args 0] [lindex $args 1] }
+            default { error "no io $op" }
+        }
+    }}]
+    set pages [meaningPages]
+    set index [fm::search::index $pages {Commands Guides}]
+    set done [lmap p $pages { dict create page [dict get $p page] body [dict get $p body] }]
+    set site [dict create meaning {steps 20}]
+    set out {}
+    lappend out [lindex [fm::build::meaning $site $done $index $io] 1]
+    lappend out [lindex [fm::build::meaning $site $done $index $io] 1]
+    # One more page: a small part of the text is new.
+    lappend pages [list page ref/incr/ title incr description {Adds to a number.} body "<p>The incr command adds one to a variable.</p>" group Reference usage "incr VAR"]
+    set index2 [fm::search::index $pages {Commands Guides}]
+    set done2 [lmap p $pages { dict create page [dict get $p page] body [dict get $p body] }]
+    lassign [fm::build::meaning [dict create meaning {steps 20 reuse 50}] $done2 $index2 $io] json line
+    lappend out [string range $line 0 22]
+    set d [ztcl::json parse $json]
+    lappend out [expr {[dict get $d top] > 0}]
+    lappend out [lindex [fm::build::meaning [dict create meaning {steps 20 reuse 0 limit 1}] $done2 $index2 $io] 1]
+    set out
+} -match glob -result {{meaning: trained in *} {meaning: the model of the cache} {meaning: the last model} 1 *}

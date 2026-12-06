@@ -192,11 +192,20 @@ proc fm::sitefile::parse {text {where site.fm}} {
         set l [dict get $lines meaning]
         if {[catch {dict size $v}]} { fail $where $l "meaning is 0 or a list of keys and values" }
         dict for {k x} $v {
-            if {$k ni {sources weight steps}} {
-                fail $where $l "unknown key \"$k\" of meaning: must be sources, weight, or steps"
+            if {$k ni {sources weight steps synonyms reuse limit}} {
+                fail $where $l "unknown key \"$k\" of meaning: must be sources, weight, steps, synonyms, reuse, or limit"
             }
             if {$k eq "weight" && !([string is double -strict $x] && $x >= 0 && $x <= 1)} {
                 fail $where $l "the weight of meaning is a number from 0 to 1"
+            }
+            if {$k eq "reuse" && !([string is double -strict $x] && $x >= 0 && $x <= 100)} {
+                fail $where $l "the reuse of meaning is a percent from 0 to 100"
+            }
+            if {$k eq "limit" && !([string is integer -strict $x] && $x >= 1 && $x <= 86400)} {
+                fail $where $l "the limit of meaning is a count of seconds from 1 to 86400"
+            }
+            if {$k eq "synonyms" && ([catch {llength $x} n] || $n % 2)} {
+                fail $where $l "the synonyms of meaning are pairs of a text and a page path"
             }
             if {$k eq "steps" && !([string is integer -strict $x] && $x >= 1 && $x <= 1000)} {
                 fail $where $l "the steps of meaning is an integer from 1 to 1000"
