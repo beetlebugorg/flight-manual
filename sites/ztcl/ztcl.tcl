@@ -822,8 +822,8 @@ proc z::kitpages {} {
     return $out
 }
 
-# The header of the kit, with the search field of the docs pages after
-# the name of the site.
+# The header of the kit, with the search field of the docs pages in the
+# center of the top bar.
 proc z::kitheader {root current} {
     set links {}
     foreach {href name attr} {try/ Shell {} playground/ Playground {} reference/ Reference { title="Command reference"} https://github.com/beetlebugorg/ztcl GitHub {} overview/ Docs { class="bb-keep"}} {
@@ -843,6 +843,9 @@ proc z::kitheader {root current} {
     set t [string map [list "{{SELF}}" $self "{{HERE_URL}}" [expr {$root eq "" ? "./" : $root}] "{{GLYPH}}" tcl "{{HERE_NAME}}" ztcl "{{LINKS}}" $links \
         "{{SIBS}}" {<a class="bb-sib" href="https://beetlebug.org/ztk/">ztk</a>}] $t]
     set form [dict get [fm::searchparts $root] form]
+    # A kit with the sub-bar has the place of the field, {{SEARCH}}. An
+    # older kit gets the field after the name of the site.
+    if {[string first "{{SEARCH}}" $t] >= 0} { return [string map [list "{{SEARCH}}" $form] $t] }
     set i [string first {<a class="bb-logo"} $t]
     if {$i >= 0} {
         set e [expr {[string first </a> $t $i] + 3}]

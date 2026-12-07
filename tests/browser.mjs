@@ -4,6 +4,7 @@
 //
 //   node tests/browser.mjs CHROMIUM BASE PAGE... [-search WORD] [-shots DIR]
 //       [-pdf] [-panel URL -command NAME -word WORD]
+//       [-bar URL]... [-barword WORD]
 //
 // BASE is the URL of the site, with a "/" at its end. Each PAGE is a path
 // below BASE. The script opens each page in three views: light at
@@ -36,6 +37,23 @@
 //   closes the panel;
 // - "j" and "/" in the field type the character;
 // - on the phone, a tap on the first result opens it.
+//
+// With -bar, each URL is a page of a site with the search field in its
+// top bar: of another style, or of another site with a brand and links
+// of other lengths. At each width the script checks:
+//
+// - at 1280 and 1440 px, the center of the field is the center of the
+//   page (of the header) within 2 px, and the field has the same box on each URL within
+//   1 px;
+// - at 1280 and 1440 px, the panel of the field (a site with "panel 1")
+//   opens with its center on the center of the field within 2 px, for
+//   the query of -barword;
+// - at 768, 1024, and 1280 px, no two parts of the top bar overlap;
+// - at 320 and 390 px, the page has no horizontal scroll;
+// - in the header of the site kit (.bb-top), the links of the site are
+//   in the sub-bar under the top bar, in its center, in a smaller font
+//   than the site flip, and Tab goes from the skip link to the brand,
+//   the field, the site flip, the theme button, and then the links.
 //
 // With -typing PATH, it opens BASE + PATH and types a request with "k",
 // "j", and "/" in it, one key at a time with pauses, in each text field
@@ -71,6 +89,9 @@ if (needPdf) args.splice(args.indexOf("-pdf"), 1);
 const panel = opt("-panel");
 const command = opt("-command");
 const many = opt("-word");
+const bars = [];
+for (let b; (b = opt("-bar")) !== null;) bars.push(b);
+const barWord = opt("-barword") || "the";
 const [browser, base, ...pages] = args;
 if (!browser || !base) {
   console.error("usage: node tests/browser.mjs CHROMIUM BASE PAGE... [-search WORD] [-shots DIR]");
@@ -132,7 +153,7 @@ const done = (code) => {
   });
   child.kill();
 };
-setTimeout(() => { console.log("FAIL timeout"); done(1); }, 30000 + 15000 * (pages.length + 1) + (panel ? 90000 : 0));
+setTimeout(() => { console.log("FAIL timeout"); done(1); }, 30000 + 15000 * (pages.length + 1) + (panel ? 90000 : 0) + 25000 * bars.length);
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -258,6 +279,100 @@ for (const page of pages) {
     }
   }
   check(`${page || "/"}: the dark view has other colors`, colors[`${page} light`] !== colors[`${page} dark`], colors[`${page} light`]);
+}
+
+if (bars.length) {
+  const box = {};
+  // The parts of the top bar: each control and each box of text that is
+  // shown, but not the links of the sub-bar, the menu of the switcher,
+  // and the parts of the field.
+  const parts = `(() => {
+    const h = document.querySelector("header");
+    const f = document.querySelector("#site-q");
+    const form = f && f.closest("form");
+    const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
+    const out = [];
+    for (const e of h.querySelectorAll("a, button, summary, .bb-sep, .mast-run, form")) {
+      if (e.closest(".bb-links, .bb-menu") || (form && form.contains(e) && e !== form) || !seen(e)) continue;
+      if (e.closest(".bb-logo") && e !== e.closest(".bb-logo")) continue;
+      const r = e.getBoundingClientRect();
+      out.push([e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.split(" ")[0] : ""), r.left, r.top, r.right, r.bottom]);
+    }
+    return out;
+  })()`;
+  for (const url of bars) {
+    for (const width of [1440, 1280, 1024, 768, 390, 320]) {
+      const at = `bar ${url.replace(base, "")} ${width}`;
+      const phone = width < 600;
+      await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: phone });
+      await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+      await open(url);
+      if (width <= 390) {
+        const sw = await js("document.documentElement.scrollWidth + ' ' + document.documentElement.clientWidth");
+        const [a, b] = sw.split(" ").map(Number);
+        check(`${at}: no horizontal scroll`, a <= b, sw);
+        continue;
+      }
+      const p = await js(parts);
+      const hit = [];
+      for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) {
+        const [na, l1, t1, r1, b1] = p[i], [nb, l2, t2, r2, b2] = p[j];
+        if (Math.min(r1, r2) - Math.max(l1, l2) > 0.5 && Math.min(b1, b2) - Math.max(t1, t2) > 0.5) hit.push(`${na} and ${nb}`);
+      }
+      check(`${at}: no two parts of the top bar overlap`, hit.length === 0, hit.join("; "));
+      if (width < 1280) continue;
+      const f = await js(`(() => { const r = document.querySelector("#site-q").getBoundingClientRect(); const h = document.querySelector("header").getBoundingClientRect(); return [r.left, r.top, r.width, r.height, h.left + h.right]; })()`);
+      const mid = f[0] + f[2] / 2;
+      check(`${at}: the field is in the center of the page`, Math.abs(mid - f[4] / 2) <= 2, `center ${mid}, page ${f[4] / 2}`);
+      if (box[width]) {
+        const d = Math.max(...f.slice(0, 4).map((v, i) => Math.abs(v - box[width][1][i])));
+        check(`${at}: the field has the box of ${box[width][0].replace(base, "")}`, d <= 1, `${f.slice(0, 4)} and ${box[width][1].slice(0, 4)}`);
+      } else box[width] = [url, f];
+      if (await js(`!!document.querySelector(".bb-top")`)) {
+        const sub = await js(`(() => {
+          const top = document.querySelector(".bb-wrap").getBoundingClientRect();
+          const nav = document.querySelector(".bb-top > .bb-links");
+          if (!nav) return "no .bb-links in the header";
+          const n = nav.getBoundingClientRect(), a = [...nav.querySelectorAll("a")];
+          const bad = [];
+          if (n.top < top.bottom - 0.5) bad.push("not under the top bar");
+          if (n.height < 32 || n.height > 37) bad.push("height " + n.height);
+          if (!a.length || a.some((e) => { const r = e.getBoundingClientRect(); return r.top < n.top - 0.5 || r.bottom > n.bottom + 0.5; })) bad.push("a link outside the sub-bar");
+          const mid = (a[0].getBoundingClientRect().left + a[a.length - 1].getBoundingClientRect().right) / 2;
+          const hr = document.querySelector("header").getBoundingClientRect();
+          if (Math.abs(mid - (hr.left + hr.right) / 2) > 2) bad.push("links not in the center: " + mid);
+          const sib = document.querySelector(".bb-sib");
+          if (sib && parseFloat(getComputedStyle(a[0]).fontSize) >= parseFloat(getComputedStyle(sib).fontSize)) bad.push("font not smaller");
+          if (document.querySelector(".bb-top .bb-wrap .bb-links, .bb-wrap a:not(.bb-logo):not(.bb-sib):not(.bb-switch a)")) bad.push("a site link in the top bar");
+          return bad.join("; ");
+        })()`);
+        check(`${at}: the links are in the sub-bar`, sub === "", sub);
+        if (width === 1280) {
+          await js("document.activeElement && document.activeElement.blur()");
+          const order = [];
+          for (let i = 0; i < 7; i++) {
+            await key("Tab", "Tab", 9);
+            order.push(await js(`(() => { const a = document.activeElement;
+              if (a.matches(".skip")) return "skip"; if (a.matches(".bb-switch summary")) return "switch";
+              if (a.matches(".bb-logo")) return "logo"; if (a.id === "site-q") return "search";
+              if (a.matches(".bb-sib")) return "flip"; if (a.matches(".bb-theme")) return "theme";
+              if (a.closest(".bb-top > .bb-links")) return "link"; return a.tagName; })()`));
+          }
+          const want = ["skip", "switch", "logo", "search", "flip", "theme", "link"];
+          const has = (await js(`!!document.querySelector(".bb-sib")`)) ? want : want.filter((w) => w !== "flip").concat("link");
+          check(`${at}: Tab goes skip, brand, field, flip, theme, links`, order.join() === has.join(), order.join());
+        }
+      }
+      if (await js(`!!document.querySelector("form.fm-search")`)) {
+        await js(`document.querySelector("#site-q").focus()`);
+        for (const c of barWord) await key(c, "Key" + c.toUpperCase(), c.toUpperCase().charCodeAt(0), c);
+        const pr = await until(`(() => { const p = document.querySelector("#fm-panel"); if (!p || p.classList.contains("fm-hidden")) return null; const r = p.getBoundingClientRect(); return r.width > 0 ? [r.left, r.width] : null; })()`, 15000);
+        const fm = await js(`(() => { const r = document.querySelector("#site-q").getBoundingClientRect(); return r.left + r.width / 2; })()`);
+        check(`${at}: the panel opens in the center of the field`, pr && Math.abs(pr[0] + pr[1] / 2 - fm) <= 2, pr ? `panel ${pr[0] + pr[1] / 2}, field ${fm}` : "no panel");
+        await key("Escape", "Escape", 27);
+      }
+    }
+  }
 }
 
 if (word) {

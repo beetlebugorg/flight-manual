@@ -36,6 +36,14 @@ for s in $styles; do
     [ "$s" = "$own" ] && continue
     "$prog" build -strict -site "$tmp/api/site.fm" -style "$s" "$tmp/site/panel/$s" > /dev/null
 done
+# A second site in the header of the site kit, with a short brand and
+# six links, for the check of the place of the search field (-bar).
+cp -r style "$tmp/kit2"
+sed -i -e 's|<span class="bb-glyph">fm</span><span class="bb-logo-name">Flight Manual</span>|<span class="bb-glyph">tk</span><span class="bb-logo-name">ztk</span>|' \
+    -e 's|<nav class="bb-links" aria-label="Site">.*</nav>|<nav class="bb-links" aria-label="Site"><a href="{{root}}">Widgets</a><a href="{{root}}">Games</a><a href="{{root}}">Playground</a><a href="{{root}}">Reference</a><a class="bb-keep" href="{{root}}" aria-current="page">Docs</a><a href="https://github.com/">GitHub</a></nav>|' "$tmp/kit2/page.html"
+cp styles/manual/site.css "$tmp/kit2/site/manual.css"
+sed -i -e '/assets\/manual\/fonts/d' -e 's|assets/manual/site.css|assets/site/manual.css|' "$tmp/kit2/head.html"
+"$prog" build -strict -site "$tmp/api/site.fm" -style "$tmp/kit2" "$tmp/site/kit2" > /dev/null
 port=${PORT:-18800}
 python3 -m http.server -d "$tmp/site" -b 127.0.0.1 "$port" > /dev/null 2>&1 &
 server=$!
@@ -47,6 +55,11 @@ node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" \
 # The keys of a page: a request typed in the box "Make a widget" and in
 # the search field keeps the focus and each key.
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -typing guides/make-widget/
+bar=""
+for s in kit2 geo $(for s in $styles; do [ "$s" = "$own" ] || echo "panel/$s"; done) $(for s in $styles; do echo "gallery/$s"; done); do
+    bar="$bar -bar http://127.0.0.1:$port/$s/"
+done
+node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -bar "http://127.0.0.1:$port/install/" $bar -barword point
 for s in $styles; do
     node tests/browser.mjs "$browser" "http://127.0.0.1:$port/gallery/$s/" "" guide/count/ reference/commands/ -search words
 done

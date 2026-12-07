@@ -85,6 +85,25 @@ img { max-width: 100%; height: auto; }
 .head-in { display: flex; align-items: center; gap: 1.5rem; max-width: 76rem; margin: 0 auto; padding: 1.4rem 2rem 1rem; }
 .logo { display: inline-flex; align-items: center; gap: .6rem; color: var(--text); text-decoration: none; font-size: 1.05rem; font-variant-caps: all-small-caps; letter-spacing: .12em; font-weight: 600; }
 .logo .mark { flex: none; width: 26px; height: 26px; }
+
+/* The search field is in the center of the page, with the same width and
+   height on each site that Flight Manual builds: 440 px wide (less on a
+   screen under 1200 px), 36 px high, and 12 px from the top of the page.
+   The bar has three columns, and the two side columns have the same
+   width, so the name of the site does not move the field. */
+/* Each page keeps the place of the scroll bar, so a page with no scroll
+   bar has the same center as a long page, and the field does not move. */
+html { scrollbar-gutter: stable; }
+:root { --fm-search-w: clamp(200px, 100vw - 760px, 440px); }
+.head-in { display: grid; grid-template-columns: minmax(0, 1fr) var(--fm-search-w) minmax(0, 1fr); align-items: center; column-gap: 1rem; height: 60px; padding: 0 2rem; }
+.head-in > .logo { grid-column: 1; justify-self: start; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.head-in > form.search { grid-column: 2; width: 100%; min-width: 0; max-width: none; margin: 0; }
+.head-in > form.search input { box-sizing: border-box; width: 100%; max-width: none; height: 36px; }
+@media (max-width: 52rem) {
+  .head-in { display: flex; height: auto; padding: 1rem 1.25rem .5rem; }
+  .head-in > form.search { flex-basis: 100%; }
+  .head-in > form.search input { height: auto; }
+}
 .search { margin-left: auto; }
 input[type="search"], button { font: inherit; color: var(--text); }
 .search input, .search-page input { width: 14rem; max-width: 46vw; padding: .35rem .8rem; font-size: .9rem; font-style: italic; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px; }
