@@ -12,11 +12,12 @@ Each plugin runs in a safe child interpreter of its own. It has no command of a 
 | `fm::files DIR` | Gives each file below the folder `DIR` of the source folder, sorted. |
 | `fm::kind PATH` | Gives `file`, `dir`, or an empty string. |
 
-Each plugin also has this command, with or without `file`:
+Each plugin also has these commands, with or without `file`:
 
 | Command | What it does |
 |---|---|
 | `fm::searchparts ROOT` | Gives the search field of the docs pages for a page that the hook `files` writes, as a dict: `form`, the field for the header, and `head`, the lines for the `<head>` (the preloads and the loader of the panel). `ROOT` is the path from the page to the top of the site, such as `../`. When the key `search` of the site file is off, both values are empty. |
+| `fm::repolink` | Gives the link of the slot `{{repo}}`: the GitHub mark as a link to the key `repo` of the site, or an empty string ([Templates](templates.md)). |
 
 A path is relative to the source folder (`-root`, or the folder of the site file). A path with `..` that leaves the source folder is an error.
 

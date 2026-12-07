@@ -55,7 +55,11 @@
 // - in the header of the site kit (.bb-top), the links of the site are
 //   in the sub-bar under the top bar, in its center, in a smaller font
 //   than the site flip, and Tab goes from the skip link to the brand,
-//   the field, the site flip, the theme button, and then the links.
+//   the field, the site flip, the GitHub mark, the theme button, and
+//   then the links;
+// - the GitHub mark (a.repo) of a site with a repository on GitHub is a
+//   link in the top bar with the name "GitHub" and a title, and no text
+//   link GitHub is in the header. A header of the site kit must have it.
 //
 // With -typing PATH, it opens BASE + PATH and types a request with "k",
 // "j", and "/" in it, one key at a time with pauses, in each text field
@@ -346,6 +350,22 @@ if (bars.length) {
         const d = Math.max(...f.slice(0, 4).map((v, i) => Math.abs(v - box[width][1][i])));
         check(`${at}: the field has the box of ${box[width][0].replace(base, "")}`, d <= 1, `${f.slice(0, 4)} and ${box[width][1].slice(0, 4)}`);
       } else box[width] = [url, f];
+      const repo = await js(`(() => {
+        const a = document.querySelector("header a.repo");
+        const kit = !!document.querySelector(".bb-top");
+        if (!a) return kit ? "no GitHub link" : "none";
+        const bad = [];
+        if ((a.getAttribute("aria-label") || a.textContent).trim() !== "GitHub") bad.push("name " + a.getAttribute("aria-label"));
+        if (!a.title) bad.push("no title");
+        if (!/^https:\\/\\/github\\.com\\//.test(a.href)) bad.push("href " + a.href);
+        if (a.closest(".bb-links")) bad.push("in the sub-bar");
+        if (kit && !a.closest(".bb-end")) bad.push("not in the right group");
+        if ([...document.querySelectorAll("header a")].some((e) => e.textContent.trim() === "GitHub")) bad.push("a text link GitHub");
+        const r = a.getBoundingClientRect();
+        if (r.width < 24 || r.height < 24) bad.push("size " + r.width + "x" + r.height);
+        return bad.join("; ");
+      })()`);
+      if (repo !== "none") check(`${at}: the GitHub mark is a link with a name in the top bar`, repo === "", repo);
       if (await js(`!!document.querySelector(".bb-top")`)) {
         const sub = await js(`(() => {
           const top = document.querySelector(".bb-wrap").getBoundingClientRect();
@@ -361,24 +381,24 @@ if (bars.length) {
           if (Math.abs(mid - (hr.left + hr.right) / 2) > 2) bad.push("links not in the center: " + mid);
           const sib = document.querySelector(".bb-sib");
           if (sib && parseFloat(getComputedStyle(a[0]).fontSize) >= parseFloat(getComputedStyle(sib).fontSize)) bad.push("font not smaller");
-          if (document.querySelector(".bb-top .bb-wrap .bb-links, .bb-wrap a:not(.bb-logo):not(.bb-sib):not(.bb-switch a)")) bad.push("a site link in the top bar");
+          if (document.querySelector(".bb-top .bb-wrap .bb-links, .bb-wrap a:not(.bb-logo):not(.bb-sib):not(.repo):not(.bb-switch a)")) bad.push("a site link in the top bar");
           return bad.join("; ");
         })()`);
         check(`${at}: the links are in the sub-bar`, sub === "", sub);
         if (width === 1280) {
           await js("document.activeElement && document.activeElement.blur()");
           const order = [];
-          for (let i = 0; i < 7; i++) {
+          for (let i = 0; i < 8; i++) {
             await key("Tab", "Tab", 9);
             order.push(await js(`(() => { const a = document.activeElement;
               if (a.matches(".skip")) return "skip"; if (a.matches(".bb-switch summary")) return "switch";
               if (a.matches(".bb-logo")) return "logo"; if (a.id === "site-q") return "search";
-              if (a.matches(".bb-sib")) return "flip"; if (a.matches(".bb-theme")) return "theme";
+              if (a.matches(".bb-sib")) return "flip"; if (a.matches(".bb-theme")) return "theme"; if (a.matches(".repo")) return "github";
               if (a.closest(".bb-top > .bb-links")) return "link"; return a.tagName; })()`));
           }
-          const want = ["skip", "switch", "logo", "search", "flip", "theme", "link"];
+          const want = ["skip", "switch", "logo", "search", "flip", "github", "theme", "link"];
           const has = (await js(`!!document.querySelector(".bb-sib")`)) ? want : want.filter((w) => w !== "flip").concat("link");
-          check(`${at}: Tab goes skip, brand, field, flip, theme, links`, order.join() === has.join(), order.join());
+          check(`${at}: Tab goes skip, brand, field, flip, GitHub, theme, links`, order.join() === has.join(), order.join());
         }
       }
       if (await js(`!!document.querySelector("form.fm-search")`)) {

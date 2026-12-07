@@ -108,6 +108,10 @@ html { scrollbar-gutter: stable; }
 .top > .logo { grid-column: 1; justify-self: start; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; line-height: 1.4; }
 .top > form.search { grid-column: 2; width: 100%; min-width: 0; max-width: none; margin: 0; }
 .top > form.search input { box-sizing: border-box; width: 100%; max-width: none; height: 36px; }
+/* The GitHub mark (the slot {{repo}}) at the right of the bar. */
+.top > .repo { grid-column: 3; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: var(--text); }
+.top > .repo:hover { color: var(--link); }
+.top > .repo:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 @media (max-width: 48rem) {
   .top { display: flex; height: auto; padding: .6rem 1rem; }
   .top > form.search { width: auto; }

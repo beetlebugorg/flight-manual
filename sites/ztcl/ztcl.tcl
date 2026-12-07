@@ -826,7 +826,7 @@ proc z::kitpages {} {
 # center of the top bar.
 proc z::kitheader {root current} {
     set links {}
-    foreach {href name attr} {try/ Shell {} playground/ Playground {} reference/ Reference { title="Command reference"} https://github.com/beetlebugorg/ztcl GitHub {} overview/ Docs { class="bb-keep"}} {
+    foreach {href name attr} {try/ Shell {} playground/ Playground {} reference/ Reference { title="Command reference"} overview/ Docs { class="bb-keep"}} {
         if {![string match https:* $href]} { set href $root$href }
         set mark [expr {$name eq $current ? { aria-current="page"} : ""}]
         append links "<a href=\"$href\"$attr$mark>$name</a>"
@@ -840,7 +840,7 @@ proc z::kitheader {root current} {
         set i [string first $here $t]
         set t [string replace $t $i [expr {$i + [string length $here] - 1}] "$here aria-current=\"page\""]
     }
-    set t [string map [list "{{SELF}}" $self "{{HERE_URL}}" [expr {$root eq "" ? "./" : $root}] "{{GLYPH}}" tcl "{{HERE_NAME}}" ztcl "{{LINKS}}" $links \
+    set t [string map [list "{{SELF}}" $self "{{HERE_URL}}" [expr {$root eq "" ? "./" : $root}] "{{GLYPH}}" tcl "{{HERE_NAME}}" ztcl "{{LINKS}}" $links "{{REPO}}" [fm::repolink] \
         "{{SIBS}}" {<a class="bb-sib" href="https://beetlebug.org/ztk/">ztk</a>}] $t]
     set form [dict get [fm::searchparts $root] form]
     # A kit with the sub-bar has the place of the field, {{SEARCH}}. An
