@@ -122,6 +122,10 @@ namespace eval fm::panel {
     # example draws a window (the window shows), or "" for each result.
     variable runArea ""
     variable runWindow ""
+    # A proc that gets the code of a run in a live window and gives the
+    # code to run, such as the code and a pack of each widget that the
+    # code did not show, or "" for the code as it is.
+    variable runWrap ""
     # 1: the panel runs in ztk.wasm, and the loader draws live windows.
     # The loader sets it before it runs this file and the extensions.
     variable live
@@ -864,6 +868,8 @@ proc fm::panel::runShow {out bad text} {
 # (panel.js). The output comes to `runDone`.
 proc fm::panel::runLive {g code out} {
     variable runArea
+    variable runWrap
+    if {$runWrap ne ""} { set code [{*}$runWrap $code] }
     if {$runArea eq ""} { return }
     catch {
         foreach old [dom queryAll $runArea .fm-live] { dom remove $old }

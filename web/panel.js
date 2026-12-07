@@ -188,7 +188,7 @@ function live(mod, tcl) {
     let r = { ok: false, result: "" };
     try {
       const app = await mod.start(canvas, { module: tcl.module, width: w, height: h, ...LIVE_LIMITS, log: (t) => { out += t.endsWith("\n") ? t : t + "\n"; } });
-      if (seq !== st.seq) return app.destroy();
+      if (seq !== st.seq) { app.destroy(); canvas.remove(); return; }
       st.app = app;
       st.canvas = canvas;
       // The log of an error repeats the result.
@@ -204,16 +204,20 @@ function live(mod, tcl) {
     box.dataset.fmLiveState = r.ok ? "1" : "error";
     run(`fm::panel::liveDone ${word(id)} ${r.ok ? 1 : 0} ${word(r.result)} ${word(out)}`);
   };
-  const watch = (n) => {
-    if (n.nodeType !== 1) return;
-    if (n.matches("[data-fm-live]")) draw(n);
-    n.querySelectorAll?.("[data-fm-live]").forEach(draw);
-  };
+  // Each element of the records starts one instance, also when the
+  // records name it more than one time.
   new MutationObserver((records) => {
+    const todo = new Set();
+    const watch = (n) => {
+      if (n.nodeType !== 1) return;
+      if (n.matches("[data-fm-live]")) todo.add(n);
+      n.querySelectorAll?.("[data-fm-live]").forEach((b) => todo.add(b));
+    };
     for (const r of records) {
-      if (r.type === "attributes") draw(r.target);
+      if (r.type === "attributes") todo.add(r.target);
       r.addedNodes.forEach(watch);
     }
+    for (const box of todo) if (box.isConnected) draw(box);
     // An element that left the page ends its instance.
     for (const box of boxes.keys()) if (!box.isConnected) end(box);
   }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-fm-live"] });
