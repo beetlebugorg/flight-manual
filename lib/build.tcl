@@ -197,7 +197,9 @@ proc fm::build::heading {level text id} {
 
 # The text of the first paragraph of BODY, as the meta description.
 proc fm::build::summary {body} {
-    if {![regexp {<p>(.*?)</p>} $body -> text]} { return "" }
+    # No capture group: see fm::search::code.
+    if {![regexp -indices {<p>.*?</p>} $body m]} { return "" }
+    set text [string range $body [expr {[lindex $m 0] + 3}] [expr {[lindex $m 1] - 4}]]
     set text [string trim [regsub -all {\s+} [regsub -all {<[^>]*>} $text ""] " "]]
     if {[string length $text] > 160} {
         set cut [string last " " $text 157]

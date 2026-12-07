@@ -121,7 +121,11 @@ proc fm::search::plain {pages} {
 # The first code block of the HTML of a section: at most 4 lines and 160
 # characters, for the preview of the panel.
 proc fm::search::code {html} {
-    if {![regexp {<pre[^>]*>(.*?)</pre>} $html -> inner]} { return "" }
+    # The match has no capture group, and string first gives the end of
+    # the open tag. In ztcl, a capture group over a long match makes each
+    # later regexp of the interpreter slow (ztcl#1859).
+    if {![regexp -indices {<pre[^>]*>.*?</pre>} $html m]} { return "" }
+    set inner [string range $html [expr {[string first > $html [lindex $m 0]] + 1}] [expr {[lindex $m 1] - 6}]]
     set t [string trimright [string map {&lt; < &gt; > &amp; & &quot; \" &#39; '} [regsub -all {<[^>]*>} $inner ""]]]
     set t [join [lrange [split $t \n] 0 3] \n]
     if {[string length $t] > 160} { set t [string range $t 0 159]… }
