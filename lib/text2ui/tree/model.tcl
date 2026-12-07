@@ -12,12 +12,11 @@
 #       score (H3 Wp)_i . (H3 Wc)_j, plus a bias for the column j, plus
 #       a bias for the distance j - i in 33 buckets
 #
-# A batch puts its requests in one column of rows: 2 zero rows, then for
-# each request the virtual token ROOT, its tokens, and 2 zero rows. A
-# convolution of width 5 reads 2 rows on each side, and a mask sets the
-# rows between requests to zero after each layer, so no request reads
-# another. The attention and the parent logits have a bias of -1e9 for
-# each pair of rows of two requests.
+# A batch puts each request in a block of rows of one length (batch
+# below). A convolution of width 5 reads 2 rows on each side, and a mask
+# sets the rows between requests to zero after each layer, so no request
+# reads another. The attention and the parent logits are batches of one
+# matrix for each request (rank 3).
 #
 # The tape of ztcl::tensor gives the gradients, so the backward pass is
 # not written by hand. The model file has each matrix as bytes with one
@@ -135,112 +134,120 @@ proc t2t::model::paramCount {m} {
 
 # reqs: a list of dicts with toks, and for training tags and parents.
 # A request can have its feature ids in feats (from features).
+#
+# Each request has a block of Lb rows: 2 zero rows, ROOT, its tokens, and
+# zero rows up to Lb. Lb is the length of the longest request of the
+# batch plus 5. The B blocks follow each other, so the convolutions run
+# on one matrix of B * Lb rows. The attention and the parent scores are
+# batches of B matrices of Lb by Lb (rank 3), with a bias of -1e9 for
+# each column that is not a token or ROOT of the block.
 proc t2t::model::batch {m reqs {train 1}} {
     variable tagIndex
     set V [dict get $m V]
-    set idx {}
-    set mask {}
-    set seg {}
-    set pos {}
-    set tl {}; set tw {}
-    set pl {}; set pw {}
-    set starts {}
     set K [dict get $m K]
+    set B [llength $reqs]
+    set L 0
+    foreach q $reqs {set L [expr {max($L, [llength [dict get $q toks]])}]}
+    set Lb [expr {$L + 5}]
     set zeroRow [lrepeat $K 0]
-    set row 0
-    set gapSeg -1
-    # Two rows of padding at the start.
-    foreach _ {1 2} {
-        lappend idx {*}$zeroRow; lappend mask 0; lappend seg [incr gapSeg -1]; lappend pos 0
-        lappend tl 0; lappend tw 0; lappend pl $row; lappend pw 0
-        incr row
-    }
-    set r 0
+    set idx {}; set mask {}; set colb {}
+    set tl {}; set tw {}; set pl {}; set pw {}
     foreach q $reqs {
         set toks [dict get $q toks]
-        lappend starts $row
         if {[dict exists $q feats]} {
             set feats [dict get $q feats]
         } else {
             set feats [features $toks $V]
         }
-        set root $row
-        set i 0
-        foreach f $feats {
-            lappend idx {*}$f
+        set n [llength $feats]
+        for {set r 0} {$r < $Lb} {incr r} {
+            set i [expr {$r - 2}]
+            if {$i < 0 || $i >= $n} {
+                lappend idx {*}$zeroRow; lappend mask 0; lappend colb -1e9
+                lappend tl 0; lappend tw 0; lappend pl 0; lappend pw 0
+                continue
+            }
+            lappend idx {*}[lindex $feats $i]
             lappend mask 1
-            lappend seg $r
-            lappend pos $i
+            lappend colb 0
             if {$train && $i > 0} {
                 lappend tl [dict get $tagIndex [lindex [dict get $q tags] $i-1]]
                 lappend tw 1
                 set p [lindex [dict get $q parents] $i-1]
                 if {$p >= 0} {
-                    lappend pl [expr {$root + $p}]
+                    lappend pl [expr {$p + 2}]
                     lappend pw 1
                 } else {
-                    lappend pl $row
-                    lappend pw 0
+                    lappend pl 0; lappend pw 0
                 }
             } else {
-                lappend tl 0; lappend tw 0; lappend pl $row; lappend pw 0
+                lappend tl 0; lappend tw 0; lappend pl 0; lappend pw 0
             }
-            incr row
-            incr i
         }
-        foreach _ {1 2} {
-            lappend idx {*}$zeroRow; lappend mask 0; lappend seg [incr gapSeg -1]; lappend pos 0
-            lappend tl 0; lappend tw 0; lappend pl $row; lappend pw 0
-            incr row
-        }
-        incr r
     }
-    set N $row
-    set S [of $seg -dtype f32]
-    set same [eq [reshape $S [list $N 1]] [reshape $S [list 1 $N]]]
-    set bias [mul [sub $same 1.0] 1e9]
-    set P [of $pos -dtype f32]
+    set N [expr {$B * $Lb}]
     set md $::t2t::model::maxDist
-    set dist [sub [reshape $P [list 1 $N]] [reshape $P [list $N 1]]]
-    set dist [add [minimum [maximum $dist [expr {-$md}]] $md] $md]
-    set didx [reshape [cast $dist i32] [list [expr {$N * $N}]]]
-    dict create N $N idx [of $idx -dtype i32] mask [reshape [of $mask -dtype f32] [list $N 1]] \
-        bias $bias didx $didx tl $tl tw [of $tw -dtype f32] pl $pl pw [of $pw -dtype f32] \
-        starts $starts
+    set dl {}
+    for {set i 0} {$i < $Lb} {incr i} {
+        for {set j 0} {$j < $Lb} {incr j} {
+            lappend dl [expr {min(max($j - $i, -$md), $md) + $md}]
+        }
+    }
+    dict create N $N B $B Lb $Lb idx [of $idx -dtype i32] \
+        mask [reshape [of $mask -dtype f32] [list $N 1]] \
+        bias [reshape [of $colb -dtype f32] [list $B 1 $Lb]] \
+        didx [of $dl -dtype i32] tl $tl tw [of $tw -dtype f32] pl $pl pw [of $pw -dtype f32]
+}
+
+# The model with its params on DEV (cpu or gpu).
+proc t2t::model::place {m dev} {
+    dict set m p [dict map {k v} [dict get $m p] {::ztcl::tensor::to $dev $v}]
+    return $m
+}
+
+# The device of the model: gpu when the params are there.
+proc t2t::model::device {m} {
+    ::ztcl::tensor::device [dict get $m p E]
+}
+proc t2t::model::on {m x} {
+    if {[device $m] eq "gpu"} {return [::ztcl::tensor::to gpu $x]}
+    return $x
 }
 
 # ---------------------------------------------------------------------
 # The forward pass on a tape. n is a dict of the param nodes. Gives the
-# nodes of the tag logits and of the parent logits.
+# nodes of the tag logits (N by tags) and of the parent logits (N by Lb).
 
 proc t2t::model::forward {t n m b} {
-    set N [dict get $b N]
+    set N [dict get $b N]; set B [dict get $b B]; set Lb [dict get $b Lb]
     set d [dict get $m d]; set h [dict get $m h]; set K [dict get $m K]
-    set mask [$t const [dict get $b mask]]
-    set X [$t gather [dict get $n E] [dict get $b idx]]
+    set mask [$t const [on $m [dict get $b mask]]]
+    set X [$t gather [dict get $n E] [on $m [dict get $b idx]]]
     set X [$t sum [$t reshape $X [list $N $K $d]] -axis 1]
     set X [$t mul $X $mask]
-    set z2d [$t const [zeros [list 2 $d]]]
-    set z2h [$t const [zeros [list 2 $h]]]
+    set z2h [$t const [on $m [zeros [list 2 $h]]]]
     set H1 [$t relu [$t add [$t matmul [$t window $X 5] [dict get $n W1]] [dict get $n b1]]]
     set H1 [$t mul [$t concat $z2h $H1 $z2h] $mask]
     set H2 [$t relu [$t add [$t matmul [$t window $H1 5] [dict get $n W2]] [dict get $n b2]]]
     set H2 [$t mul [$t add [$t concat $z2h $H2 $z2h] $H1] $mask]
-    set bias [$t const [dict get $b bias]]
-    set Q [$t matmul $H2 [dict get $n Wq]]
-    set Kk [$t matmul $H2 [dict get $n Wk]]
-    set Vv [$t matmul $H2 [dict get $n Wv]]
-    set S [$t add [$t mul [$t linear $Q $Kk] [$t const [expr {1.0 / sqrt($h)}]]] $bias]
-    set C [$t matmul [$t matmul [$t softmax $S] $Vv] [dict get $n Wo]]
+    set bias [$t const [on $m [dict get $b bias]]]
+    set r3 [list $B $Lb $h]
+    set Q [$t reshape [$t matmul $H2 [dict get $n Wq]] $r3]
+    set Kk [$t reshape [$t matmul $H2 [dict get $n Wk]] $r3]
+    set Vv [$t reshape [$t matmul $H2 [dict get $n Wv]] $r3]
+    set S [$t add [$t mul [$t linear $Q $Kk] [expr {1.0 / sqrt($h)}]] $bias]
+    set C [$t reshape [$t matmul [$t softmax $S] $Vv] [list $N $h]]
+    set C [$t matmul $C [dict get $n Wo]]
     set H3 [$t layernorm [$t add $H2 $C] [dict get $n lw] [dict get $n lb] 1e-5]
     set H3 [$t mul $H3 $mask]
     set Zt [$t add [$t matmul $H3 [dict get $n Wt]] [dict get $n bt]]
-    set A [$t matmul $H3 [dict get $n Wp]]
-    set B [$t matmul $H3 [dict get $n Wc]]
-    set col [$t reshape [$t matmul $H3 [dict get $n wcol]] [list 1 $N]]
-    set dist [$t reshape [$t gather [dict get $n D] [dict get $b didx]] [list $N $N]]
-    set Zp [$t add [$t add [$t add [$t linear $A $B] $col] $dist] $bias]
-    list $Zt $Zp
+    set a [dict get $m a]
+    set A [$t reshape [$t matmul $H3 [dict get $n Wp]] [list $B $Lb $a]]
+    set Bc [$t reshape [$t matmul $H3 [dict get $n Wc]] [list $B $Lb $a]]
+    set col [$t reshape [$t matmul $H3 [dict get $n wcol]] [list $B 1 $Lb]]
+    set dist [$t reshape [$t gather [dict get $n D] [on $m [dict get $b didx]]] [list 1 $Lb $Lb]]
+    set Zp [$t add [$t add [$t add [$t linear $A $Bc] $col] $dist] $bias]
+    list $Zt [$t reshape $Zp [list $N $Lb]]
 }
 
 # One step of training. Gives the new model, the optimizer state, and
@@ -250,8 +257,8 @@ proc t2t::model::step {m opt reqs} {
     set t [tape]
     set n [$t params [dict get $m p]]
     lassign [forward $t $n $m $b] Zt Zp
-    set lt [$t xent $Zt [dict get $b tl] -weights [dict get $b tw]]
-    set lp [$t xent $Zp [dict get $b pl] -weights [dict get $b pw]]
+    set lt [$t xent $Zt [on $m [of [dict get $b tl] -dtype i32]] -weights [on $m [dict get $b tw]]]
+    set lp [$t xent $Zp [on $m [of [dict get $b pl] -dtype i32]] -weights [on $m [dict get $b pw]]]
     set loss [$t add $lt $lp]
     $t backward $loss
     lassign [update $opt [dict get $m p] [$t grads $n]] opt p
@@ -262,25 +269,28 @@ proc t2t::model::step {m opt reqs} {
 }
 
 # The probabilities of a list of requests: for each request a dict with
-# tags (a list of the probabilities of the 11 tags of each token) and
+# tags (a list of the probabilities of the tags of each token) and
 # parents (for each token the probabilities of ROOT and of each token).
 proc t2t::model::predict {m reqs} {
     set b [batch $m $reqs 0]
     set t [tape]
     set n [dict map {k v} [dict get $m p] {$t const $v}]
     lassign [forward $t $n $m $b] Zt Zp
-    set Pt [softmax [$t value $Zt]]
-    set Pp [softmax [$t value $Zp]]
+    set Pt [to cpu [softmax [$t value $Zt]]]
+    set Pp [to cpu [softmax [$t value $Zp]]]
     $t destroy
+    set Lb [dict get $b Lb]
     set out {}
-    set i 0
-    foreach q $reqs start [dict get $b starts] {
+    set k 0
+    foreach q $reqs {
         set len [expr {[llength [dict get $q toks]] + 1}]
-        set first [expr {$start + 1}]
-        set last [expr {$start + $len - 1}]
+        set root [expr {$k * $Lb + 2}]
+        set first [expr {$root + 1}]
+        set last [expr {$root + $len - 1}]
         set tags [tolist [rows $Pt $first $last]]
-        set pr [slice [rows $Pp $first $last] * [list $start [expr {$start + $len - 1}]]]
+        set pr [slice [rows $Pp $first $last] * [list 2 [expr {$len + 1}]]]
         lappend out [dict create tags $tags parents [tolist $pr]]
+        incr k
     }
     return $out
 }
@@ -295,6 +305,7 @@ proc t2t::model::save {m} {
         K [dict get $m K] parts {}]
     set body ""
     dict for {k v} [dict get $m p] {
+        set v [to cpu $v]
         set sh [shape $v]
         if {[llength $sh] == 1} {
             append body [bytes $v]

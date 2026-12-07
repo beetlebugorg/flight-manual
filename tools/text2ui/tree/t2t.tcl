@@ -16,6 +16,7 @@
 #       samples, and fails when an option of the table never appears
 #   t2t.tcl train -out FILE ?-examples N? ?-batch B? ?-seed S? ?-lr LR?
 #       ?-d D? ?-h H? ?-a A? ?-V V? ?-at LIST? ?-from FILE? ?-workers W?
+#       ?-device cpu|gpu|auto?
 #       trains the model from the stream, and at each count of examples
 #       of LIST prints the dev scores, the app scores, and the count of
 #       distinct shapes, and writes FILE
@@ -23,7 +24,7 @@
 #       scores the model on the eval apps (tests/text2tree-apps.tcl), and
 #       runs the code of each answer in ztk --headless
 #
-# Run it with: ztcl --allow file,channels,clock,exec,thread,event --tclsh tools/text2ui/tree/t2t.tcl ...
+# Run it with: ztcl --allow file,channels,clock,exec,thread,event,gpu --tclsh tools/text2ui/tree/t2t.tcl ...
 
 set here [file dirname [file normalize [info script]]]
 set top [file dirname [file dirname [file dirname $here]]]
@@ -353,8 +354,9 @@ proc cmd_train {} {
     } else {
         set m [t2t::model::create [opt -V 8192] [opt -d 48] [opt -h 96] [opt -a 64] $seed]
     }
+    set m [t2t::model::place $m [opt -device cpu]]
     set V [dict get $m V]
-    puts "model: [t2t::model::paramCount $m] parameters"
+    puts "model: [t2t::model::paramCount $m] parameters on [t2t::model::device $m]"
     set dev [t2t::gen::heldSet 1001 $ndev]
     set w [opt -workers 0]
     if {$w > 0} {package require Thread}
@@ -435,4 +437,4 @@ if {[info commands cmd_$cmd] eq ""} {
     puts stderr "usage: t2t.tcl show|check|ztk-check|sets|stats|coverage|train|apps ?options?"
     exit 2
 }
-cmd_$cmd
+if {[catch {cmd_$cmd} e]} {puts stderr $::errorInfo; exit 1}
