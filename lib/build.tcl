@@ -1279,6 +1279,12 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         # With the panel, web/panel.tcl fills the search page too.
         set script [expr {[dict get $site panel] eq "1" ? "" : "<script type=\"module\" src=\"../assets/search.js\"></script>\n"}]
         set html [document $site $tpl $p [nav $menu search/ [dict get $site parts]] "" $script]
+        # The search page goes through the hook page of the plugin too, so
+        # a plugin that fills the header of each page fills it here.
+        if {$html ne "" && [catch {fm::plugin::call page $p $html} html]} {
+            fault $html
+            set html ""
+        }
         if {$html ne ""} { lappend write search/index.html $html }
         set hook [expr {[fm::plugin::has search] ? {fm::plugin::call search} : ""}]
         if {[catch {fm::search::index $done [dict get $site groups] [references $site $io] [dict get $site kinds] [dict get $site synonyms] $hook [dict get $site panel]} index]} {
