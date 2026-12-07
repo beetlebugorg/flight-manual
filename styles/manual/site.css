@@ -120,12 +120,21 @@ html { scrollbar-gutter: stable; }
 .mast-in > .logo { grid-column: 1; justify-self: start; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; line-height: 1.4; }
 .mast-in > form.search { grid-column: 2; width: 100%; min-width: 0; max-width: none; margin: 0; }
 .mast-in > form.search input { box-sizing: border-box; width: 100%; max-width: none; height: 36px; }
+/* The GitHub mark (the slot {{repo}}) at the right of the bar. */
+.mast-in > .repo { grid-column: 3; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: var(--text); }
+.mast-in > .repo:hover { color: var(--link); }
+.mast-in > .repo:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.mast-in:has(> .repo) > .mast-run { margin-right: 48px; }
 /* The masthead has a rule of 6 px at its top, so its inner part is
    48 px high: the field is 12 px from the top of the page. The running
    head is in the right column. */
 .mast-in > .mast-run { grid-column: 3; grid-row: 1; justify-self: end; max-width: 100%; text-align: right; line-height: 1.4; }
 @media (max-width: 52rem) {
   .mast-in { display: flex; height: auto; padding: .6rem 1rem; }
+  .mast-in > form.search { order: 1; }
+  .mast-in > .repo { margin-left: auto; }
+  .mast-in > .fm-find { margin-left: auto; }
+  .mast-in > .fm-find + .repo { margin-left: 0; }
   .mast-in > form.search { flex-basis: 100%; }
   .mast-in > form.search input { height: auto; }
 }

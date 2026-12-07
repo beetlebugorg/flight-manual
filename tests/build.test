@@ -605,3 +605,9 @@ test build-preload {the key preload and panel 1 write preload links with the fet
         [regexp -all -inline {<link rel="(?:module)?preload"[^>]*>} [fake::out $w search/index.html]] \
         [regexp -all -inline {<link rel="(?:module)?preload"[^>]*>} [fake::out $n a/index.html]]
 } -result {{{<link rel="preload" href="../assets/f/R.woff2" as="font" type="font/woff2" crossorigin>} {<link rel="modulepreload" href="../assets/ztcl.mjs" fetchpriority="low">} {<link rel="preload" href="../assets/ztcl-host.wasm" as="fetch" type="application/wasm" crossorigin fetchpriority="low">} {<link rel="preload" href="../search.json" as="fetch" crossorigin fetchpriority="low">}} {{<link rel="modulepreload" href="../play/ztcl.mjs" fetchpriority="low">} {<link rel="preload" href="../play/ztcl-host.wasm" as="fetch" type="application/wasm" crossorigin fetchpriority="low">} {<link rel="preload" href="../search.json" as="fetch" crossorigin fetchpriority="low">}} {{<link rel="preload" href="../assets/f/R.woff2" as="font" type="font/woff2" crossorigin>}}}
+
+test build-repo-1 {the slot repo is the GitHub mark as a link to a repository on github.com, and empty for another URL} -body {
+    set a [fm::build::repolink https://github.com/beetlebugorg/flight-manual/]
+    list [regexp {^<a class="repo" href="https://github.com/beetlebugorg/flight-manual" aria-label="GitHub" title="[^"]+"><svg [^>]*aria-hidden="true">} $a] \
+        [fm::build::repolink https://example.com/tally/source] [fm::build::repolink https://github.com/beetlebugorg] [fm::build::repolink ""]
+} -result {1 {} {} {}}

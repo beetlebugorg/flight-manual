@@ -23,7 +23,7 @@ tmp=$(mktemp -d)
 # The example api with the panel of the search field: its pages of
 # functions are commands. It goes below the docs site, at geo/.
 cp -r examples/api "$tmp/api"
-printf 'panel 1\ngroups {Functions}\n' >> "$tmp/api/site.fm"
+printf 'panel 1\ngroups {Functions}\nrepo https://github.com/example/geo\n' >> "$tmp/api/site.fm"
 "$prog" build -strict -site "$tmp/api/site.fm" "$tmp/site/geo" > /dev/null
 # The sample site of the style gallery in each built-in style, at
 # gallery/NAME/ (tools/gallery.sh), and the example api with the panel in
@@ -40,7 +40,7 @@ done
 # six links, for the check of the place of the search field (-bar).
 cp -r style "$tmp/kit2"
 sed -i -e 's|<span class="bb-glyph">fm</span><span class="bb-logo-name">Flight Manual</span>|<span class="bb-glyph">tk</span><span class="bb-logo-name">ztk</span>|' \
-    -e 's|<nav class="bb-links" aria-label="Site">.*</nav>|<nav class="bb-links" aria-label="Site"><a href="{{root}}">Widgets</a><a href="{{root}}">Games</a><a href="{{root}}">Playground</a><a href="{{root}}">Reference</a><a class="bb-keep" href="{{root}}" aria-current="page">Docs</a><a href="https://github.com/">GitHub</a></nav>|' "$tmp/kit2/page.html"
+    -e 's|<nav class="bb-links" aria-label="Site">.*</nav>|<nav class="bb-links" aria-label="Site"><a href="{{root}}">Widgets</a><a href="{{root}}">Games</a><a href="{{root}}">Playground</a><a href="{{root}}">Reference</a><a class="bb-keep" href="{{root}}" aria-current="page">Docs</a></nav>|' "$tmp/kit2/page.html"
 cp styles/manual/site.css "$tmp/kit2/site/manual.css"
 sed -i -e '/assets\/manual\/fonts/d' -e 's|assets/manual/site.css|assets/site/manual.css|' "$tmp/kit2/head.html"
 "$prog" build -strict -site "$tmp/api/site.fm" -style "$tmp/kit2" "$tmp/site/kit2" > /dev/null
