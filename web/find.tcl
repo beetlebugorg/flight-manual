@@ -526,7 +526,10 @@ proc fm::find::find {query {limit 20}} {
         set score {}
         # The pages of the words before this one: a page outside them is
         # no result, so only they count.
-        set within [expr {[info exists allowed] ? $allowed : ""}]
+        # A test of `$within ne ""` compares the text of the dict, so a
+        # flag tells if the pages are limited.
+        set limited [info exists allowed]
+        set within [expr {$limited ? $allowed : {}}]
         set isOpen [expr {$open && $i == $last}]
         # The words that start with the word that the reader still types:
         # the 3 with the most pages count in the text too ("lapp" finds
@@ -540,7 +543,7 @@ proc fm::find::find {query {limit 20}} {
         dict for {k wt} $exp {
             if {$isOpen && $wt == 0.7 && ![dict exists $inText $k]} { continue }
             set b [bm25 $k]
-            if {$within ne "" && [dict size $within] < [dict size $b]} {
+            if {$limited && [dict size $within] < [dict size $b]} {
                 dict for {n -} $within {
                     if {![dict exists $b $n]} { continue }
                     set s [expr {$wt * [dict get $b $n]}]
@@ -549,7 +552,7 @@ proc fm::find::find {query {limit 20}} {
                 continue
             }
             dict for {n s} $b {
-                if {$within ne "" && ![dict exists $within $n]} { continue }
+                if {$limited && ![dict exists $within $n]} { continue }
                 set s [expr {$wt * $s}]
                 if {![dict exists $score $n] || [dict get $score $n] < $s} { dict set score $n $s }
             }
@@ -894,12 +897,15 @@ proc fm::find::short {q n} {
     set rank {command 0 subcommand 1 guide 2 option 3 heading 4}
     set rows {}
     set e 0
+    # The pattern is made one time: a new pattern for each entry costs a
+    # compile of the expression for each entry.
+    set re "\[ :_.-\][regsub -all {\W} $q {\\&}]"
     foreach en $entries {
         lassign $en kind path anchor title line data lower
         set k [expr {[dict exists $rank $kind] ? [dict get $rank $kind] : 2}]
         if {[string first $q $lower] == 0} {
             lappend rows [list $k [string length $lower] $lower $e]
-        } elseif {[regexp -- "\[ :_.-\][regsub -all {\W} $q {\\&}]" $lower]} {
+        } elseif {[regexp -- $re $lower]} {
             # A word of the title starts with Q: after the titles that
             # start with it, such as "dict append" for "ap".
             lappend rows [list [expr {$k + 5}] [string length $lower] $lower $e]

@@ -666,6 +666,18 @@ proc fm::meaning::rank {query results} {
     variable rrf
     variable busy
     if {$busy} { return $results }
+    # A query of one or two words with results, and no word that the
+    # index does not know, keeps the order of the engine: the model does
+    # not run ("lsort", "dict get", "ztk::photo resiz").
+    set lower [string tolower $query]
+    set nq [llength [lmap w [regexp -all -inline {\S+} $lower] { if {$w in $::fm::find::stop} continue; set w }]]
+    if {$nq < 3 && [llength $results]} {
+        set unknown 0
+        foreach w [regexp -all -inline {[a-z_][a-z0-9_]*(?:::[a-z0-9_]+)*} $lower] {
+            if {$w ni $::fm::find::stop && ![known $w] && ![started $w]} { set unknown 1; break }
+        }
+        if {!$unknown} { return $results }
+    }
     # A query with a typo that the model corrects ("lsarch -regexp"): the
     # engine runs again on the corrected query, and its results replace
     # the results of the engine.
@@ -701,9 +713,6 @@ proc fm::meaning::rank {query results} {
             if {[llength $alt]} { set results [lmap r $alt { dict set r model 1 }] }
         }
     }
-    # The count of words as the reader types them: "ztk::photo resize"
-    # has two.
-    set nq [llength [lmap w [regexp -all -inline {\S+} [string tolower $query]] { if {$w in $::fm::find::stop} continue; set w }]]
     set best 0.0
     foreach r $results { if {[dict get $r score] > $best} { set best [dict get $r score] } }
     if {$nq < 2 && [llength $results] >= 5 && $best >= 40} { return $results }
