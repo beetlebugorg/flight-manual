@@ -98,13 +98,15 @@ img { max-width: 100%; height: auto; }
    height on each site that Flight Manual builds: 440 px wide (less on a
    screen under 1200 px), 36 px high, and 12 px from the top of the page.
    The bar has three columns, and the two side columns have the same
-   width, so the name of the site does not move the field. */
+   width, so the name of the site does not move the field. The name clips
+   a long text, and its line is higher than the font, so the clip keeps
+   the descenders. */
 /* Each page keeps the place of the scroll bar, so a page with no scroll
    bar has the same center as a long page, and the field does not move. */
 html { scrollbar-gutter: stable; }
 :root { --fm-search-w: clamp(200px, 100vw - 760px, 440px); }
 .bar-in { display: grid; grid-template-columns: minmax(0, 1fr) var(--fm-search-w) minmax(0, 1fr); align-items: center; column-gap: 1rem; height: 60px; padding: 0 2rem; }
-.bar-in > .logo { grid-column: 1; justify-self: start; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.bar-in > .logo { grid-column: 1; justify-self: start; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; line-height: 1.4; }
 .bar-in > form.search { grid-column: 2; width: 100%; min-width: 0; max-width: none; margin: 0; }
 .bar-in > form.search input { box-sizing: border-box; width: 100%; max-width: none; height: 36px; }
 @media (max-width: 52rem) {

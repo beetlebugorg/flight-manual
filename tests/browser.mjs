@@ -50,6 +50,8 @@
 //   the query of -barword;
 // - at 768, 1024, and 1280 px, no two parts of the top bar overlap;
 // - at 320 and 390 px, the page has no horizontal scroll;
+// - at each width, the text box of the brand (with its descenders) is
+//   inside each box of the header that clips it;
 // - in the header of the site kit (.bb-top), the links of the site are
 //   in the sub-bar under the top bar, in its center, in a smaller font
 //   than the site flip, and Tab goes from the skip link to the brand,
@@ -307,6 +309,22 @@ if (bars.length) {
       await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: phone });
       await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
       await open(url);
+      const clip = await js(`(() => {
+        const bad = [];
+        for (const e of document.querySelectorAll("header .bb-logo-name, header .logo, header .mast-run")) {
+          if (!e.getClientRects().length) continue;
+          const r = document.createRange();
+          r.selectNodeContents(e);
+          const t = r.getBoundingClientRect();
+          for (let a = e; a && a !== document.body; a = a.parentElement) {
+            if (getComputedStyle(a).overflowY === "visible" && getComputedStyle(a).overflowX === "visible") continue;
+            const c = a.getBoundingClientRect();
+            if (t.top < c.top - 0.5 || t.bottom > c.bottom + 0.5) bad.push((e.className || e.tagName) + " " + [t.top, t.bottom] + " in " + [c.top, c.bottom]);
+          }
+        }
+        return bad.join("; ");
+      })()`);
+      check(`${at}: no glyph of the brand is clipped`, clip === "", clip);
       if (width <= 390) {
         const sw = await js("document.documentElement.scrollWidth + ' ' + document.documentElement.clientWidth");
         const [a, b] = sw.split(" ").map(Number);
