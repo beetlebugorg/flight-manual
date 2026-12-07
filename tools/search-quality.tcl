@@ -52,7 +52,16 @@ if {$queries eq ""} {
     puts stderr "usage: search-quality.tcl INDEX TEXT QUERIES ?-ext FILE? ?-min1 N? ?-min3 N? ?-v? ?-prefixes?"
     exit 2
 }
+# An extension of a site can call a command of the panel host at its
+# load, such as `image` of ztk for the pictures of its pane. This tool has
+# no such host. While the extensions load, an unknown command does
+# nothing and gives "". The hooks of the query and of the ranking run
+# after the load, with the normal `unknown`.
+if {[llength [info commands ::unknown]]} { rename ::unknown ::fm_quality_unknown }
+proc ::unknown {args} { return "" }
 foreach f $exts { namespace eval :: [slurp $f] }
+rename ::unknown {}
+if {[llength [info commands ::fm_quality_unknown]]} { rename ::fm_quality_unknown ::unknown }
 fm::find::load [slurp $index]
 if {$txt ne "-"} { fm::find::text [slurp $txt] }
 set n 0
