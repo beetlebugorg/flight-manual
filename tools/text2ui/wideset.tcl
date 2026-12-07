@@ -305,4 +305,104 @@ set wideset {
     {row: radiobutton text=Hello! color=purple padx=4 selectimage=tick | button text=Duplicate} choices
     {i want to see one radio button and make it crimson}
     {single: radiobutton color=red} choices
+    {render one blue color progress meter called Open file set to 30 and a disabled button titled Brightness2 underneath}
+    {col: progressbar text={Open file} color=blue value=30 | button text=Brightness2 state=disabled} ranges
+    {render the button labeled Black box then a bolded white coloured progressbar labelled "Temperature" over that}
+    {col: progressbar text=Temperature color=white weight=bold | button text={Black box}} ranges
+    {can you make a bright orange scale with text Green light ranging from 0 to 50, value 30}
+    {single: scale text={Green light} color=orange from=0 to=50 value=30} ranges
+    {can you make a bold list box reading Ahoy and on the left a range slider with the title Count}
+    {row: scale text=Count | listbox text=Ahoy weight=bold} ranges
+    {add one bold yellow coloured number field which says "Zoom" with set to state disabled step 2 and add one wide yellow colored progress indicator with caption Temperature set to 30 on its right}
+    {row: spinbox text=Zoom color=yellow weight=bold increment=2 state=disabled | progressbar text=Temperature color=yellow width=30 value=30} ranges
+    {the scale showing Small with default 10 jrust below button marked Draft and wrap width 200 please}
+    {col: button text=Draft wraplength=200 | scale text=Small value=10} ranges
+    {make a window with a btn that says zork in a giant size with repeats every 50 up above the big progress indictaor with Tiny on it at 30}
+    {col: button text=zork size=large repeatinterval=50 | progressbar text=Tiny size=large value=30} ranges
+    {make a window with a progressbar with the words Connect, white. also the words Green light to the left of it}
+    {row: label text={Green light} | progressbar text=Connect color=white} ranges
+    {can you make a inactive classic bold range slider which says Disable that is blue}
+    {single: scale text=Disable color=blue weight=bold look=classic state=disabled} ranges
+    {place a progressbaer that shows Finish with red color, value 50 on top of one entry saying Mute}
+    {col: progressbar text=Finish color=red value=50 | entry text=Mute} ranges
+    {a label with a brown background showing Small underneath range slider with a pink background named Check out with lowest value 0 please}
+    {col: scale text={Check out} color=pink from=0 | label text=Small color=brown} ranges
+    {white colored btn with Import written on it, on top of it a scale with Temperature in it with a range of 10 to 210, value 30 please}
+    {col: scale text=Temperature from=10 to=210 value=30 | button text=Import color=white} ranges
+    {add a progress bar and make it teal labelled Small, max value 50}
+    {single: progressbar text=Small color=teal maximum=50} ranges
+    {please make a range slider called Username2 with the style Accent.TButton ranging from 10 to 110 below a radio button with the word "Next page"}
+    {col: radiobutton text={Next page} | scale text=Username2 from=10 to=110 style=Accent.TButton} ranges
+    {create a range slider that is gray}
+    {single: scale color=gray} ranges
+    {create a progress bar. also a padded bright violet radio with text Inbox below it}
+    {col: progressbar | radiobutton text=Inbox color=purple padding=12} ranges
+    {display progress meter named Favorites with value 30 and the caption Mute beneath it}
+    {col: progressbar text=Favorites value=30 | label text=Mute} ranges
+    {can you make a btn, green with Tiny in it in classic style. also a scale with page step 25 from -50 to 150 down below}
+    {col: button text=Tiny color=green look=classic | scale from=-50 to=150 bigincrement=25} ranges
+    {show one grayed out button reading Export with width 40 with pady 8 and the purple loading bar that is big reading "foobar" down below}
+    {col: button text=Export width=40 state=disabled pady=8 | progressbar text=foobar color=purple size=large} ranges
+    {create a progressbar with the text qux with at phase 3}
+    {single: progressbar text=qux phase=3} ranges
+    {i'd like a bolded progressbar with the text Recent. add a teal colored pushbutton displaying Confirm under}
+    {col: progressbar text=Recent weight=bold | button text=Confirm color=teal} ranges
+    {make me one cyan color slider labelled Volume2 with repeat every 100 and minimum 1}
+    {single: scale text=Volume2 color=teal from=1 repeatinterval=100} ranges
+    {build the range slider reading zork and ttk style Accent.TButton that has precision of 2 set to 30 on top of a spinbox with a bold font with text "Black box" with a range of -10 to 89}
+    {col: scale text=zork value=30 digits=2 style=Accent.TButton | spinbox text={Black box} weight=bold from=-10 to=89} ranges
+    {could you create one listbox with text Brightness2 with options Low and High plus a progress indicator with a violet background that has "Count" on it with default 25 below}
+    {col: listbox text=Brightness2 values={Low High} | progressbar text=Count color=purple value=25} ranges
+    {mock up the text Finish with white color ove the pink coloured scale that shows qux}
+    {col: label text=Finish color=white | scale text=qux color=pink} ranges
+    {i want a pink colored text box showing "Show more" above a little gray colored slider that reads Small}
+    {col: entry text={Show more} color=pink | scale text=Small color=gray size=small} ranges
+    {give me one progress meter named Greeting make it brown, mode determinate starting at 75 and maximum 500}
+    {single: progressbar text=Greeting color=brown value=75 mode=determinate maximum=500} ranges
+    {render a giant scale tilted "Export" ranging from 0 to 200 at 30 up above a field with "Disable" in it which is grayed out}
+    {col: scale text=Export size=large from=0 to=200 value=30 | entry text=Disable state=disabled} ranges
+    {we need a large heavy bright orange progress meter that shows Count starting at 10 and the text Enable under the first one}
+    {col: progressbar text=Count color=orange size=large weight=bold value=10 | label text=Enable} ranges
+    {a black color spinbox displaying "Launch" above loading bar titled Rename please}
+    {col: spinbox text=Launch color=black | progressbar text=Rename} ranges
+    {new the range slider labeled Brightness2}
+    {single: scale text=Brightness2} ranges
+    {show one bolded black color loading bar with the text "Mute" starting at 75. at its left, the phrase Finish, teal}
+    {row: label text=Finish color=teal | progressbar text=Mute color=black weight=bold value=75} ranges
+    {put a progress indicator with Finish written on it and state variable choice set to 10 with maximum of 100 then caption in bolded font underneath}
+    {col: progressbar text=Finish value=10 maximum=100 variable=choice | label weight=bold} ranges
+    {i need the red color loading bar with text Proceed, ttk style Toolbutton that has out of a maximum of 50, beneath the text Launch make it grey}
+    {col: progressbar text=Proceed color=red maximum=50 style=Toolbutton | label text=Launch color=gray} ranges
+    {new a bright crimson slider. also a gray colored scrolling list titled Ahoy giant size and in the font Courier 14 and select mode single with values Small, Medium and Large under}
+    {col: scale color=red | listbox text=Ahoy color=gray size=large values={Small Medium Large} font={Courier 14} selectmode=single} ranges
+    {i need a bold cyan btn that says Launch. put slider labelled Username2 with bold text with min 10 and max 110 with default 75 beside}
+    {row: button text=Launch color=teal weight=bold | scale text=Username2 weight=bold from=10 to=110 value=75} ranges
+    {i'd lkie a bright purple range slider which says "Open file" with a 1 pixel wide border with pointer hand2 with default 30 on top of a checkbox with caption Play again}
+    {col: scale text={Open file} color=purple value=30 borderwidth=1 cursor=hand2 | checkbutton text={Play again}} ranges
+    {i need a range slider titled Join now that is black ranging from 0 to 100, value 10}
+    {single: scale text={Join now} color=black from=0 to=100 value=10} ranges
+    {display the bright brown slider named Open file from 10 through 60 beneath the button with Score in it}
+    {col: button text=Score | scale text={Open file} color=brown from=10 to=60} ranges
+    {we need a progressbar marked Tiny that has oriented horizontal and max value 100 and the words Brightness2 below it}
+    {col: progressbar text=Tiny maximum=100 | label text=Brightness2} ranges
+    {display greyed out bold pink spinbox Notes that is tiny, and one slider with text Rename that has digit count 4 from 10 to 110 with value 25 above}
+    {col: scale text=Rename from=10 to=110 value=25 digits=4 | spinbox text=Notes color=pink size=small weight=bold state=disabled} ranges
+    {render a bold scale with Get started on it with unfocused highlight color blue with set in Courier 14 with default 50 and the black colored button which says Sync with image placed left beneath it}
+    {col: scale text={Get started} weight=bold value=50 font={Courier 14} highlightbackground=blue | button text=Sync color=black compound=left} ranges
+    {give me a little yellow color button and auto repeat delay 500 to the lefst of heavy range slider that says Orders with background color blue, hover cursor xterm with value 50}
+    {row: button color=yellow size=small repeatdelay=500 | scale text=Orders color=blue weight=bold value=50 cursor=xterm} ranges
+    {new the word Sign out. also progress bar with captieon "Small", state variable mode that takes focus on the left}
+    {row: progressbar text=Small takefocus=1 variable=mode | label text={Sign out}} ranges
+    {a pink coloured loading bar labelled Brightness2, value 30}
+    {single: progressbar text=Brightness2 color=pink value=30} ranges
+    {make a little range slider with the title Exit, value 50. alongside it, the word "Draft" make it orange}
+    {row: scale text=Exit size=small value=50 | label text=Draft color=orange} ranges
+    {mock up one progress meter labelld Show more with a red background}
+    {single: progressbar text={Show more} color=red} ranges
+    {can you make the yellow coloured range slider "Sign out"}
+    {single: scale text={Sign out} color=yellow} ranges
+    {make me a scale that is small labelled "Open file" please}
+    {single: scale text={Open file} size=small} ranges
+    {give me a slider with the title Export, red from -50 to -40}
+    {single: scale text=Export color=red from=-50 to=-40} ranges
 }

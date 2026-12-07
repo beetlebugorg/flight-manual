@@ -15,7 +15,7 @@
 # canonical strings are equal.
 
 namespace eval t2u {
-    variable kinds {button label entry checkbutton radiobutton scale text spinbox combobox listbox}
+    variable kinds {button label entry checkbutton radiobutton scale text spinbox combobox listbox progressbar}
     # The words and phrases of each kind. A request names a kind with one
     # of these; a typo of one word is a match too (fuzzy).
     variable kindWords {
@@ -29,6 +29,7 @@ namespace eval t2u {
         spinbox {spinbox {spin box} spinner {number field} {number box} {number input} stepper {numeric field}}
         combobox {combobox {combo box} dropdown {drop down} {dropdown list} {select box} {choice box}}
         listbox {listbox {list box} {scrolling list}}
+        progressbar {{progress bar} progressbar {loading bar} {progress meter} {progress indicator}}
     }
     # The colors of ztk, in the values of the modern theme of ztk.
     variable colors {
@@ -337,6 +338,7 @@ namespace eval t2u {
         spinbox {ttk::spinbox spinbox TSpinbox label}
         combobox {ttk::combobox ttk::combobox TCombobox placeholder}
         listbox {listbox listbox "" label}
+        progressbar {ttk::progressbar ttk::progressbar TProgressbar label}
     }
     # The text of a widget with no text, so it does not draw as an
     # empty box.
@@ -357,7 +359,9 @@ proc t2u::code {prog} {
         set weight [dict get $w weight]
         set o [dict get [opts::clean $w] opts]
         lassign [dict get $kindCode $kind] tcmd ccmd cls how
-        set classic [expr {[t2u::dget $o look ""] eq "classic" || $tcmd eq $ccmd}]
+        # A kind with only a ttk command (a dropdown, a progress bar) is
+        # never classic: its look goes in a style.
+        set classic [expr {[t2u::dget $o look ""] eq "classic" || ($tcmd eq $ccmd && ![string match ttk::* $tcmd])}]
         # An option that the ttk widget has not, and its style has not,
         # makes the widget classic: "a button with a hover color".
         foreach k [dict keys $o] {
@@ -399,6 +403,7 @@ proc t2u::code {prog} {
                 set len [dict get $o width]
                 if {$len < 50} {set len [expr {$len * 10}]}
             }
+            if {[dict exists $o length]} {set len [dict get $o length]}
             lappend opts -length $len
             set font ""
         } elseif {[dict exists $o width]} {
@@ -472,7 +477,8 @@ proc t2u::code {prog} {
                         lappend pk -ipadx $v -ipady $v
                     }
                 }
-                width - orient - checked - look - mode {}
+                mode {lappend opts -mode $v}
+                width - orient - checked - look - length {}
                 default {
                     # An option of the table: on the command, in the style
                     # of a ttk widget, or not at all.
@@ -1050,12 +1056,15 @@ proc t2u::opts::genericPre {toks lt i} {
                 off {return [list $n $name 0]}
                 adj {return [list $n $name $v]}
             }
-            set e [entryOf $name]
             set j [expr {$i + $n}]
             # Words between the phrase and the value: "relief of raised".
             while {[lindex $lt $j] in {of to is = : set at the}} {incr j}
-            set val [value [dict get $e type] $toks $lt $j $e]
-            if {$val ne ""} {return [list [expr {$j - $i + [lindex $val 0]}] $name [lindex $val 1]]}
+            # The value of each type of the option: "value small" of a
+            # radio button, "value 30" of a slider.
+            foreach e [entriesOf $name] {
+                set val [value [dict get $e type] $toks $lt $j $e]
+                if {$val ne ""} {return [list [expr {$j - $i + [lindex $val 0]}] $name [lindex $val 1]]}
+            }
         }
     }
     return ""
@@ -1085,6 +1094,23 @@ proc t2u::opts::genericPost {toks lt i} {
 # The entry of an option in the table, from the first command that has
 # it with an English.
 namespace eval t2u::opts {variable entries {}}
+# Each entry of an option with an English, one for each type.
+namespace eval t2u::opts {variable typed {}}
+proc t2u::opts::entriesOf {name} {
+    variable typed
+    if {[dict exists $typed $name]} {return [dict get $typed $name]}
+    set out {}
+    set seen {}
+    dict for {cmd opts} $::t2u::options {
+        if {![dict exists $opts $name]} continue
+        set t [dict get $opts $name type]
+        if {$t in {"" boolean slot} || $t in $seen} continue
+        lappend seen $t
+        lappend out [dict get $opts $name]
+    }
+    dict set typed $name $out
+    return $out
+}
 proc t2u::opts::entryOf {name} {
     variable entries
     if {[dict exists $entries $name]} {return [dict get $entries $name]}
@@ -1138,7 +1164,11 @@ proc t2u::opts::attach {w1 w2} {
             set k [dict get $w kind]
             if {$key eq "lines" && $k eq "entry"} {dict set w kind text; set k text}
             if {$key eq "lines"} {set key height}
-            if {$key eq "step"} {set key [expr {$k eq "scale" ? "resolution" : "increment"}]}
+            if {$key in {step increment resolution}} {set key [expr {$k eq "scale" ? "resolution" : "increment"}]}
+            # The top of a range: -maximum of a progress bar, -to of a
+            # slider and a spinbox.
+            if {$key eq "to" && $k eq "progressbar"} {set key maximum}
+            if {$key eq "maximum" && $k in {scale spinbox}} {set key to}
             if {![takes $k $key $val]} continue
             # The background is the color slot.
             if {$key eq "background"} {

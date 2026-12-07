@@ -59,6 +59,7 @@ namespace eval gen {
         spinbox {spinbox {spin box} spinner {number field} {number box} stepper {number input} spinbox}
         combobox {dropdown {combo box} combobox {drop down} {select box} {dropdown list} dropdown {choice box}}
         listbox {listbox {list box} {scrolling list} listbox}
+        progressbar {{progress bar} progressbar {loading bar} {progress meter} {progress bar} {progress indicator}}
     }
     variable colorW {red orange yellow green teal blue purple pink gray grey
         black white brown violet cyan crimson}
@@ -248,7 +249,8 @@ proc gen::options {kind kw} {
     foreach {k p} $prePost {
         if {![chance $p]} continue
         if {$k eq "padding" && $kind ni {button label checkbutton radiobutton entry}} continue
-        if {$k eq "disabled" && $kind eq "label"} continue
+        # A label and a progress bar have no state to turn off.
+        if {$k eq "disabled" && $kind in {label progressbar}} continue
         set n [pick {8 10 12 15 20 25 30 40}]
         if {[chance 0.35] && [dict exists $optPre $k]} {
             set ph [pool [dict get $optPre $k]]
@@ -319,6 +321,25 @@ proc gen::options {kind kw} {
             lappend post [optPhrase [pool [dict get $optPost value]] [list N $n]]
             dict set gold value $n
         }
+    }
+    # The range and the value of a slider, and the value and the top of a
+    # progress bar.
+    if {$kind eq "scale" && [chance 0.4]} {
+        set a [pick {0 0 1 10 -50}]
+        set b [expr {$a + [pick {10 50 100 100 200}]}]
+        lappend post [optPhrase [pool [dict get $optPost range]] [list A $a B $b]]
+        dict set gold from $a
+        dict set gold to $b
+    }
+    if {$kind in {scale progressbar} && [chance 0.35]} {
+        set n [pick {10 25 30 50 75}]
+        lappend post [optPhrase [pool [dict get $optPost value]] [list N $n]]
+        dict set gold value $n
+    }
+    if {$kind eq "progressbar" && [chance 0.25] && ![dict exists $gold maximum]} {
+        lassign [tableOption maximum [opts::entryFor progressbar maximum]] where toks key val
+        lappend post $toks
+        dict set gold maximum $val
     }
     # The items of a dropdown and a listbox.
     if {$kind in {combobox listbox} && [chance 0.5] && ![dict exists $gold values]} {
