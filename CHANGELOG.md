@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- The search panel closes when the field loses the focus, or on a click outside the field and the panel. The handler of these events failed with `can't read "field"`, so the panel stayed open, and Escape did nothing until a click in the field again. `tests/browser.mjs -panel` checks a click on the text of the page, a click on a link, and a move of the focus to a link.
+
 ## v1.0.0-alpha.3
 
 The third alpha. The top bar has the search field in the center, the links of the site in a sub-bar, and the GitHub mark.

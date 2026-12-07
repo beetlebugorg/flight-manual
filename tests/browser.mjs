@@ -542,6 +542,36 @@ if (panel) {
     await key("Escape", "Escape", 27);
     const closed = await until(`(() => { const f = document.getElementById("site-q"); return document.getElementById("fm-panel").classList.contains("fm-hidden") && f.getAttribute("aria-expanded") === "false" && f.value === ""; })()`);
     check(`panel ${v.name}: Escape clears the field and closes the panel`, closed === true, String(closed));
+    // A click outside the field and the panel closes the panel, and then
+    // the field has no focus. A Tab out of the field closes it too.
+    const isClosed = `(() => { const f = document.getElementById("site-q"); return document.getElementById("fm-panel").classList.contains("fm-hidden") && f.getAttribute("aria-expanded") === "false"; })()`;
+    const clickAt = async (sel) => {
+      const p = JSON.parse(await js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return JSON.stringify({ x: r.left + 4, y: r.top + r.height / 2 }); })()`));
+      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+        await send("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 });
+      }
+    };
+    for (const [how, sel] of [["text", "main h1"], ["link", "a[data-fm-away]"]]) {
+      await open(panel);
+      await js(`document.getElementById("site-q").focus()`);
+      await send("Input.insertText", { text: command });
+      await until(first);
+      // A link of the page, such as one of the header, that the panel does
+      // not cover.
+      if (how === "link") await js(`(() => { for (const l of document.querySelectorAll("a[href]")) { const r = l.getBoundingClientRect(); if (r.width < 8 || r.top < 0 || r.bottom > innerHeight || l.closest("#fm-panel, form")) continue; if (document.elementFromPoint(r.left + 4, r.top + r.height / 2) !== l) continue; l.dataset.fmAway = "1"; l.addEventListener("click", (e) => e.preventDefault(), { once: true }); return; } })()`);
+      await clickAt(sel);
+      const away = await until(isClosed);
+      check(`panel ${v.name}: a click on the ${how} of the page closes the panel`, away === true, `${away}, the click went to ${await js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); const e = document.elementFromPoint(r.left + 4, r.top + r.height / 2); return e ? e.tagName + "#" + e.id + "." + e.className : "none"; })()`)}`);
+    }
+    await open(panel);
+    await js(`document.getElementById("site-q").focus()`);
+    await send("Input.insertText", { text: command });
+    await until(first);
+    await js(`[...document.querySelectorAll("a[href]")].find((l) => !l.closest("#fm-panel, form")).focus()`);
+    const blurred = await until(isClosed);
+    check(`panel ${v.name}: the focus out of the field closes the panel`, blurred === true, String(blurred));
+    await open(panel);
+    await js(`document.getElementById("site-q").focus()`);
     await key("j", "KeyJ", 74, "j");
     await key("/", "Slash", 191, "/");
     const typed = await until(`document.getElementById("site-q").value === "j/"`);
