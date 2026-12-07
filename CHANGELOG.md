@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The name of the site in the top bar keeps its descenders. Its line was the height of the font, and the clip of a long name cut the bottom of g, j, p, q, and y. `tests/browser.mjs -bar` checks that the text box of the brand is inside each box that clips it.
 - The search field is at the center of the page in each built-in style and in the header of the site kit, with the same width, height, and top offset on each site. The two side columns of the top bar have the same width, so the brand and the controls do not move the field. Below 1200 px the field gets narrower first. Each page keeps the place of the scroll bar (`scrollbar-gutter: stable`), so a short page and a long page have the same center.
 - The header of the site kit (`style/`, `sites/ztcl/`) has two bars. The top bar has the brand at the left, the search field in the center, and the site flip and the theme button at the right. A sub-bar of 34 px under it has the links of the site in the center, in a smaller font. Both bars stay at the top of the page. On a screen of 720 px or less, the header is one bar as before.
 - `tests/browser.mjs -bar URL`: checks the place of the search field and of its panel, the sub-bar, the overlap of the parts of the top bar, the horizontal scroll at 320 and 390 px, and the order of Tab in the header.
