@@ -4,6 +4,7 @@
 
 The second alpha. The release has the GitHub Action of `action.yml`, and the search panel has filters as pills and completion in the field.
 
+- The search is faster. The engine tests a flag in place of the text of a dict for each page, and makes the pattern of a query of one or two letters one time. The model of the ranking by meaning does not run for a query of one or two known words with results. In the WebAssembly panel at 4x CPU, the median key on the ztcl site goes from 137 to 77 ms.
 - A search field of a page (`data-fm-filter`): a field of the panel, with first pills such as `command:`, that also hides the rows of a list of the page that are not results. The index of the reference of the ztcl site uses it in place of its own filter.
 - "Make a widget" makes a text area (`text`) and a spinbox, and knows each option of an entry, a text area, and a spinbox.
 - "Make a widget" knows each option of a button and a label: the option table `lib/text2ui/options.tcl` has the options of each widget command of ztk, with the English of each option. Rules take the option words out before the model reads the request. The code uses ttk by default, and the classic widget when a request asks for it. A chip shows what each word does. `text2ui.tcl coverage` checks that each option has an English, a train phrase, a frozen case, and a chip.
