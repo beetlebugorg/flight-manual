@@ -1,9 +1,15 @@
 # SPDX-License-Identifier: MIT
 #
-# The eval apps of text to UI: four real-looking applications, each as
-# a whole window and as 3 to 6 panels. These are frozen eval apps. They
-# are never train data: no generator, no corpus, and no fix may read
-# them, and no failure here may lead to a rule for one of them.
+# The eval apps of text to UI: six real applications, each as a whole
+# window and as 3 to 6 panels. These are frozen eval apps. They are
+# never train data: no generator, no corpus, and no fix may read them,
+# and no failure here may lead to a rule for one of them.
+#
+# Dark Alley is the goal app. vector and spreadsheet are the windows of
+# examples/vector.tcl and examples/spreadsheet.tcl of ztk: they are held
+# out, and the test text2tree-21 checks that the pools of the generator
+# do not have their texts. The file manager, the mail reader, and the
+# settings dialog are made by hand, as extra dev checks.
 #
 # An entry is: NAME {PROMPT} {SPEC} {PANELS}. PANELS is a list of
 # PANELNAME {PROMPT} {SPEC}. A spec has the form of text2tree-hand.tcl:
@@ -51,6 +57,52 @@ linux-tab
 confirm
 {a box that asks "End process 4120?" with the process name, and the buttons End process and Cancel at the bottom right}
 {{label -t {{End process 4120?} Name}} {buttons -p {bottom right} {button -t {{End process}} -o {-command endProcess}} {button -t Cancel -o {-command closeBox}}}}
+}
+
+vector
+{a vector drawing app. menus File with Save, Load and Export SVG, Edit with Undo, Redo and Delete, Arrange with Raise, Lower, Group and Ungroup. on the left a column of tool buttons Select, Rectangle, Ellipse, Line, Polyline, Polygon, Freehand and Text, then Undo and Redo buttons and a Layers list. a big drawing canvas in the middle. a properties panel on the right with Fill and Stroke fields, Width and Opacity sliders, Raise, Lower, Group and Ungroup buttons and a Snap to grid checkbox. a console at the bottom with an output area and a command entry}
+{{window -t Vector
+    {menubar {menu -t File {item -t {Save Load {Export SVG}}}} {menu -t Edit {item -t {Undo Redo Delete}}} {menu -t Arrange {item -t {Raise Lower Group Ungroup}}}}
+    {col -p left {radiobutton -t {Select Rectangle Ellipse Line Polyline Polygon Freehand Text} -o {-indicatoron 0}} {button -t {Undo Redo}} {label -t Layers} {listbox -p fill -o {-selectmode extended}}}
+    {canvas -p fill}
+    {col -p right {label -t Properties} {entry -t {Fill Stroke}} {scale -t {Width Opacity}} {button -t {Raise Lower Group Ungroup}} {checkbutton -t {{Snap to grid}}}}
+    {col -p bottom {text -o {-height 3}} {entry -t Command}}}}
+{
+menus
+{menus File with Save, Load and Export SVG, Edit with Undo, Redo and Delete, Arrange with Raise, Lower, Group and Ungroup}
+{{menubar {menu -t File {item -t {Save Load {Export SVG}}}} {menu -t Edit {item -t {Undo Redo Delete}}} {menu -t Arrange {item -t {Raise Lower Group Ungroup}}}}}
+tools
+{a column of tool buttons on the left: Select, Rectangle, Ellipse, Line, Polyline, Polygon, Freehand and Text, then Undo and Redo buttons, a Layers label and a list of layers that takes the rest}
+{{col -p left {radiobutton -t {Select Rectangle Ellipse Line Polyline Polygon Freehand Text} -o {-indicatoron 0}} {button -t {Undo Redo}} {label -t Layers} {listbox -p fill}}}
+properties
+{a properties panel with a Properties title, Fill and Stroke entries, Width and Opacity sliders, Raise and Lower buttons, Group and Ungroup buttons and a Snap to grid checkbox}
+{{label -t Properties} {entry -t {Fill Stroke}} {scale -t {Width Opacity}} {button -t {Raise Lower}} {button -t {Group Ungroup}} {checkbutton -t {{Snap to grid}}}}
+console
+{a console at the bottom: a small read only output text and under it a command entry}
+{{col -p bottom {text -o {-state disabled}} {entry -t Command}}}
+}
+
+spreadsheet
+{a spreadsheet. menus File with Load CSV and Save CSV, Edit with Undo, Copy and Paste, Format with General, Fixed, Thousands and Percent. at the top a formula bar: a cell name label A1 and a formula entry that fills the width. under it a toolbar with Undo, Copy and Paste buttons, format radio buttons General, Fixed, Thousands and Percent, and Load CSV and Save CSV buttons on the right. a notebook with one tab Sheet 1 with a big grid canvas. a status label at the bottom}
+{{window -t Spreadsheet
+    {menubar {menu -t File {item -t {{Load CSV} {Save CSV}}}} {menu -t Edit {item -t {Undo Copy Paste}}} {menu -t Format {item -t {General Fixed Thousands Percent}}}}
+    {row -p top {label -t A1} {entry -t Formula -p fill}}
+    {toolbar {button -t {Undo Copy Paste}} {radiobutton -t {General Fixed Thousands Percent}} {button -t {{Load CSV} {Save CSV}} -p right}}
+    {tabs -p fill {tab -t {{Sheet 1}} {canvas -p fill}}}
+    {label -t Status -p bottom}}}
+{
+formula-bar
+{a formula bar: a label with the cell name A1 and an entry for the formula that fills the rest}
+{{row {label -t A1} {entry -t Formula -p fill}}}
+toolbar
+{a toolbar with Undo, Copy and Paste, four format radio buttons General, Fixed, Thousands and Percent, and Load CSV and Save CSV on the right}
+{{toolbar {button -t {Undo Copy Paste}} {radiobutton -t {General Fixed Thousands Percent}} {button -t {{Load CSV} {Save CSV}} -p right}}}
+sheet
+{a notebook with a tab Sheet 1 that holds a big canvas for the grid}
+{{tabs {tab -t {{Sheet 1}} {canvas -p fill}}}}
+menus
+{menus File with Load CSV and Save CSV, Edit with Undo, Copy and Paste, and Format with General, Fixed, Thousands and Percent}
+{{menubar {menu -t File {item -t {{Load CSV} {Save CSV}}}} {menu -t Edit {item -t {Undo Copy Paste}}} {menu -t Format {item -t {General Fixed Thousands Percent}}}}}
 }
 
 file-manager

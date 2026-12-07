@@ -10,7 +10,7 @@
 # 2. For each sequence, each token with a parent picks the best parent
 #    that the grammar allows: a kind phrase, a name, or ROOT for a kind
 #    phrase or a name; a kind phrase for a text or a count; a kind
-#    phrase or a name for a place. A second parent with a probability of
+#    phrase or a name for a place or an option. A second parent with a probability of
 #    a fifth of the first or more gives a variant.
 # 3. The mentions of each candidate go through the build. A candidate
 #    stays only when the build gives a tree, the code of the tree parses
@@ -24,7 +24,7 @@ namespace eval t2t::decode {
     variable beam 8
     variable tagNames $::t2t::tags
     # The tags that each tag can follow.
-    variable after {KI {KB KI} TI {TB TI} NI {NB NI} RI {RB RI}}
+    variable after {KI {KB KI} TI {TB TI} NI {NB NI} RI {RB RI} XI {XB XI}}
 }
 
 # The beam of tag sequences: a list of {score tags}.
@@ -67,7 +67,7 @@ proc t2t::decode::parents {tags parentProbs} {
         switch -- $tag {
             KB - NB {set allowed [concat 0 [lmap h $heads {expr {$h == $i+1 ? [continue] : $h}}]]}
             TB - C {set allowed $kb}
-            P {
+            P - XB {
                 set allowed {}
                 foreach h $heads {if {[lindex $tags $h-1] in {KB NB}} {lappend allowed $h}}
             }

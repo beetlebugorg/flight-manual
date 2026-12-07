@@ -111,8 +111,21 @@ The model emits the UI tree and the names of the callbacks. The logic is not in 
 
 Data sources are the sampler, the ring, and the session. They do not come from the tree. The eval checks only the tree and the callback names. The logic step has its own tests later.
 
+## The eval
+
+`t2t.tcl apps -model FILE -ztk ZTK` reads the prompt of each app and of each of its panels with the model, and scores each answer against its gold (`lib/text2ui/tree/score.tcl`):
+
+- **Full.** The answer and the gold are the same tree when the widget options are removed.
+- **Structure.** The F1 of the nodes. A node is its kind, its text, and the path of kinds from the root.
+- **Options.** The F1 of the widget options. An option is its node, its name, and its value.
+
+Then it runs the code of each answer in `ztk --headless` and counts the errors. `t2t.tcl train` prints the same scores at each mark of the curve.
+
+The apps are Dark Alley (the goal), `vector` and `spreadsheet` (the windows of `examples/vector.tcl` and `examples/spreadsheet.tcl` of ztk, held out), and the file manager, the mail reader, and the settings dialog (made by hand, extra dev checks). The test `text2tree-22` checks that the generator has no sentence of the prompts of the held-out apps. Their texts share only these common words with the pools of the generator: Copy, Delete, Edit, File, Format, General, Opacity, Paste, Properties, Redo, Save, Status, Undo, and Width.
+
 ## Rounds
 
-| Round | Change | Dark Alley structure | Dark Alley options | File manager | Mail reader | Settings | Model size |
-|---|---|---|---|---|---|---|---|
-| | | | | | | | |
+A cell is `full/cases structure options` for the whole window and its panels.
+
+| Round | Change | Dark Alley | vector | spreadsheet | File manager | Mail reader | Settings | Model size |
+|---|---|---|---|---|---|---|---|---|
