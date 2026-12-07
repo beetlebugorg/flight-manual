@@ -29,7 +29,8 @@ namespace eval t2u::scope {
         checkbuttons checkbutton radios radio radiobuttons radiobutton
         sliders slider scales scale spinboxes spinbox spinners spinner
         textareas textarea dropdowns dropdown comboboxes combobox
-        listboxes listbox progressbars progressbar
+        listboxes listbox progressbars progressbar frames frame panels panel
+        separators separator dividers divider
     }
     variable things {
         form forms page pages menu menus table tables
@@ -42,7 +43,8 @@ namespace eval t2u::scope {
         button buttons label labels entry {text fields} checkbutton checkboxes
         radiobutton {radio buttons} scale sliders text {text areas}
         spinbox spinboxes combobox dropdowns listbox listboxes
-        progressbar {progress bars}
+        progressbar {progress bars} labelframe {group boxes} frame frames
+        separator separators
     }
 }
 
@@ -104,7 +106,7 @@ proc t2u::scope::check {text} {
         if {$w in $things && ![inKind $low $i]} {
             set art [expr {[lindex $low $i-1] in {a an the some} || [lindex $low $i-2] in {a an the some}}]
             if {!$kinds || $art} {
-                return [list out "I can make buttons, labels, text fields, text areas, spinboxes, checkboxes, radio buttons, dropdowns, listboxes, sliders, and progress bars. A $w is not supported yet." ""]
+                return [list out "I can make buttons, labels, text fields, text areas, spinboxes, checkboxes, radio buttons, dropdowns, listboxes, sliders, progress bars, frames, group boxes, and separators. A $w is not supported yet." ""]
             }
         }
     }

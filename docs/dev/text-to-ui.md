@@ -6,11 +6,11 @@ This page is the design and the state of the prototype. The prototype is in `lib
 
 ## Scope
 
-The output is one widget, or two widgets and one relation between them. There are no frames, grids, nesting, or events.
+The output is one widget, or two widgets and one relation between them. A frame and a group box are empty: there are no grids, nesting, or events.
 
 | Slot | Values |
 |---|---|
-| kind | `button`, `label`, `entry`, `text` (a text area), `spinbox`, `checkbutton`, `radiobutton`, `combobox` (a dropdown), `listbox`, `scale` (a slider), `progressbar` |
+| kind | `button`, `label`, `entry`, `text` (a text area), `spinbox`, `checkbutton`, `radiobutton`, `combobox` (a dropdown), `listbox`, `scale` (a slider), `progressbar`, `labelframe` (a group box), `frame`, `separator` |
 | text | Words copied from the request |
 | color | `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `gray`, `black`, `white`, `brown` |
 | size | `small`, `normal`, `large` |
@@ -51,6 +51,9 @@ The page shows a chip for each run of words: the word and its role ("blue: color
 | listbox | `listbox` | 26 of 26 |
 | scale | `ttk::scale`, `scale` | 33 of 33 |
 | progressbar | `ttk::progressbar` | 11 of 11 |
+| labelframe | `ttk::labelframe`, `labelframe` | 24 of 24 |
+| frame | `ttk::frame`, `frame` | 18 of 18 |
+| separator | `ttk::separator` | 5 of 5 |
 
 An option of one command can have its own entry in `optspec.tcl`: `spinbox/wrap` is a boolean (the spinbox wraps at the ends), and `wrap` of a text is a mode (`word`, `char`, `none`). `radiobutton/value` is a word (`value=small`), and the `value` of a slider is a number. A phrase of an option with two types ("value small", "value 30") reads the value of each type. The top of a range is `to` of a slider and a spinbox and `maximum` of a progress bar, and "max 100" gives the key of the kind. A kind with only a ttk command (a dropdown, a progress bar) gets its color in a style. Before an option goes to a widget, its value must fit the type of the option of that kind. The code gives an option only to a command that has it: a classic spinbox has no `-show`.
 
@@ -297,6 +300,22 @@ The group `ranges` has the slider (`scale`) and the progress bar, with the model
 | Range fresh (25) | 11 | 16 |
 
 Each program of the range and choice cases and held-out requests runs in ztk with no error.
+
+### Results of the containers
+
+The group `containers` has the group box (`labelframe`), the frame, and the separator, with the model S5: 21 cases in `kindcases.tcl`, 50 held-out requests in `wideset.tcl` (`wideset -groups containers`), and the 25 requests of the group `containers` in `freshwide.tcl`, which the tuning did not read. A frame and a group box get a size of 160 by 80 pixels when the request gives none, so they show. A separator fills the width (or the height, when vertical), and has no width. A title widget (`labelwidget=title`) is a label next to the frame. The phrases of `labelanchor` and `labelwidget` do not start with "label", so "a label anchored west" stays a label.
+
+| Set | Before | With the containers |
+|---|---|---|
+| Held out (200) | 190 | 190 |
+| Fresh (100) | 91 | 91 |
+| Fresh 2 (100) | 87 | 87 |
+| Cases (25) | 21 | 21 |
+| Container cases (21) | - | 21 |
+| Container held out (50) | - | 45 |
+| Container fresh (25) | 1 | 8 |
+
+Each program of the cases and held-out requests of the choices, the ranges, and the containers runs in ztk with no error.
 
 ## The live view
 

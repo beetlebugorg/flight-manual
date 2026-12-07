@@ -380,7 +380,8 @@ switch -- [lindex $argv 0] {
         # -groups makes only some groups: a new group goes in with the old
         # groups as they were.
         set groups {options {button label} inputs {entry text spinbox}
-            choices {checkbutton radiobutton combobox listbox} ranges {scale progressbar}}
+            choices {checkbutton radiobutton combobox listbox} ranges {scale progressbar}
+            containers {labelframe frame separator}}
         set gen::seed [opt -seed 4242]
         set out {}
         set only [opt -groups [dict keys $groups]]

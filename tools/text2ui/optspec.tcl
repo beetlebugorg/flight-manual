@@ -367,6 +367,23 @@ set optspec {
     phase {type int values {0 1 2 3}
         phrases {phase {animation phase} {phase of} {at phase}}
         chip phase}
+    colormap {type enum values {new}
+        phrases {colormap {color map} {with the colormap}}
+        adj {{own colormap} new {private colormap} new {new colormap} new}
+        chip colormap}
+    container {type boolean
+        phrases {{as a container} {that is a container} {container for an app} {that embeds an app} {embedding an app}}
+        off {{not a container} {no container}}
+        chip container}
+    visual {type enum values {best default truecolor}
+        phrases {visual {visual of} {visual type} {with the visual}}
+        chip visual}
+    labelanchor {type anchor values {n ne nw s sw se e w}
+        phrases {{title at the} {title anchored} {title anchor} {title anchored to the} {with the title at the} {caption at the}}
+        chip {label place}}
+    labelwidget {type name values {title heading caption}
+        phrases {{title widget} {labelled by the widget} {with the title widget} {heading widget} {captioned by the widget}}
+        chip {label widget}}
     spinbox/wrap {type boolean
         phrases {{wraps around} {that wraps around} {wrapping around} {wraps at the ends} {cycles around}}
         off {{no wrap around} {stops at the ends} {does not wrap around}}

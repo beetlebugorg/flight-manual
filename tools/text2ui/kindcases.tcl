@@ -325,4 +325,46 @@ set kindcases {
     {row: label text=Volume | scale from=0 to=11} ranges
     {a progress bar in mode determinate}
     {single: progressbar mode=determinate} ranges
+    {a group box Settings with the title at the top right}
+    {single: labelframe text=Settings labelanchor=ne} containers
+    {a labelframe Options with the title widget title}
+    {single: labelframe text=Options labelwidget=title} containers
+    {a classic group box Account with its own colormap, as a container, with the visual best}
+    {single: labelframe text=Account look=classic colormap=new container=1 visual=best} containers
+    {a group box Details 200 characters wide and 5 lines tall with padding 8}
+    {single: labelframe text=Details width=200 height=5 padding=8} containers
+    {a blue group box Profile with text color white in Helvetica 18}
+    {single: labelframe text=Profile color=blue font={Helvetica 18} foreground=white} containers
+    {a group box with a 2 pixel border, groove relief, and a hand cursor}
+    {single: labelframe borderwidth=2 cursor=hand2 relief=groove} containers
+    {a group box of class Section in ttk style Card.TLabelframe that is not focusable}
+    {single: labelframe class=Section style=Card.TLabelframe takefocus=0} containers
+    {a group box with focus highlight color orange, highlight background gray, highlight thickness 2}
+    {single: labelframe highlightbackground=gray highlightcolor=orange highlightthickness=2} containers
+    {a group box Name with horizontal padding 10, vertical padding 4, and underline 0}
+    {single: labelframe text=Name padx=10 pady=4 underline=0} containers
+    {a frame 300 characters wide and 4 lines tall}
+    {single: frame width=300 height=4} containers
+    {a gray frame with a 3 pixel border and sunken relief}
+    {single: frame color=gray borderwidth=3 relief=sunken} containers
+    {a classic panel with its own colormap, as a container, with the visual truecolor}
+    {single: frame look=classic colormap=new container=1 visual=truecolor} containers
+    {a frame with padding 12 and a watch cursor}
+    {single: frame padding=12 cursor=watch} containers
+    {a frame of class Holder in ttk style Card.TFrame that takes focus}
+    {single: frame class=Holder style=Card.TFrame takefocus=1} containers
+    {a frame with focus highlight color blue, highlight background white, highlight thickness 1}
+    {single: frame highlightbackground=white highlightcolor=blue highlightthickness=1} containers
+    {a frame with horizontal padding 8 and vertical padding 6}
+    {single: frame padx=8 pady=6} containers
+    {a vertical separator}
+    {single: separator orient=vertical} containers
+    {a separator of class Rule with a hand cursor in ttk style Thin.TSeparator, not focusable}
+    {single: separator class=Rule cursor=hand2 style=Thin.TSeparator takefocus=0} containers
+    {a divider with orientation horizontal}
+    {single: separator} containers
+    {a label Name above a separator}
+    {col: label text=Name | separator} containers
+    {a group box Login next to a Help button}
+    {row: labelframe text=Login | button text=Help} containers
 }

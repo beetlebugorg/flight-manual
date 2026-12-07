@@ -15,7 +15,8 @@
 # canonical strings are equal.
 
 namespace eval t2u {
-    variable kinds {button label entry checkbutton radiobutton scale text spinbox combobox listbox progressbar}
+    variable kinds {button label entry checkbutton radiobutton scale text spinbox combobox listbox progressbar
+        labelframe frame separator}
     # The words and phrases of each kind. A request names a kind with one
     # of these; a typo of one word is a match too (fuzzy).
     variable kindWords {
@@ -30,6 +31,9 @@ namespace eval t2u {
         combobox {combobox {combo box} dropdown {drop down} {dropdown list} {select box} {choice box}}
         listbox {listbox {list box} {scrolling list}}
         progressbar {{progress bar} progressbar {loading bar} {progress meter} {progress indicator}}
+        labelframe {{group box} labelframe {label frame} {labeled frame} {labelled frame} fieldset}
+        frame {frame panel {empty frame}}
+        separator {separator divider {divider line} {separator line}}
     }
     # The colors of ztk, in the values of the modern theme of ztk.
     variable colors {
@@ -339,6 +343,9 @@ namespace eval t2u {
         combobox {ttk::combobox ttk::combobox TCombobox placeholder}
         listbox {listbox listbox "" label}
         progressbar {ttk::progressbar ttk::progressbar TProgressbar label}
+        labelframe {ttk::labelframe labelframe TLabelframe -text}
+        frame {ttk::frame frame TFrame ""}
+        separator {ttk::separator ttk::separator TSeparator ""}
     }
     # The text of a widget with no text, so it does not draw as an
     # empty box.
@@ -408,6 +415,17 @@ proc t2u::code {prog} {
             set font ""
         } elseif {[dict exists $o width]} {
             lappend opts -width [dict get $o width]
+        }
+        # A frame has no content, so it gets a size to show.
+        if {$kind in {frame labelframe}} {
+            if {![dict exists $o width]} {lappend opts -width 160}
+            if {![dict exists $o height]} {lappend opts -height 80}
+        }
+        if {$kind eq "separator"} {
+            set orient [t2u::dget $o orient horizontal]
+            lappend opts -orient $orient
+            lappend pk -fill [expr {$orient eq "horizontal" ? "x" : "y"}]
+            set font ""
         }
         # The look: the options of a classic widget, or a style.
         set style {}
@@ -486,6 +504,11 @@ proc t2u::code {prog} {
                     set type [t2u::dget [t2u::dget [t2u::dget $::t2u::options $cmd {}] $k {}] type ""]
                     if {$type eq "image"} {lappend pre "image create photo $v -width 16 -height 16"}
                     if {$type eq "string"} {set v [list $v]}
+                    if {$k eq "labelwidget"} {
+                        # The label widget is a sibling of the frame.
+                        lappend pre "[expr {$classic ? "label" : "ttk::label"}] .$v -text [list [string totitle $v]]"
+                        set v .$v
+                    }
                     if {[t2u::dget [t2u::dget $::t2u::options $cmd {}] $k {}] ne "" &&
                         [dict get $::t2u::options $cmd $k type] eq "command" && [info commands ::$v] eq ""} {
                         lappend pre "proc $v args {return 1}"
@@ -880,6 +903,8 @@ namespace eval t2u {
 # by the option table, in the ttk or the classic command.
 proc t2u::opts::takes {kind key {val ""}} {
     variable takes
+    # A separator has no width.
+    if {$key eq "width" && $kind eq "separator"} {return 0}
     if {[dict exists $takes $key]} {
         set ok [dict get $takes $key]
         return [expr {$ok eq "*" || $kind in $ok}]

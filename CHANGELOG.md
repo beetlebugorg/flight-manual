@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- "Make a widget" makes a group box (`labelframe`), a frame, and a separator, and knows each option of each.
 - The search build is about 10 times faster on a site with long code blocks, such as the ztk site. A regexp with a capture group over a long match made each later regexp of ztcl slow (ztcl#1859). The output is the same. CI checks the memory and the time of a build with the search on a made site of 600 pages (`tools/build-limits.tcl`).
 - "Make a widget" makes a progress bar, and knows each option of a slider and a progress bar.
 - "Make a widget" makes a dropdown (`ttk::combobox`) and a listbox, and knows each option of a check box, a radio button, a dropdown, and a listbox.
