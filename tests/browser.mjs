@@ -269,7 +269,7 @@ if (word) {
   let n = 0;
   for (let i = 0; i < 40 && !n; i++) {
     await pause(50);
-    n = await js(`document.querySelectorAll("#search-results li").length`);
+    n = await js(`document.querySelectorAll("#search-results li, #fm-list .fm-option").length`);
   }
   const status = await js(`document.getElementById("search-status").textContent`);
   check(`search: "${word}" typed gives results (${status})`, n > 0, status);

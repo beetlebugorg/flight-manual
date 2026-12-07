@@ -324,7 +324,6 @@ if (page) {
     pageField?.addEventListener("focus", () => start("page"), { once: true });
     const later = () => idle(() => start("page"));
     if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true });
-    if (pageField && !matchMedia("(pointer: coarse)").matches) pageField.focus();
   }
   addEventListener("keydown", onKey, true);
 }
