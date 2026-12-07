@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The search is faster. The engine tests a flag in place of the text of a dict for each page, and makes the pattern of a query of one or two letters one time. The model of the ranking by meaning does not run for a query of one or two known words with results. In the WebAssembly panel at 4x CPU, the median key on the ztcl site goes from 137 to 77 ms.
+- The search is faster. The engine tests a flag in place of the text of a dict for each page, and makes the pattern of a query of one or two letters one time. The model of the ranking by meaning does not run for a query of one or two known words with results. The model keeps its last hits for the card of the panel, and gives the reasons of the first 10 hits only. A query of one or two letters searches the titles with `lsearch`. In the WebAssembly panel at 4x CPU, the median key on the ztcl site goes from 137 to 54 ms.
 - A search field of a page (`data-fm-filter`): a field of the panel, with first pills such as `command:`, that also hides the rows of a list of the page that are not results. The index of the reference of the ztcl site uses it in place of its own filter.
 - The files of the ztk site (`sites/ztk/`) and its check `tests/ztk-sheet.tcl` moved to the ztk repository (`docs/site/fm/`, `tools/site.tcl`, `tools/site-sheet.tcl`). ztk builds its site with Flight Manual at a pinned commit.
 - `sitemap.xml` lists the pages that a plugin writes with the hook `files`, such as a landing page: each `index.html` with a `<title>` that is not a redirect.

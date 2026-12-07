@@ -71,6 +71,8 @@ proc fm::meaning::load {json} {
     variable sims
     variable cache {}
     variable fixes {}
+    variable last
+    unset -nocomplain last
     set d [ztcl::json parse $json]
     set weight [dict get $d weight]
     variable v [expr {[dict exists $d v] ? [dict get $d v] : 2}]
@@ -586,6 +588,21 @@ proc fm::meaning::scores {terms {whyvar ""}} {
 # The best pages of QUERY by meaning: a list of dicts with the keys
 # entry, score (over the best score), and why. At most K.
 proc fm::meaning::hits {query k} {
+    # The last hits: the hook and the card of the panel ask for the same
+    # query at each key.
+    variable last
+    variable fixes
+    if {[info exists last] && [lindex $last 0] eq $query && [lindex $last 1] >= $k} {
+        set fixes [lindex $last 2]
+        return [lrange [lindex $last 3] 0 [expr {$k - 1}]]
+    }
+    set out [hits1 $query [expr {max($k, 50)}]]
+    set last [list $query [expr {max($k, 50)}] $fixes $out]
+    lrange $out 0 [expr {$k - 1}]
+}
+
+# The work of `hits`, with no memory of the last query.
+proc fm::meaning::hits1 {query k} {
     variable fixes {}
     variable ids
     variable enc
@@ -619,11 +636,17 @@ proc fm::meaning::hits {query k} {
     set notes {}
     dict for {w f} $fixes { lappend notes "typo: $w\u2192$f" }
     set out {}
+    set n 0
     foreach x [lrange $l 0 [expr {$k - 1}]] {
         lassign $x e c
         set by {}
         variable v
-        set mine [expr {$v >= 3 ? [parts $terms $e] : [dict exists $why $e] ? [dict get $why $e] : {}}]
+        # The reasons of the first 10 only: a panel shows no more, and the
+        # parts of each entry cost a product of the terms.
+        set mine {}
+        if {[incr n] <= 10} {
+            set mine [expr {$v >= 3 ? [parts $terms $e] : [dict exists $why $e] ? [dict get $why $e] : {}}]
+        }
         foreach {r a} $mine { dict set by [lindex $words $r] [expr {[dict exists $by [lindex $words $r]] ? [dict get $by [lindex $words $r]] + $a : $a}] }
         set best [lmap {t a} [lrange [lsort -real -decreasing -stride 2 -index 1 $by] 0 5] { set t }]
         variable named

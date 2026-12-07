@@ -895,22 +895,27 @@ proc fm::find::short {q n} {
     variable entries
     variable groupOf
     set rank {command 0 subcommand 1 guide 2 option 3 heading 4}
+    variable titles
+    if {![info exists titles]} { set titles [lmap en $entries { lindex $en 6 }] }
+    # The titles that start with Q, then the titles with a word that
+    # starts with it, such as "dict append" for "ap": a search of the
+    # list in C, not a loop of Tcl over the entries.
+    set pre [lsearch -all -glob $titles "[string map {* \\* ? \\? [ \\[ ] \\] \\ \\\\} $q]*"]
+    set mid [lsearch -all -regexp $titles "\[ :_.-\][regsub -all {\W} $q {\\&}]"]
     set rows {}
-    set e 0
-    # The pattern is made one time: a new pattern for each entry costs a
-    # compile of the expression for each entry.
-    set re "\[ :_.-\][regsub -all {\W} $q {\\&}]"
-    foreach en $entries {
-        lassign $en kind path anchor title line data lower
-        set k [expr {[dict exists $rank $kind] ? [dict get $rank $kind] : 2}]
-        if {[string first $q $lower] == 0} {
+    set isPre {}
+    foreach e $pre { dict set isPre $e 1 }
+    foreach e [concat $pre $mid] {
+        if {[dict exists $isPre $e] && [dict get $isPre $e] == 2} { continue }
+        set k [lindex $entries $e 0]
+        set k [expr {[dict exists $rank $k] ? [dict get $rank $k] : 2}]
+        set lower [lindex $titles $e]
+        if {[dict exists $isPre $e]} {
+            dict set isPre $e 2
             lappend rows [list $k [string length $lower] $lower $e]
-        } elseif {[regexp -- $re $lower]} {
-            # A word of the title starts with Q: after the titles that
-            # start with it, such as "dict append" for "ap".
+        } else {
             lappend rows [list [expr {$k + 5}] [string length $lower] $lower $e]
         }
-        incr e
     }
     set rows [lsort -integer -index 0 [lsort -integer -index 1 [lsort -index 2 $rows]]]
     set out {}
