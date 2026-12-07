@@ -79,6 +79,12 @@ jobs:
         run: ./build/flight-manual check -strict
       - name: Build the docs site with -strict
         run: ./build/flight-manual build -strict _site
+      # A made site of 600 pages with search 0 and with search 1, and the
+      # docs site, each in a ztcl with a memory limit of 1500 MB. The
+      # build with the search must take at most 4 times the time of the
+      # build with no search (tools/build-limits.tcl).
+      - name: Check the memory and the time of a build with the search
+        run: ztcl --allow file,channels,exec,clock --tclsh tools/build-limits.tcl
       # The docs site in the Chrome of the runner: the light, the dark,
       # and the phone view, the keyboard, the search, and no console
       # error or failed request (tests/browser.mjs).
