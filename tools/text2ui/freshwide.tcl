@@ -13,7 +13,7 @@ set freshwide {
     {a small disabled textbox} {single: entry size=small state=disabled} inputs
     {password input with a Sign in button underneath} {col: entry show=* | button text={Sign in}} inputs
     {an input on the left and a Search button on the right} {row: entry | button text=Search} inputs
-    {number field starting at 5, step 5, max 50} {single: spinbox to=50 step=5 value=5} inputs
+    {number field starting at 5, step 5, max 50} {single: spinbox to=50 increment=5 value=5} inputs
     {a wide classic text field} {single: entry look=classic width=30} inputs
     {pasword field in green} {single: entry color=green show=*} inputs
     {a bold entry that says "Hello there"} {single: entry text={Hello there} weight=bold} inputs
@@ -62,7 +62,7 @@ set freshwide {
     {busy progress bar} {single: progressbar mode=indeterminate} ranges
     {full progressbar in green} {single: progressbar color=green value=100} ranges
     {big vertical scale min 0 max 255 at 128} {single: scale size=large from=0 to=255 value=128 orient=vertical} ranges
-    {slider with step 5 from 0 to 50} {single: scale from=0 to=50 step=5} ranges
+    {slider with step 5 from 0 to 50} {single: scale from=0 to=50 resolution=5} ranges
     {a slider with a label Volume below it} {col: scale | label text=Volume} ranges
     {progress bar above a Cancel button} {col: progressbar | button text=Cancel} ranges
     {indeterminate progressbar, 300 wide} {single: progressbar width=300 mode=indeterminate} ranges

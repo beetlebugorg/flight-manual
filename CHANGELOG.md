@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A search field of a page (`data-fm-filter`): a field of the panel, with first pills such as `command:`, that also hides the rows of a list of the page that are not results. The index of the reference of the ztcl site uses it in place of its own filter.
+- "Make a widget" makes a text area (`text`) and a spinbox, and knows each option of an entry, a text area, and a spinbox.
 - "Make a widget" knows each option of a button and a label: the option table `lib/text2ui/options.tcl` has the options of each widget command of ztk, with the English of each option. Rules take the option words out before the model reads the request. The code uses ttk by default, and the classic widget when a request asks for it. A chip shows what each word does. `text2ui.tcl coverage` checks that each option has an English, a train phrase, a frozen case, and a chip.
 - The files of the ztk site (`sites/ztk/`) and its check `tests/ztk-sheet.tcl` moved to the ztk repository (`docs/site/fm/`, `tools/site.tcl`, `tools/site-sheet.tcl`). ztk builds its site with Flight Manual at a pinned commit.
 - `sitemap.xml` lists the pages that a plugin writes with the hook `files`, such as a landing page: each `index.html` with a `<title>` that is not a redirect.

@@ -105,4 +105,104 @@ set wideset {
     {single: button text={Get started} textvariable=status} options
     {show the mini white push button with the title zork above padded pushbutton in the color yellow named Your name}
     {col: button text=zork color=white size=small | button text={Your name} color=yellow padding=12} options
+    {an input fild, orange}
+    {single: entry color=orange} inputs
+    {make me a spin box that has "Confirm" on it that is inactive and blink off time 300 with read only background gray up above a label in a violet color reading Play again please}
+    {col: spinbox text=Confirm state=disabled insertofftime=300 readonlybackground=gray | label text={Play again} color=purple} inputs
+    {build a cyan input field with bold text and also a big multi-line text field displaying Import with a gray background over it}
+    {col: text text=Import color=gray size=large height=5 | entry color=teal weight=bold} inputs
+    {make a text field and make it purple saying Play again}
+    {single: entry text={Play again} color=purple} inputs
+    {make a stepper with Your name in it with default 3 to the right of a big option button that reads Disable}
+    {row: radiobutton text=Disable size=large | spinbox text={Your name} value=3} inputs
+    {make me the grey coloured textareoa with "Level" in it bolded text and spacing below 2}
+    {single: text text=Level color=gray weight=bold spacing3=2} inputs
+    {make me a bolded gray color number field that reads Brightness2 with value 5. put a green colored text area saying Join now with height 4 below}
+    {col: spinbox text=Brightness2 color=gray weight=bold value=5 | text text={Join now} color=green height=4} inputs
+    {display a button with the word Hello! and make it large with no ttk and add a text editor and make it large labelled Export with a 3 lines tall, scrolls sideways with hscroll beneath}
+    {col: button text=Hello! size=large look=classic | text text=Export size=large height=3 xscrollcommand=hscroll} inputs
+    {show one teal coloured text area with the text Level with 8 lines, and the text Disable in the color teal after it}
+    {row: text text=Level color=teal height=8 | label text=Disable color=teal} inputs
+    {show a classic textarea in a orange color that is disabled with height 3 and also Archive painted wite above}
+    {col: label text=Archive color=white | text color=orange look=classic height=3 state=disabled} inputs
+    {make me a bright purple number box with the word qux that has when invalid calls warnUser with text aligned right in steps of 5 on the right of a number field showing Import in a little size, width 15 with that skips focus with min -10 and max 90 set to 1}
+    {row: spinbox text=Import size=small width=15 from=-10 to=90 value=1 takefocus=0 | spinbox text=qux color=purple increment=5 invalidcommand=warnUser justify=right} inputs
+    {put gray input field with the label "Confirm", beside it the bolded cyan color button with the word Ahoy}
+    {row: entry text=Confirm color=gray | button text=Ahoy color=teal weight=bold} inputs
+    {how about a spin box showing Import that has alignment right at 5}
+    {single: spinbox text=Import value=5 justify=right} inputs
+    {can you make one white color spinbox with the word "Temperature" and also a bold btn in a yellow color with the word Temperature to the left of it}
+    {row: button text=Temperature color=yellow weight=bold | spinbox text=Temperature color=white} inputs
+    {a text field painted orange with Check out on it and the phrase Score painted pink under that please}
+    {col: entry text={Check out} color=orange | label text=Score color=pink} inputs
+    {i want to see a stepper that has "Archive" on it 15 chars wide exports the selection with value 1. put the words "Volume2" to the left of it}
+    {row: label text=Volume2 | spinbox text=Archive width=15 value=1 exportselection=1} inputs
+    {please make the classic button that has qux on it with 15 px padding and highlight color red and put a text editor with the label Temperature on its left}
+    {row: text text=Temperature | button text=qux look=classic padding=15 highlightcolor=red} inputs
+    {i need one pushbutton that says Tiny in old style right of the bright teal spinbox with Level on it, value 3}
+    {row: spinbox text=Level color=teal value=3 | button text=Tiny look=classic} inputs
+    {draw a text field with "Disable" on it colored yellow}
+    {single: entry text=Disable color=yellow} inputs
+    {please make one huge number box that has "Greeting" on it from 1 through 51 in increments of 10 above stepper called Launch}
+    {col: spinbox text=Greeting size=large from=1 to=51 increment=10 | spinbox text=Launch} inputs
+    {place textbox redaing Enable with a width of 20 next to pushbutton that says Get started, focus outline width 1}
+    {row: entry text=Enable width=20 | button text={Get started} highlightthickness=1} inputs
+    {draw a spin box colored gray that reads qux, hover background gray with a range of 10 to 19 at 42, on its left a button that has "Next page" on it}
+    {row: button text={Next page} | spinbox text=qux color=gray from=10 to=19 value=42 activebackground=gray} inputs
+    {draw one button displaying Play again in a giant size and make it white that has highlight bg gray. put a text area with the title Inbox that exports the selection with tabs in the style tabular with 12 rows right under it}
+    {col: button text={Play again} color=white size=large highlightbackground=gray | text text=Inbox height=12 exportselection=1 tabstyle=tabular} inputs
+    {please make a inactive bright yellow textarea, above that text saying Zoom}
+    {col: label text=Zoom | text color=yellow state=disabled} inputs
+    {i want a crimson color password field with "Play again" on it and focus border 1}
+    {single: entry text={Play again} color=red show=* highlightthickness=1} inputs
+    {display a button with the wodr Temperature, greyed out and add the textarea that shows qux with a 4 pixels of vertical padding with height 5 right of it}
+    {row: button text=Temperature state=disabled | text text=qux height=5 pady=4} inputs
+    {new a no wrap cyan colored txt area called Duplicate. at its right, "Draft"}
+    {row: text text=Duplicate color=teal wrap=none | label text=Draft} inputs
+    {build the text area in the colar yellow which says Greeting}
+    {single: text text=Greeting color=yellow} inputs
+    {show me a gray coloured text editor and also bold button which says Sync under}
+    {col: text color=gray | button text=Sync weight=bold} inputs
+    {i'd like padded pushbutton with text Duplicate that is 10 wide with background yellow and left of that the field with bold text with tex Hello!}
+    {row: entry text=Hello! weight=bold | button text=Duplicate color=yellow width=10 padding=12} inputs
+    {can you make a push button with the words Launch and aso bright crimson text area showing "Reset" that is 3 lines high to the left of it}
+    {row: text text=Reset color=red height=3 | button text=Launch} inputs
+    {make me one largae grey coloured spin box between 1 and 101 under one yellow colored button Enable pleasse}
+    {col: button text=Enable color=yellow | spinbox color=gray size=large from=1 to=101} inputs
+    {build the violet coloured input box reading Join now with pushbutton that reads Show more with extra padding with background color blue under it}
+    {col: entry text={Join now} color=purple | button text={Show more} color=blue padding=20} inputs
+    {create a violet number field that has "Orders" on it, and a pink colored push button with a bolded font called "Disable" under that}
+    {col: spinbox text=Orders color=purple | button text=Disable color=pink weight=bold} inputs
+    {i'd like a blue colored text area reading Notes, classic with height 5 and text saying foobar at the bottom}
+    {col: text text=Notes color=blue look=classic height=5 | label text=foobar} inputs
+    {make me one bolded multiline text box reading Orders that is disabled set grid and horizontal pad 16. above it, the word Exit please}
+    {col: label text=Exit | text text=Orders weight=bold height=5 state=disabled padx=16 setgrid=1} inputs
+    {let me have a crimson text editor labelled Tiny 8 lines tall. add Notes down below}
+    {col: text text=Tiny color=red height=8 | label text=Notes} inputs
+    {draw one pushbutton with text "Zoom" with background color yellow under one greyed out giant password field labelled Reset with does not export the selection}
+    {col: entry text=Reset size=large show=* state=disabled exportselection=0 | button text=Zoom color=yellow} inputs
+    {add a textarea naamed Volume2}
+    {single: text text=Volume2} inputs
+    {draw a bright pink multiline text box marked Draft with 3 rows}
+    {single: text text=Draft color=pink height=3} inputs
+    {could you create a radio that reads Finish. put a classic black coloured multi-line text box on top}
+    {col: text color=black look=classic height=5 | radiobutton text=Finish} inputs
+    {build bright crimson number input reading Small and spin button color white, value 10, and one pushbutton reading "Level" underneath it}
+    {col: spinbox text=Small color=red value=10 buttonbackground=white | button text=Level} inputs
+    {new the text editor displaying Recent, 4 lines}
+    {single: text text=Recent height=4} inputs
+    {add the bolded spin box Notes with background color gray with arrow relief raised between 1 and 11 in steps of 2. also one checkbutton with the words "Sync" in bolded font alongside it}
+    {row: spinbox text=Notes color=gray weight=bold from=1 to=11 increment=2 buttonuprelief=raised | checkbutton text=Sync weight=bold} inputs
+    {how about a spinnee Small and auto-repeat delay 500 with min 10 and max 19 step 10 at 42 and put the caption "Archive" in a pink color to its left}
+    {row: label text=Archive color=pink | spinbox text=Small from=10 to=19 increment=10 value=42 repeatdelay=500} inputs
+    {render a entry, and the word "Next page" colored cyan to the left}
+    {row: label text={Next page} color=teal | entry} inputs
+    {make me checkbox Green light and a text area reading Orders beneath it please}
+    {col: checkbutton text={Green light} | text text=Orders} inputs
+    {show me multiline input that says Inbox, and a text label with the words Feedback below that}
+    {col: text text=Inbox height=5 | label text=Feedback} inputs
+    {please make the words Proceed that is green unedr a text field small size that is red with text "Feedback"}
+    {col: entry text=Feedback color=red size=small | label text=Proceed color=green} inputs
+    {make a window with the number field in a brown color saying Black box with value 10. put some text Favorites on top of it}
+    {col: label text=Favorites | spinbox text={Black box} color=brown value=10} inputs
 }
