@@ -104,6 +104,29 @@ img { max-width: 100%; height: auto; }
 .logo .mark { flex: none; width: 26px; height: 26px; }
 .mast-run { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 .9rem/1.2 var(--type); color: var(--muted); }
 .search { margin-left: auto; }
+
+/* The search field is in the center of the page, with the same width and
+   height on each site that Flight Manual builds: 440 px wide (less on a
+   screen under 1200 px), 36 px high, and 12 px from the top of the page.
+   The bar has three columns, and the two side columns have the same
+   width, so the name of the site does not move the field. */
+/* Each page keeps the place of the scroll bar, so a page with no scroll
+   bar has the same center as a long page, and the field does not move. */
+html { scrollbar-gutter: stable; }
+:root { --fm-search-w: clamp(200px, 100vw - 760px, 440px); }
+.mast-in { display: grid; grid-template-columns: minmax(0, 1fr) var(--fm-search-w) minmax(0, 1fr); align-items: center; column-gap: 1rem; height: 48px; padding: 0 1.5rem; }
+.mast-in > .logo { grid-column: 1; justify-self: start; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.mast-in > form.search { grid-column: 2; width: 100%; min-width: 0; max-width: none; margin: 0; }
+.mast-in > form.search input { box-sizing: border-box; width: 100%; max-width: none; height: 36px; }
+/* The masthead has a rule of 6 px at its top, so its inner part is
+   48 px high: the field is 12 px from the top of the page. The running
+   head is in the right column. */
+.mast-in > .mast-run { grid-column: 3; grid-row: 1; justify-self: end; max-width: 100%; text-align: right; }
+@media (max-width: 52rem) {
+  .mast-in { display: flex; height: auto; padding: .6rem 1rem; }
+  .mast-in > form.search { flex-basis: 100%; }
+  .mast-in > form.search input { height: auto; }
+}
 input[type="search"], button { font: inherit; color: var(--text); }
 .search input, .search-page input { width: 15rem; max-width: 46vw; padding: .3rem .1rem; font: 400 .95rem var(--type); background: transparent; border: 0; border-bottom: 1.5px solid var(--rule); border-radius: 0; }
 .search input::placeholder { color: var(--muted); opacity: 1; }

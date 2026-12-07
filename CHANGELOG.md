@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The search field is at the center of the page in each built-in style and in the header of the site kit, with the same width, height, and top offset on each site. The two side columns of the top bar have the same width, so the brand and the controls do not move the field. Below 1200 px the field gets narrower first. Each page keeps the place of the scroll bar (`scrollbar-gutter: stable`), so a short page and a long page have the same center.
+- The header of the site kit (`style/`, `sites/ztcl/`) has two bars. The top bar has the brand at the left, the search field in the center, and the site flip and the theme button at the right. A sub-bar of 34 px under it has the links of the site in the center, in a smaller font. Both bars stay at the top of the page. On a screen of 720 px or less, the header is one bar as before.
+- `tests/browser.mjs -bar URL`: checks the place of the search field and of its panel, the sub-bar, the overlap of the parts of the top bar, the horizontal scroll at 320 and 390 px, and the order of Tab in the header.
 - "Make a widget" makes a group box (`labelframe`), a frame, and a separator, and knows each option of each.
 - The search build is about 10 times faster on a site with long code blocks, such as the ztk site. A regexp with a capture group over a long match made each later regexp of ztcl slow (ztcl#1859). The output is the same. CI checks the memory and the time of a build with the search on a made site of 600 pages (`tools/build-limits.tcl`).
 - "Make a widget" makes a progress bar, and knows each option of a slider and a progress bar.

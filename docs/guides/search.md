@@ -13,7 +13,7 @@ Each page of a site with the panel has a search field at the center of the top b
 - The pane at the right of the list shows a small part of the page of the selected result, as the page shows it: for a command, its description, its usage, the table of its options, and its examples with their results; for a section, the section with its lists, tables, and code. For a match in the text of a page, the pane shows the section of the match. A link at the end opens the page.
 - A page and its first section with the same title are one result. Two results with the same title show the title of their parent first, such as "Guides › Search".
 - The line of a result has two lines at most, and starts at the start of the sentence or the paragraph of the match.
-- The panel is always inside the window, below the field.
+- The panel is always inside the window, below the field. Its center is the center of the field, when the window is wide enough.
 - On a screen of 720 px or less, a search button opens the field over the full width of the top bar, and the pane folds below the selected result.
 - With no JavaScript or no WebAssembly, the field is a form that goes to the search page.
 
@@ -75,7 +75,7 @@ groups  {Commands Guides}
 | `synonyms` | Other words for a word, such as `{checkbox checkbutton}`. |
 | `wasm` | A folder of the site with its own `ztcl.mjs` and `ztcl-host.wasm`, such as `playground`. |
 
-The slot `{{search}}` of a page template puts the field where the template has it. A template of the site kit has it after the logo, at the center of the top bar.
+The slot `{{search}}` of a page template puts the field where the template has it. Each built-in style and the header of the site kit have it at the center of the page, with the same box: 440 px wide (less on a screen under 1200 px), 36 px high, and 12 px from the top of the page. So the field has the same place on each site, whatever the length of the name of the site. The header of the site kit has the links of the site in a sub-bar under the top bar.
 
 To test the search, open the site from a server, because the panel loads its files with `fetch`:
 
