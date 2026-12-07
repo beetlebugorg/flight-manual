@@ -1286,6 +1286,7 @@ proc fm::panel::typing {e} {
 # to.
 proc fm::panel::away {e} {
     variable mine
+    variable field
     variable inside
     variable back
     variable page
