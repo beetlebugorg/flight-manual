@@ -10,7 +10,8 @@
 #
 # The types: color, distance (pixels), int, ms, chars, boolean, enum,
 # relief, anchor, justify, font, image, bitmap, cursor, command,
-# variable, name, and slot (a slot of the widget: text, color).
+# variable, name, string (one word, or words in quotes), and slot (a
+# slot of the widget: text, color).
 #
 # Each entry: name {type T values {...} phrases {...} post {...}
 # adj {word value ...} chip C}. A boolean has on and off phrases: the
@@ -270,6 +271,54 @@ set optspec {
     yscrollcommand {type command values {vscroll onScrollY}
         phrases {{vertical scroll command} {y scroll command} {scrolls with}}
         chip {y scroll}}
+    indicatoron {type boolean
+        phrases {{with an indicator} {indicator shown} {showing the indicator} {indicator on} {with its indicator}}
+        off {{no indicator} {without an indicator} {indicator off} {indicator hidden} {hiding the indicator}}
+        chip indicator}
+    offrelief {type relief values {flat raised sunken groove ridge}
+        phrases {{off relief} {relief when off} {relief when unchecked} {unchecked relief} {relief when not selected}}
+        chip {off relief}}
+    offvalue {type name values {declined unset nope cleared}
+        phrases {{off value} {value when off} {value when unchecked} {unchecked value} offvalue}
+        chip {off value}}
+    onvalue {type name values {accepted agreed chosen picked}
+        phrases {{on value} {value when on} {value when checked} {checked value} onvalue}
+        chip {on value}}
+    selectcolor {type color values {green blue red yellow}
+        phrases {{check color} {indicator color} {select color} {color of the check} {box color when checked}}
+        chip {check color}}
+    selectimage {type image values {checked tick on_icon}
+        phrases {{selected image} {image when selected} {checked image} {select image} {image when checked}}
+        chip {selected image}}
+    tristateimage {type image values {mixed partial dash}
+        phrases {{tristate image} {mixed state image} {image when mixed} {third state image}}
+        chip {tristate image}}
+    tristatevalue {type name values {mixed partial unknown}
+        phrases {{tristate value} {mixed value} {value when mixed} {third state value}}
+        chip {tristate value}}
+    variable {type variable values {agree choice size mode}
+        phrases {{state variable} {stored in the variable} {state stored in} {selection variable} {value variable}}
+        chip variable}
+    radiobutton/value {type name values {small medium large first second}
+        phrases {{radio value} {its value} {that selects the value} {selecting the value} {with the value}}
+        chip value}
+    postcommand {type command values {loadItems fillList refreshChoices}
+        phrases {{post command} {on open runs} {on open calls} {filled on open by} {that fills itself with}}
+        chip {post command}}
+    activestyle {type enum values {dotbox underline none}
+        phrases {{active style} {active item style} {active row style} {current item shown with}}
+        adj {{underlined active item} underline {dotted box} dotbox}
+        chip {active style}}
+    emptytext {type string values {{No items} {Nothing here} Empty {No results}}
+        phrases {{empty text} {text when empty} {shows when empty} {empty message} {placeholder when empty}}
+        chip {empty text}}
+    listvariable {type variable values {items fruits names}
+        phrases {{list variable} {items from the variable} {items in the variable} listvariable {list from}}
+        chip {list variable}}
+    selectmode {type enum values {single browse multiple extended}
+        phrases {{select mode} {selection mode} selectmode {that selects in mode}}
+        adj {{multi select} multiple {multiple selection} multiple {single selection} single {multi-select} multiple {extended selection} extended}
+        chip {select mode}}
     spinbox/wrap {type boolean
         phrases {{wraps around} {that wraps around} {wrapping around} {wraps at the ends} {cycles around}}
         off {{no wrap around} {stops at the ends} {does not wrap around}}

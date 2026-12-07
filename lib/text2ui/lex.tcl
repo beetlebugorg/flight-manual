@@ -15,7 +15,7 @@
 # canonical strings are equal.
 
 namespace eval t2u {
-    variable kinds {button label entry checkbutton radiobutton scale text spinbox}
+    variable kinds {button label entry checkbutton radiobutton scale text spinbox combobox listbox}
     # The words and phrases of each kind. A request names a kind with one
     # of these; a typo of one word is a match too (fuzzy).
     variable kindWords {
@@ -27,6 +27,8 @@ namespace eval t2u {
         scale {slider scale {range slider}}
         text {{text area} textarea {text editor}}
         spinbox {spinbox {spin box} spinner {number field} {number box} {number input} stepper {numeric field}}
+        combobox {combobox {combo box} dropdown {drop down} {dropdown list} {select box} {choice box}}
+        listbox {listbox {list box} {scrolling list}}
     }
     # The colors of ztk, in the values of the modern theme of ztk.
     variable colors {
@@ -333,6 +335,8 @@ namespace eval t2u {
         scale {ttk::scale scale TScale label}
         text {text text "" insert}
         spinbox {ttk::spinbox spinbox TSpinbox label}
+        combobox {ttk::combobox ttk::combobox TCombobox placeholder}
+        listbox {listbox listbox "" label}
     }
     # The text of a widget with no text, so it does not draw as an
     # empty box.
@@ -425,12 +429,19 @@ proc t2u::code {prog} {
                     if {[dict exists $::t2u::options $cmd show]} {lappend opts -show $v}
                 }
                 values {
-                    if {[dict exists $::t2u::options $cmd values]} {lappend opts -values [list $v]}
+                    if {[dict exists $::t2u::options $cmd values]} {
+                        lappend opts -values [list $v]
+                    } elseif {$kind eq "listbox"} {
+                        # A listbox has no -values: its items go in with insert.
+                        lappend after "$name insert end [join [lmap x $v {list $x}]]"
+                    }
                 }
                 from - to {lappend opts -$k $v}
                 increment - resolution {lappend opts -$k $v}
                 value {
-                    if {$kind eq "progressbar" || ($kind eq "scale" && !$classic)} {
+                    if {$kind eq "radiobutton"} {
+                        # The value of a radio button goes in at the end.
+                    } elseif {$kind eq "progressbar" || ($kind eq "scale" && !$classic)} {
                         lappend opts -value $v
                     } else {
                         lappend after "$name set $v"
@@ -438,8 +449,17 @@ proc t2u::code {prog} {
                 }
                 checked {
                     if {$kind eq "checkbutton"} {
-                        lappend pre "set check$i 1"
-                        lappend opts -variable check$i
+                        set var [t2u::dget $o variable check$i]
+                        lappend pre "set $var [list [t2u::dget $o onvalue 1]]"
+                        lappend opts -variable $var
+                    }
+                }
+                variable {
+                    # The variable of a radio button goes in at the end,
+                    # and the variable of a checked check button with
+                    # checked.
+                    if {$kind ne "radiobutton" && !($kind eq "checkbutton" && [t2u::dget $o checked 0])} {
+                        lappend opts -variable $v
                     }
                 }
                 state {
@@ -457,7 +477,9 @@ proc t2u::code {prog} {
                     # An option of the table: on the command, in the style
                     # of a ttk widget, or not at all.
                     if {[dict exists $colors $v] && $k ni {text}} {set v [dict get $colors $v]}
-                    if {$k eq "image"} {lappend pre "image create photo $v -width 16 -height 16"}
+                    set type [t2u::dget [t2u::dget [t2u::dget $::t2u::options $cmd {}] $k {}] type ""]
+                    if {$type eq "image"} {lappend pre "image create photo $v -width 16 -height 16"}
+                    if {$type eq "string"} {set v [list $v]}
                     if {[t2u::dget [t2u::dget $::t2u::options $cmd {}] $k {}] ne "" &&
                         [dict get $::t2u::options $cmd $k type] eq "command" && [info commands ::$v] eq ""} {
                         lappend pre "proc $v args {return 1}"
@@ -485,9 +507,10 @@ proc t2u::code {prog} {
             lappend opts -style $sname
         }
         if {$kind eq "radiobutton"} {
-            set val [expr {$text eq "" ? $i : $text}]
-            if {[t2u::dget $o checked 0]} {lappend pre "set choice [list $val]"}
-            lappend opts -variable choice -value [list $val]
+            set val [t2u::dget $o value [expr {$text eq "" ? $i : $text}]]
+            set var [t2u::dget $o variable choice]
+            if {[t2u::dget $o checked 0]} {lappend pre "set $var [list $val]"}
+            lappend opts -variable $var -value [list $val]
         }
         lappend lines {*}$pre [string trimright "$cmd $name [join $opts]"] {*}$after
         lappend packs $name $pk
@@ -553,14 +576,14 @@ namespace eval t2u::opts {
     # The kinds that take each option.
     variable takes {
         look *
-        show {entry spinbox}
+        show {entry spinbox combobox}
         width *
         from {scale spinbox}
         to {scale spinbox}
         step {scale spinbox}
         increment {spinbox}
         resolution {scale}
-        value {scale spinbox progressbar}
+        value {scale spinbox progressbar radiobutton}
         orient {scale progressbar separator}
         checked {checkbutton radiobutton}
         values {combobox listbox spinbox}
@@ -745,6 +768,9 @@ proc t2u::opts::listAt {toks lt i} {
         set l [lindex $lt $j]
         if {$t eq "\""} {set inq [expr {!$inq}]; incr j; continue}
         if {!$inq && $l in {, and or}} {
+            # A comma after the last item ends the list: "Red, Green and
+            # Blue, filled on open by loadItems".
+            if {$l eq "," && $last && $cur ne ""} break
             if {$l in {and or}} {set last 1}
             if {$cur ne ""} {lappend vals [t2u::joinText $cur]; set cur {}}
             incr j
@@ -968,6 +994,20 @@ proc t2u::opts::value {type toks lt i e} {
             set syn {hand hand2 pointer hand2 pointing hand2 hourglass watch busy watch
                 text xterm i-beam xterm ibeam xterm cross crosshair move fleur}
             if {[dict exists $syn $w]} {return [list 1 [dict get $syn $w]]}
+        }
+        string {
+            # Words in quotes, or one word.
+            if {$t eq "\""} {
+                set j [expr {$i + 1}]
+                while {$j < [llength $toks] && [lindex $toks $j] ne "\""} {incr j}
+                if {$j < [llength $toks] && $j > $i + 1} {
+                    return [list [expr {$j - $i + 1}] [t2u::joinText [lrange $toks $i+1 $j-1]]]
+                }
+                return ""
+            }
+            if {[regexp {^[A-Za-z][A-Za-z0-9_]*$} $t] && $w ni $stopWords && [t2u::kindOf $w] eq ""} {
+                return [list 1 $t]
+            }
         }
         image - variable - command - name {
             if {[regexp {^[A-Za-z_][A-Za-z0-9_.:]*$} $t] && $w ni $stopWords && [t2u::kindOf $w] eq ""} {

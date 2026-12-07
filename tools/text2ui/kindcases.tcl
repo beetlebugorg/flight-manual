@@ -175,4 +175,110 @@ set kindcases {
     {single: spinbox exportselection=0 selectbackground=green selectborderwidth=2 selectforeground=white} inputs
     {a spinbox with horizontal scroll command onScrollX}
     {single: spinbox xscrollcommand=onScrollX} inputs
+    {a checkbox Remember me that is checked, with the state variable remember}
+    {single: checkbutton text={Remember me} checked=1 variable=remember} choices
+    {a checkbox Subscribe with on value agreed and off value declined}
+    {single: checkbutton text=Subscribe offvalue=declined onvalue=agreed} choices
+    {a check box with no indicator and off relief raised}
+    {single: checkbutton indicatoron=0 offrelief=raised} choices
+    {a checkbox with check color green and the selected image tick}
+    {single: checkbutton selectcolor=green selectimage=tick} choices
+    {a checkbox with tristate image dash and tristate value mixed}
+    {single: checkbutton tristateimage=dash tristatevalue=mixed} choices
+    {a red checkbox Agree with hover color yellow and hover text color black}
+    {single: checkbutton text=Agree color=red activebackground=yellow activeforeground=black} choices
+    {a checkbox anchored west, left justified, with wrap length 200}
+    {single: checkbutton anchor=w justify=left wraplength=200} choices
+    {a checkbox with the bitmap info and a 2 pixel border}
+    {single: checkbutton bitmap=info borderwidth=2} choices
+    {a checkbox of class Toggle with the cursor hand2 that runs refresh}
+    {single: checkbutton class=Toggle command=refresh cursor=hand2} choices
+    {a checkbox with the image star, image on the left, disabled text color gray}
+    {single: checkbutton compound=left disabledforeground=gray image=star} choices
+    {a checkbox Dark mode in font Courier 14 with text color blue}
+    {single: checkbutton text={Dark mode} font={Courier 14} foreground=blue} choices
+    {a checkbox 2 lines tall with highlight color orange, highlight background gray, highlight thickness 1}
+    {single: checkbutton height=2 highlightbackground=gray highlightcolor=orange highlightthickness=1} choices
+    {a checkbox with relief groove and hover relief sunken}
+    {single: checkbutton overrelief=sunken relief=groove} choices
+    {a checkbox with padding 8, horizontal padding 10 and vertical padding 4}
+    {single: checkbutton padding=8 padx=10 pady=4} choices
+    {a disabled checkbox with ttk style Switch.TCheckbutton that is not focusable}
+    {single: checkbutton state=disabled style=Switch.TCheckbutton takefocus=0} choices
+    {a checkbox with text variable title, underline 0, 20 characters wide}
+    {single: checkbutton width=20 textvariable=title underline=0} choices
+    {a radio button Small with the radio value small and the selection variable size}
+    {single: radiobutton text=Small value=small variable=size} choices
+    {a selected radio button Large with its value large}
+    {single: radiobutton text=Large value=large checked=1} choices
+    {a radio button without an indicator, off relief flat, check color blue}
+    {single: radiobutton indicatoron=0 offrelief=flat selectcolor=blue} choices
+    {a radio button with the selected image tick, tristate image dash, tristate value partial}
+    {single: radiobutton selectimage=tick tristateimage=dash tristatevalue=partial} choices
+    {a blue radio button with hover color gray and hover text color white}
+    {single: radiobutton color=blue activebackground=gray activeforeground=white} choices
+    {a radio button anchored east, right justified, wrap length 150}
+    {single: radiobutton anchor=e justify=right wraplength=150} choices
+    {a radio button with the bitmap question, a 3 pixel border, of class Choice}
+    {single: radiobutton bitmap=question borderwidth=3 class=Choice} choices
+    {a radio button that calls onSave with the cursor watch}
+    {single: radiobutton command=onSave cursor=watch} choices
+    {a radio button with the image logo, image on the top, disabled text color gray}
+    {single: radiobutton compound=top disabledforeground=gray image=logo} choices
+    {a radio button in Helvetica 18 with text color red}
+    {single: radiobutton font={Helvetica 18} foreground=red} choices
+    {a radio button 3 lines tall with highlight color red, highlight background white, highlight thickness 2}
+    {single: radiobutton height=3 highlightbackground=white highlightcolor=red highlightthickness=2} choices
+    {a raised radio button with hover relief groove}
+    {single: radiobutton overrelief=groove relief=raised} choices
+    {a radio button with padding 4, horizontal padding 8, vertical padding 2}
+    {single: radiobutton padding=4 padx=8 pady=2} choices
+    {a disabled radio button in ttk style Big.TRadiobutton that takes focus}
+    {single: radiobutton state=disabled style=Big.TRadiobutton takefocus=1} choices
+    {a radio button with text variable message, underline 1, 12 characters wide}
+    {single: radiobutton width=12 textvariable=message underline=1} choices
+    {a dropdown with options Small, Medium and Large}
+    {single: combobox values={Small Medium Large}} choices
+    {a dropdown with the placeholder Pick one, 20 characters wide}
+    {single: combobox text={Pick one} width=20} choices
+    {a read only dropdown with the choices Red, Green and Blue, filled on open by loadItems}
+    {single: combobox values={Red Green Blue} state=readonly postcommand=loadItems} choices
+    {a combo box 5 lines tall, right justified, in Courier 14}
+    {single: combobox height=5 font={Courier 14} justify=right} choices
+    {a dropdown with a yellow background, blue text, and gray placeholder color}
+    {single: combobox color=yellow foreground=blue placeholderforeground=gray} choices
+    {a combobox of class Picker with a hand cursor, linked to the variable size}
+    {single: combobox class=Picker cursor=hand2 textvariable=size} choices
+    {a dropdown that validates on key, validated by checkInput, invalid command beep}
+    {single: combobox invalidcommand=beep validate=key validatecommand=checkInput} choices
+    {a dropdown masked with *, that does not export the selection, not focusable}
+    {single: combobox show=* exportselection=0 takefocus=0} choices
+    {a dropdown in ttk style Big.TCombobox with horizontal scroll command hscroll}
+    {single: combobox style=Big.TCombobox xscrollcommand=hscroll} choices
+    {a listbox with items Apple, Banana and Cherry, multiple selection}
+    {single: listbox values={Apple Banana Cherry} selectmode=multiple} choices
+    {a list box with active style dotbox and the empty text "No items"}
+    {single: listbox activestyle=dotbox emptytext={No items}} choices
+    {a listbox 8 lines tall and 30 characters wide, list variable fruits}
+    {single: listbox width=30 height=8 listvariable=fruits} choices
+    {a listbox with selection color blue, selected text color white, selection border 1}
+    {single: listbox selectbackground=blue selectborderwidth=1 selectforeground=white} choices
+    {a listbox with a gray background, black text, sunken relief, and a 2 pixel border}
+    {single: listbox color=gray borderwidth=2 foreground=black relief=sunken} choices
+    {a listbox with focus highlight color orange, highlight background gray, highlight thickness 2}
+    {single: listbox highlightbackground=gray highlightcolor=orange highlightthickness=2} choices
+    {a disabled listbox with disabled text color gray in Helvetica 18}
+    {single: listbox state=disabled disabledforeground=gray font={Helvetica 18}} choices
+    {a right justified listbox with a watch cursor that sets the grid}
+    {single: listbox cursor=watch justify=right setgrid=1} choices
+    {a listbox that does not export the selection, not focusable, with vertical scroll command vscroll and x scroll command hscroll}
+    {single: listbox exportselection=0 takefocus=0 xscrollcommand=hscroll yscrollcommand=vscroll} choices
+    {a checkbox I agree above a Continue button}
+    {col: checkbutton text={I agree} | button text=Continue} choices
+    {a dropdown with options Low and High next to a Go button}
+    {row: combobox values={Low High} | button text=Go} choices
+    {a label Fruits above a listbox with items Apple and Pear}
+    {col: label text=Fruits | listbox values={Apple Pear}} choices
+    {two radio buttons: Yes and No}
+    {col: radiobutton text=Yes | radiobutton text=No} choices
 }

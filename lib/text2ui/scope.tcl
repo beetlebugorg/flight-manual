@@ -28,20 +28,31 @@ namespace eval t2u::scope {
         fields field textboxes textbox inputs input checkboxes checkbox
         checkbuttons checkbutton radios radio radiobuttons radiobutton
         sliders slider scales scale spinboxes spinbox spinners spinner
-        textareas textarea
+        textareas textarea dropdowns dropdown comboboxes combobox
+        listboxes listbox
     }
     variable things {
-        form forms page pages menu menus table tables dropdown dropdowns
+        form forms page pages menu menus table tables
         list lists tab tabs dialog dialogs toolbar toolbars image images
         picture pictures icon icons chart charts graph graphs tree trees
-        combobox listbox canvas scrollbar progressbar
+        canvas scrollbar progressbar
         navbar sidebar card cards grid modal popup
     }
     variable names {
         button buttons label labels entry {text fields} checkbutton checkboxes
         radiobutton {radio buttons} scale sliders text {text areas}
-        spinbox spinboxes
+        spinbox spinboxes combobox dropdowns listbox listboxes
     }
+}
+
+# Whether the word i of LOW is in a kind phrase of two words.
+proc t2u::scope::inKind {low i} {
+    foreach {k ws} $::t2u::kindWords {
+        foreach p $ws {
+            if {[llength $p] == 2 && ($p eq [lrange $low $i-1 $i] || $p eq [lrange $low $i $i+1])} {return 1}
+        }
+    }
+    return 0
 }
 
 proc t2u::scope::check {text} {
@@ -60,6 +71,11 @@ proc t2u::scope::check {text} {
         set w [lindex $low $i]
         # A count before a plural kind word, with up to two words between.
         if {[dict exists $counts $w]} {
+            # A count of items with no names: "a dropdown with three
+            # colors". The program has no words for the items.
+            if {[lindex $low $i+1] in {options items choices values entries colors colours sizes}} {
+                return [list out "Name each item of the list, as in \"a dropdown with Red, Green and Blue\"." ""]
+            }
             for {set j [expr {$i + 1}]} {$j < min($n, $i + 4)} {incr j} {
                 set k [lindex $low $j]
                 if {![dict exists $plurals $k] || [string index $k end] ne "s"} continue
@@ -83,10 +99,11 @@ proc t2u::scope::check {text} {
                 return [list twin [string trim $req] $row]
             }
         }
-        if {$w in $things} {
+        # A word of a kind phrase is not a thing: "a dropdown list".
+        if {$w in $things && ![inKind $low $i]} {
             set art [expr {[lindex $low $i-1] in {a an the some} || [lindex $low $i-2] in {a an the some}}]
             if {!$kinds || $art} {
-                return [list out "I can make buttons, labels, text fields, text areas, spinboxes, checkboxes, radio buttons, and sliders. A $w is not supported yet." ""]
+                return [list out "I can make buttons, labels, text fields, text areas, spinboxes, checkboxes, radio buttons, dropdowns, listboxes, and sliders. A $w is not supported yet." ""]
             }
         }
     }

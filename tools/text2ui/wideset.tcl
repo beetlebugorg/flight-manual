@@ -205,4 +205,104 @@ set wideset {
     {col: entry text=Feedback color=red size=small | label text=Proceed color=green} inputs
     {make a window with the number field in a brown color saying Black box with value 10. put some text Favorites on top of it}
     {col: label text=Favorites | spinbox text={Black box} color=brown value=10} inputs
+    {draw the combobox with text "Enable" with choices Red, Green and Blue belwo button saying Launch that has delay before repeat 500}
+    {col: button text=Launch repeatdelay=500 | combobox text=Enable values={Red Green Blue}} choices
+    {make a window with a purple coloured pushbutton with caption Score, not clickable with hover foreground red under a check box with text Small that is disabled}
+    {col: checkbutton text=Small state=disabled | button text=Score color=purple state=disabled activeforeground=red} choices
+    {a blue coloured scrolling list saying Open file with values Red, Green and Blue}
+    {single: listbox text={Open file} color=blue values={Red Green Blue}} choices
+    {show a pinok coloured listbox with Duplicate written on it with values Small, Medium and Large above a bolded select box labeled Hello! and not enabled with options Small, Medium and Large}
+    {col: listbox text=Duplicate color=pink values={Small Medium Large} | combobox text=Hello! weight=bold values={Small Medium Large} state=disabled} choices
+    {let me have a dropdown with Draft written on it on the left of the scale with the label Small}
+    {row: combobox text=Draft | scale text=Small} choices
+    {show one wide password textbox with Import in it painted blue and a bolded drop down that is giant that has validates on key with post command refreshChoices with values Small, Medium and Large under}
+    {col: entry text=Import color=blue show=* width=30 | combobox size=large weight=bold values={Small Medium Large} postcommand=refreshChoices validate=key} choices
+    {i want tick box which says "Your name" that is inactive with a range slider with the title Count left of it}
+    {row: scale text=Count | checkbutton text={Your name} state=disabled} choices
+    {give me a check box, orange Exit and at its left the caption Join now}
+    {row: label text={Join now} | checkbutton text=Exit color=orange} choices
+    {show me the btn reading "Show more" with image on the none. also pink coloured checkbox labelled "Get started" width 15 under}
+    {col: button text={Show more} compound=none | checkbutton text={Get started} color=pink width=15} choices
+    {build a yellow colored number field in bold that shows "Zoom" with set to state disabled step 2 and alongside a yellow colored listbox displaying Temperature that is disabled with values Red, Green and Blue}
+    {row: spinbox text=Zoom color=yellow weight=bold increment=2 state=disabled | listbox text=Temperature color=yellow values={Red Green Blue} state=disabled} choices
+    {can you makse a combo box with Export written on it that is 40 wide, push button saying "Disable" with hover foreground white on top}
+    {col: button text=Disable activeforeground=white | combobox text=Export width=40} choices
+    {generate a big select box showing Sync with values Small, Medium and Large on the right of a range slider labelled Zoom and make it tiny heavy text}
+    {row: scale text=Zoom size=small weight=bold | combobox text=Sync size=large values={Small Medium Large}} choices
+    {i'd like a cyan colored check box in a tiny size with the title Rename, disabled over a choice box in grene labelled Ahoy, disabled with choices Small, Medium and Large}
+    {col: checkbutton text=Rename color=teal size=small state=disabled | combobox text=Ahoy color=green values={Small Medium Large} state=disabled} choices
+    {large combobox showing Proceed. put the caption baz in a black color on the left please}
+    {row: label text=baz color=black | combobox text=Proceed size=large} choices
+    {make me one listbox that has "Check out" on it painted orange with values Small, Medium and Large please}
+    {single: listbox text={Check out} color=orange values={Small Medium Large}} choices
+    {add a grayed out green color list box that has Export on it then text saying Exit below that}
+    {col: listbox text=Export color=green state=disabled | label text=Exit} choices
+    {generate a bolded listbox colored pink titled "Count" with options Red, Green and Blue. also the phrase Hello! in violet at the bottom}
+    {col: listbox text=Count color=pink weight=bold values={Red Green Blue} | label text=Hello! color=purple} choices
+    {let me have a listbox labelled "Accept?" above a button which says Score}
+    {col: listbox text=Accept? | button text=Score} choices
+    {create a password field with Keep me posted written on it in a gray color and also a brown color checkbox that has Sync on it below it}
+    {col: entry text={Keep me posted} color=gray show=* | checkbutton text=Sync color=brown} choices
+    {make a window with a button labelled Rename and put an option button with Check out in it make it pink with showing the variable status left of it}
+    {row: radiobutton text={Check out} color=pink textvariable=status | button text=Rename} choices
+    {draw a radio button named "Exit" plus the caption "Accept?" at the bottom}
+    {col: radiobutton text=Exit | label text=Accept?} choices
+    {i want to see a slider with the title "Duplicate". also a radioburtton with the text Finish to the right of it}
+    {row: scale text=Duplicate | radiobutton text=Finish} choices
+    {create a radio showing "Volume2" and make it large}
+    {single: radiobutton text=Volume2 size=large} choices
+    {make me textbox called "Draft" and to its right one big dropdown list with the text Score with values Low and High please}
+    {row: entry text=Draft | combobox text=Score size=large values={Low High}} choices
+    {listbox displaying Recent with a violet background, width 30}
+    {single: listbox text=Recent color=purple width=30} choices
+    {can you makne a checkbox. right under it, text saying Archive}
+    {col: checkbutton | label text=Archive} choices
+    {create the disabled spinner with the label Draft with teal color and justify right, one big option button bold text with foobar written on it that has built-in bitmap warning below that}
+    {col: spinbox text=Draft color=teal state=disabled justify=right | radiobutton text=foobar size=large weight=bold bitmap=warning} choices
+    {build a disabled checkbutton that reads "Tiny" make it brown aliongside bolded button with text Proceed that has a width of 8}
+    {row: checkbutton text=Tiny color=brown state=disabled | button text=Proceed weight=bold width=8} choices
+    {let me have one large bright cyan textbox with text Archive just below a dropdown labelled zork painted brown with choices Low and High}
+    {col: combobox text=zork color=brown values={Low High} | entry text=Archive color=teal size=large} choices
+    {generate a tick box labeled "Duplicate". on its let, the text "Orders"}
+    {row: label text=Orders | checkbutton text=Duplicate} choices
+    {make me one grey color combobox labeled Zoom with values Small, Medium and Large please}
+    {single: combobox text=Zoom color=gray values={Small Medium Large}} choices
+    {place a button with caption Finish painted red on top of a checkbox}
+    {col: button text=Finish color=red | checkbutton} choices
+    {render a dropdown that is crimson named Green light. also one pushbutton colored pink with caption "Orders" on the left}
+    {row: button text=Orders color=pink | combobox text={Green light} color=red} choices
+    {create a radio button which says zork that has alignment center, a width of 12. also the range slider named Toggle and cursor shape xterm below that}
+    {col: radiobutton text=zork width=12 justify=center | scale text=Toggle cursor=xterm} choices
+    {place scorlling list bolded text with the text qux with options Red, Green and Blue. also a dropdown colored cyan saying Accept? on top of that}
+    {col: combobox text=Accept? color=teal | listbox text=qux weight=bold values={Red Green Blue}} choices
+    {i want a green color option button marked Get started. also some text Enable on its left}
+    {row: label text=Enable | radiobutton text={Get started} color=green} choices
+    {can you make the choice box Finish that has validation on all and a width of 10 with choices Low and High}
+    {single: combobox text=Finish width=10 values={Low High} validate=all} choices
+    {we need the choice box "Connect" with choices Small, Medium and Large. put the captioin Launch under it}
+    {col: combobox text=Connect values={Small Medium Large} | label text=Launch} choices
+    {could you create the check box with Count on it. also a checkbox that has "Exit" on it over it}
+    {col: checkbutton text=Exit | checkbutton text=Count} choices
+    {render the words Finish in white. add one pink coloure radio with the title qux left of that}
+    {row: radiobutton text=qux color=pink | label text=Finish color=white} choices
+    {place a scrolling list that reads Open file in the color crimson with options Red, Green and Blue right of text field reading Proceed}
+    {row: entry text=Proceed | listbox text={Open file} color=red values={Red Green Blue}} choices
+    {give me one white coloured choice box saying Score and make it tiny with values Red, Green and Blue on top of spinner with the title Greeting in increments of 2 with default 7}
+    {col: combobox text=Score color=white size=small values={Red Green Blue} | spinbox text=Greeting increment=2 value=7} choices
+    {create a heavy drop down with Export on it with choices Small, Medium and Large. add Zoom beneath it}
+    {col: combobox text=Export weight=bold values={Small Medium Large} | label text=Zoom} choices
+    {place the caption Recent colored gray. under, one checkbutton with bold text called "foobar"}
+    {col: label text=Recent color=gray | checkbutton text=foobar weight=bold} choices
+    {a purple colored select box that reads Ahoy and of class Tool}
+    {single: combobox text=Ahoy color=purple class=Tool} choices
+    {give me a classic checkbox with the words Hello! on top of a poush button that is small that shows Volume2 and underline at 1}
+    {col: checkbutton text=Hello! look=classic | button text=Volume2 size=small underline=1} choices
+    {we need one gray color button with Count in it on top of a purple coloured listbox giant size Small and not enabled with options Small, Medium and Large}
+    {col: button text=Count color=gray | listbox text=Small color=purple size=large values={Small Medium Large} state=disabled} choices
+    {make a window with one bright teal scrolling list labelled "Get started" with values Low and High just below a small scrolling list with Green light in it}
+    {col: listbox text={Green light} size=small | listbox text={Get started} color=teal values={Low High}} choices
+    {we need a button named "Duplicate", left of it the purple color radio marked "Hello!" with image when checked tick with horizontal pad 4}
+    {row: radiobutton text=Hello! color=purple padx=4 selectimage=tick | button text=Duplicate} choices
+    {i want to see one radio button and make it crimson}
+    {single: radiobutton color=red} choices
 }

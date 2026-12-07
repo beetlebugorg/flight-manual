@@ -10,7 +10,7 @@ The output is one widget, or two widgets and one relation between them. There ar
 
 | Slot | Values |
 |---|---|
-| kind | `button`, `label`, `entry`, `text` (a text area), `spinbox`, `checkbutton`, `radiobutton`, `scale` |
+| kind | `button`, `label`, `entry`, `text` (a text area), `spinbox`, `checkbutton`, `radiobutton`, `combobox` (a dropdown), `listbox`, `scale` |
 | text | Words copied from the request |
 | color | `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `gray`, `black`, `white`, `brown` |
 | size | `small`, `normal`, `large` |
@@ -45,8 +45,12 @@ The page shows a chip for each run of words: the word and its role ("blue: color
 | entry | `ttk::entry`, `entry` | 35 of 35 |
 | text | `text` | 41 of 41 |
 | spinbox | `ttk::spinbox`, `spinbox` | 49 of 49 |
+| checkbutton | `ttk::checkbutton`, `checkbutton` | 41 of 41 |
+| radiobutton | `ttk::radiobutton`, `radiobutton` | 40 of 40 |
+| combobox | `ttk::combobox` | 22 of 22 |
+| listbox | `listbox` | 26 of 26 |
 
-An option of one command can have its own entry in `optspec.tcl`: `spinbox/wrap` is a boolean (the spinbox wraps at the ends), and `wrap` of a text is a mode (`word`, `char`, `none`). Before an option goes to a widget, its value must fit the type of the option of that kind. The code gives an option only to a command that has it: a classic spinbox has no `-show`.
+An option of one command can have its own entry in `optspec.tcl`: `spinbox/wrap` is a boolean (the spinbox wraps at the ends), and `wrap` of a text is a mode (`word`, `char`, `none`). `radiobutton/value` is a word (`value=small`), and the `value` of a spinbox is a number. Before an option goes to a widget, its value must fit the type of the option of that kind. The code gives an option only to a command that has it: a classic spinbox has no `-show`.
 
 ## The program
 
@@ -60,7 +64,7 @@ label .w2 -text foobar
 pack .w1 .w2 -side top -padx 8 -pady 4
 ```
 
-An `entry` gets its text with `insert`, and a `scale` gets it as `-label`. A size or a weight gives `-font {TkDefaultFont PX ?bold?}` with 10, 13, or 20 pixels.
+An `entry` gets its text with `insert`, and a `scale` gets it as `-label`. A dropdown gets its text as `-placeholder`, and a listbox gets a label next to it. The items of a dropdown go in `-values`, and the items of a listbox go in with `insert`. A count of items with no names ("a dropdown with three colors") gives no program and a message. A size or a weight gives `-font {TkDefaultFont PX ?bold?}` with 10, 13, or 20 pixels.
 
 The result of a request is JSON:
 
@@ -259,6 +263,22 @@ With the model S5 (no new train run: the model does not read the option words, a
 The fresh group `inputs` has the step of a number field: its gold went from `step=N` to the names of Tk, `increment=N` for a spinbox and `resolution=N` for a slider.
 
 The strip takes about 1 ms for each request.
+
+### Results of the choices
+
+The group `choices` has the check box, the radio button, the dropdown (`ttk::combobox`), and the listbox, with the model S5 (no new train run). The sets are of the same kinds as above: 53 cases in `kindcases.tcl`, 50 held-out requests in `wideset.tcl` (`wideset -groups choices`), and the 25 requests of the group `choices` in `freshwide.tcl`, which the tuning did not read.
+
+| Set | Before | With the choices |
+|---|---|---|
+| Held out (200) | 190 | 190 |
+| Fresh (100) | 91 | 91 |
+| Fresh 2 (100) | 87 | 87 |
+| Cases (25) | 21 | 21 |
+| Choice cases (53) | - | 53 |
+| Choice held out (50) | - | 43 |
+| Choice fresh (25) | 14 | 16 |
+
+Each program of the choice cases and the choice held-out requests runs in ztk with no error.
 
 ## The live view
 

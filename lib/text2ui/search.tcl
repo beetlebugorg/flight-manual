@@ -84,7 +84,7 @@ proc t2u::search::content {w} {
     set l [string tolower $w]
     if {[t2u::colorOf $l] ne "" || [t2u::sizeOf $l] ne "" || [t2u::weightOf $l] ne ""} {return 1}
     expr {$l in {button btn pushbutton checkbox checkbutton radiobutton radio slider scale entry textbox
-        textarea spinbox spinner stepper}}
+        textarea spinbox spinner stepper combobox dropdown listbox}}
 }
 
 proc t2u::search::kindToken {w} {
