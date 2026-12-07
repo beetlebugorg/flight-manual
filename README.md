@@ -4,7 +4,7 @@ Flight Manual makes a docs site from one folder of Markdown files. It is a progr
 
 ## What it makes
 
-Version 1.0.0-alpha.2 makes a static site:
+Version 1.0.0-alpha.3 makes a static site:
 
 - a page for each Markdown file, with a menu in groups, a table of contents, and the links to the previous and the next page;
 - the highlight of code in Tcl, the shell, Zig, and JSON, the admonitions of GitHub, and tables;
@@ -36,7 +36,7 @@ flight-manual version
 
 ## Install
 
-The current version is 1.0.0-alpha.2, an alpha. Install it with `brew install beetlebugorg/tap/flight-manual`, or download the archive of your platform (Linux or macOS, on x86_64 or arm64) from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.2), and run the program `flight-manual` in it: one file with the Tcl runtime in it. [Install](docs/install.md) has the steps.
+The current version is 1.0.0-alpha.3, an alpha. Install it with `brew install beetlebugorg/tap/flight-manual`, or download the archive of your platform (Linux or macOS, on x86_64 or arm64) from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.3), and run the program `flight-manual` in it: one file with the Tcl runtime in it. [Install](docs/install.md) has the steps.
 
 ## GitHub Action
 
@@ -44,7 +44,7 @@ The action of this repository builds a site in a workflow of GitHub Actions. It 
 
 ```yaml
       - uses: actions/checkout@v5
-      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.2
+      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.3
         with:
           args: -strict
       - uses: actions/upload-pages-artifact@v3
