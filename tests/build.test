@@ -284,6 +284,17 @@ test build-16c {the hook page of a plugin changes the whole HTML of each page} -
         [regexp -inline {<p class="end">[^<]*</p></body>} [fake::out $r two/index.html]]
 } -result {{{<p class="end"></p></body>}} {{<p class="end">two/</p></body>}}}
 
+test build-16d {the hook page of a plugin changes the search page too} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        p.tcl {
+            proc page {page html} { string map [list </body> "<p class=\"end\">[dict get $page page]</p></body>"] $html }
+        }
+    }
+    set r [fake::build "$site\nplugins p.tcl\nsearch 1"]
+    regexp -inline {<p class="end">[^<]*</p></body>} [fake::out $r search/index.html]
+} -result {{<p class="end">search/</p></body>}}
+
 test build-17 {a plugin with allow file reads the files, and an error of a hook names the plugin} -body {
     fake::site {
         docs/index.md "# Pad\n"
