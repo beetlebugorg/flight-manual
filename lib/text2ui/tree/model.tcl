@@ -104,7 +104,7 @@ proc t2t::model::features {toks V} {
 # ---------------------------------------------------------------------
 # The parameters
 
-proc t2t::model::init {V d h a seed} {
+proc t2t::model::create {V d h a seed} {
     variable K
     set p [dict create]
     dict set p E [mul [randn [list $V $d] -seed $seed] 0.1]
@@ -134,6 +134,7 @@ proc t2t::model::paramCount {m} {
 # A batch
 
 # reqs: a list of dicts with toks, and for training tags and parents.
+# A request can have its feature ids in feats (from features).
 proc t2t::model::batch {m reqs {train 1}} {
     variable tagIndex
     set V [dict get $m V]
@@ -158,7 +159,11 @@ proc t2t::model::batch {m reqs {train 1}} {
     foreach q $reqs {
         set toks [dict get $q toks]
         lappend starts $row
-        set feats [features $toks $V]
+        if {[dict exists $q feats]} {
+            set feats [dict get $q feats]
+        } else {
+            set feats [features $toks $V]
+        }
         set root $row
         set i 0
         foreach f $feats {
@@ -274,7 +279,7 @@ proc t2t::model::predict {m reqs} {
         set first [expr {$start + 1}]
         set last [expr {$start + $len - 1}]
         set tags [tolist [rows $Pt $first $last]]
-        set pr [slice [rows $Pp $first $last] {} [list $start [expr {$start + $len}]]]
+        set pr [slice [rows $Pp $first $last] * [list $start [expr {$start + $len - 1}]]]
         lappend out [dict create tags $tags parents [tolist $pr]]
     }
     return $out

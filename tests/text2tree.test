@@ -130,8 +130,8 @@ test text2tree-13 {the shape of a tree has no text} -body {
 } -result {window {tabs {tab {form combobox spinbox}} tab}}
 
 # The generator (lib/text2ui/tree/gen.tcl), the hand set, and the ztk set.
-foreach f {read options gen} {source [file join [file dirname [info script]] .. lib text2ui tree $f.tcl]}
-foreach f {hand ztkset} {source [file join [file dirname [info script]] text2tree-$f.tcl]}
+foreach f {read options gen score decode} {source [file join [file dirname [info script]] .. lib text2ui tree $f.tcl]}
+foreach f {hand ztkset apps} {source [file join [file dirname [info script]] text2tree-$f.tcl]}
 
 test text2tree-14 {the tokens split marks and slashes and keep marks inside a word} -body {
     t2t::tokens {Sign in / Cancel buttons, play/pause, "v2.0" (mm) Wi-Fi?}
@@ -190,3 +190,66 @@ test text2tree-20 {the ztk set has six windows with three requests each} -body {
     }
     set out
 } -result {1 3 1 3 1 3 1 3 1 3 1 3}
+
+# The eval apps (tests/text2tree-apps.tcl) and the scores.
+proc t2tAppTexts {spec} {
+    set out {}
+    foreach n $spec {
+        set i 1
+        while {$i < [llength $n] && [string index [lindex $n $i] 0] eq "-"} {
+            if {[lindex $n $i] eq "-t"} {lappend out {*}[lindex $n $i+1]}
+            incr i 2
+        }
+        lappend out {*}[t2tAppTexts [lrange $n $i end]]
+    }
+    return $out
+}
+
+test text2tree-21 {each eval app and panel builds and parses back} -body {
+    set out {}
+    foreach {name prompt spec panels} $t2t::apps {
+        set bad 0
+        set specs [list $spec]
+        foreach {pn pp ps} $panels {lappend specs $ps}
+        foreach s $specs {
+            set g [t2t::hand::gold $s]
+            if {[t2t::parse [t2t::emit $g]] ne $g} {incr bad}
+        }
+        lappend out $name [expr {[llength $panels] / 3}] $bad
+    }
+    set out
+} -result {dark-alley 6 0 vector 4 0 spreadsheet 4 0 file-manager 5 0 mail-reader 5 0 settings-dialog 5 0}
+
+test text2tree-22 {the generator has no sentence of a held-out prompt, and only these common words of their texts} -body {
+    set fh [open [file join [file dirname [info script]] .. lib text2ui tree gen.tcl]]
+    set src [string tolower [read $fh]]
+    close $fh
+    set pool {}
+    dict for {p list} $t2t::gen::pools {foreach t $list {dict set pool [string tolower $t] 1}}
+    set shared {}
+    foreach {name prompt spec panels} $t2t::apps {
+        if {$name ni {vector spreadsheet}} continue
+        set prompts [list $prompt]
+        set specs [list $spec]
+        foreach {pn pp ps} $panels {lappend prompts $pp; lappend specs $ps}
+        foreach p $prompts {
+            foreach sentence [split [string tolower $p] .] {
+                set sentence [string trim $sentence]
+                if {[string length $sentence] > 20 && [string first $sentence $src] >= 0} {dict set shared $sentence 1}
+            }
+        }
+        foreach s $specs {
+            foreach t [t2tAppTexts $s] {
+                if {[dict exists $pool [string tolower $t]]} {dict set shared $t 1}
+            }
+        }
+    }
+    lsort [dict keys $shared]
+} -result {Copy Delete Edit File Format General Opacity Paste Properties Redo Save Status Undo Width}
+
+test text2tree-23 {the scores of an answer} -body {
+    set gold {window {toolbar {button -t Open} {button -t Save -o {-state disabled}}} {text -place fill}}
+    list [t2t::score::one $gold $gold] \
+        [t2t::score::one {window {toolbar {button -t Open} {button -t Save}} {text -place fill}} $gold] \
+        [t2t::score::one {window {button -t Open}} $gold] [t2t::score::one "" $gold]
+} -result {{full 1 structure 1.0 options 1.0} {full 1 structure 1.0 options 0.0} {full 0 structure 0.28571428571428575 options 0.0} {full 0 structure 0.0 options 0.0}}

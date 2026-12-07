@@ -8,7 +8,7 @@
 # The gold of a request is the spec of the things that it asks for, and
 # the tree is the build of that spec (t2t::build), so the layout rules
 # of the grammar give the frames. A spec is a list of nodes:
-#   KIND ?-t TEXTS? ?-n COUNT? ?-p PLACE? ?CHILD ...?
+#   KIND ?-t TEXTS? ?-n COUNT? ?-p PLACE? ?-o OPTIONS? ?CHILD ...?
 # TEXTS is a list (one node for each text), PLACE a list of place words
 # (left right top bottom fill center). A top node "window -t TITLE"
 # gives the title of the window, and its children are the top nodes.
@@ -22,13 +22,13 @@ proc t2t::hand::node {spec} {
     set kind [lindex $spec 0]
     set opts {}
     set i 1
-    while {$i < [llength $spec] && [lindex $spec $i] in {-t -n -p}} {
+    while {$i < [llength $spec] && [lindex $spec $i] in {-t -n -p -o}} {
         dict set opts [lindex $spec $i] [lindex $spec [expr {$i+1}]]
         incr i 2
     }
     set kids [lmap c [lrange $spec $i end] {node $c}]
     t2t::gen::node $kind -t [t2t::dget $opts -t {}] -n [t2t::dget $opts -n {}] \
-        -p [t2t::dget $opts -p {}] -k $kids
+        -p [t2t::dget $opts -p {}] -o [t2t::dget $opts -o {}] -k $kids
 }
 proc t2t::hand::gold {spec} {
     if {$spec eq "none"} {return none}
