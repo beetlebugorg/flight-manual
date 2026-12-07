@@ -14,7 +14,7 @@ namespace eval fm::cli {
     namespace export parse usage
     # The version of the program: the one place of the version. A tag
     # vVERSION runs .github/workflows/release.yml.
-    variable version 1.0.0-alpha.2
+    variable version 1.0.0-alpha.3
 }
 
 proc fm::cli::usage {} {

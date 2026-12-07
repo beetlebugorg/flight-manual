@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## v1.0.0-alpha.3
+
+The third alpha. The top bar has the search field in the center, the links of the site in a sub-bar, and the GitHub mark.
 
 - The slot `{{repo}}`: the GitHub mark as a link to the key `repo` of the site, with the name "GitHub", when `repo` is a repository on github.com. Each built-in style has it at the right of the top bar. The header of the site kit has it between the site flip and the theme button, in place of the text link GitHub of the sub-bar. A plugin gets the same link with `fm::repolink`.
 - The name of the site in the top bar keeps its descenders. Its line was the height of the font, and the clip of a long name cut the bottom of g, j, p, q, and y. `tests/browser.mjs -bar` checks that the text box of the brand is inside each box that clips it.
