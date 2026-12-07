@@ -7,7 +7,7 @@ Flight Manual builds the docs site of ztcl: the pages that `tools/build-docs.py`
 | `site.fm` | The site file: the title, the URL, the repository, the assets, and the plugin. |
 | `pages.fm` | The list of pages and the groups of the menu, from the list `PAGES` of `build-docs.py`. |
 | `style/page.html`, `style/head.html` | The page template of the ztcl site. The style sheets are the files of `docs/site/` of ztcl. |
-| `ztcl.tcl` | The plugin: the lessons, the pages of the reference, the live examples, the shell of a page and of the course, the helpers, the Run links, the first link of a command in a lesson, and the redirects of old page paths. |
+| `ztcl.tcl` | The plugin: the lessons, the pages of the reference, the live examples, the shell of a page and of the course, the helpers, the Run links, the first link of a command in a lesson, the redirects of old page paths, and the links of the sub-bar from `docs/site/kit/links.tsv` of ztcl, a file that ztk also has. |
 | `prepare.sh` | Writes the JSON files of the reference with `tools/refdoc.tcl` of ztcl. The plugin reads them, so Flight Manual needs no `exec`. |
 
 ## Build it

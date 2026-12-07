@@ -815,22 +815,46 @@ proc z::files {} {
 # replaces <header class="bb-top" data-current="NAME"></header>, with the
 # link NAME of the site marked.
 proc z::kitpages {} {
-    set out [list docs/site/index.html index.html docs/site/try/index.html try/index.html]
+    set out [list docs/site/index.html index.html]
+    # try/ is the old shell page. In a newer ztcl it sends the reader to
+    # playground/.
+    if {[fm::kind docs/site/try/index.html] eq "file"} { lappend out docs/site/try/index.html try/index.html }
     foreach f [fm::files docs/site/playground] {
         if {[string match *.html $f]} { lappend out $f playground/[lindex [split $f /] end] }
     }
     return $out
 }
 
-# The header of the kit, with the search field of the docs pages in the
-# center of the top bar.
-proc z::kitheader {root current} {
+# The links of the sub-bar, with the link CURRENT marked. The order is
+# in docs/site/kit/links.tsv of ztcl, and ztk has the same file: each
+# line has a name, the path in the ztcl site, the path in the ztk site,
+# and the attributes of the link. A path "-" is a link of the other site
+# only. A ztcl checkout with no such file has the old links.
+proc z::links {root current} {
+    set rows {}
+    if {[fm::kind docs/site/kit/links.tsv] eq "file"} {
+        foreach line [split [fm::read docs/site/kit/links.tsv] \n] {
+            if {$line eq "" || [string match #* $line]} continue
+            lassign [split $line \t] name href - attr
+            if {$href ne "-"} { lappend rows $href $name $attr }
+        }
+    } else {
+        set rows {try/ Shell {} playground/ Playground {} reference/ Reference {title="Command reference"} overview/ Docs {class="bb-keep"}}
+    }
     set links {}
-    foreach {href name attr} {try/ Shell {} playground/ Playground {} reference/ Reference { title="Command reference"} overview/ Docs { class="bb-keep"}} {
+    foreach {href name attr} $rows {
         if {![string match https:* $href]} { set href $root$href }
+        if {$attr ne ""} { set attr " $attr" }
         set mark [expr {$name eq $current ? { aria-current="page"} : ""}]
         append links "<a href=\"$href\"$attr$mark>$name</a>"
     }
+    return $links
+}
+
+# The header of the kit, with the search field of the docs pages in the
+# center of the top bar.
+proc z::kitheader {root current} {
+    set links [links $root $current]
     set here {href="https://beetlebug.org/ztcl/"}
     set t [string trim [fm::read docs/site/kit/bb-header.html]]
     # The kit has a short menu with {{SELF}}, the link of the site, and
@@ -868,13 +892,16 @@ proc z::kitpage {src path} {
     return $text
 }
 
-# The header of page.html marks the link Docs. A page of the command
-# reference marks the link Reference, as tools/build-docs.py of ztcl did.
+# The sub-bar of page.html gets the links of z::links. A page of the
+# command reference marks the link Reference, and each other page marks
+# the link Docs, as tools/build-docs.py of ztcl did.
 proc z::page {page html} {
-    if {![string match reference/* [dict get $page page]]} { return $html }
-    string map [list \
-        { title="Command reference">Reference</a>} { title="Command reference" aria-current="page">Reference</a>} \
-        { class="bb-keep" aria-current="page">Docs</a>} { class="bb-keep">Docs</a>}] $html
+    set root [string repeat ../ [regexp -all / [dict get $page page]]]
+    set cur [expr {[string match reference/* [dict get $page page]] ? "Reference" : "Docs"}]
+    if {[regexp -indices {<nav class="bb-links" aria-label="Site">(.*?)</nav>} $html - in]} {
+        set html [string replace $html {*}$in [links $root $cur]]
+    }
+    return $html
 }
 
 # The hooks of Flight Manual.
