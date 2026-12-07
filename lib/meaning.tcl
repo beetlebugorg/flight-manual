@@ -547,7 +547,9 @@ proc fm::meaning::pairs {d docs o} {
         if {$kind eq "html"} {
             regsub -all {</(?:p|li|h[1-6]|td|th|dd|dt|blockquote|summary)>} $text "\x01" t
             foreach c [split $t \x01] {
-                if {[regexp {<pre[^>]*>(.*)} $c -> code]} {
+                # No capture group: see fm::search::code.
+                if {[regexp -indices {<pre[^>]*>} $c m]} {
+                    set code [string range $c [expr {[lindex $m 1] + 1}] end]
                     regsub -all {<[^>]*>} $code "" code
                     lappend out {*}[commented [unhtml $code] $cmds]
                     continue
