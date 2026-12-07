@@ -21,7 +21,7 @@ set t2u::options {
         compound {type enum default none values {left right top bottom center none} phrases {compound {image on the} {icon on the} {image placed}} chip {image place}}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
         default {type enum default disabled values {active normal disabled} phrases {{default state} {default ring}} adj {{default} active} chip {default ring}}
-        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
+        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{disabled text} {text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
         font {type font default TkDefaultFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
         foreground {type color default #000000 values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
         height {type int default 0 values {2 3 4 5} phrases {{height of} {rows} height {a height of}} post {{lines tall} {lines high} {rows tall}} chip height}
@@ -36,7 +36,7 @@ set t2u::options {
         relief {type relief default flat values {raised sunken groove ridge solid flat} phrases {{border relief} {relief style} {a border style of} relief {border style} {a relief of}} adj {flat flat raised raised sunken sunken grooved groove ridged ridge} post {relief border {border style}} chip relief}
         repeatdelay {type ms default 0 values {300 400 500 600} phrases {{auto-repeat delay} {repeat starts after} {delay before repeat} {repeat delay} {auto repeat delay} {repeat after}} chip {repeat delay}}
         repeatinterval {type ms default 0 values {50 100 200} phrases {{repeats every} {auto-repeat interval} {auto-repeat every} {repeat interval} {repeat every} {repeating every}} chip {repeat interval}}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         takefocus {type boolean default {} phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
         text {type slot default {} slot text chip text}
         textvariable {type variable default {} values {status message name title} phrases {{linked to} {linked to the variable} {bound to the variable} {using the variable} {text var} {showing the variable} {text variable} textvariable {bound to} {tied to} {text from the variable}} chip {text variable}}
@@ -53,7 +53,7 @@ set t2u::options {
         borderwidth {type distance default 0 values {1 2 3 4 5} phrases {{border} {border width of} {borderwidth of} {border thickness} {border width} borderwidth {border of} {a border of}} post {{pixel border} {px border} {pixel wide border}} chip {border width}}
         compound {type enum default none values {left right top bottom center none} phrases {compound {image on the} {icon on the} {image placed}} chip {image place}}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
-        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
+        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{disabled text} {text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
         font {type font default TkDefaultFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
         foreground {type color default #000000 values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
         height {type int default 0 values {2 3 4 5} phrases {{height of} {rows} height {a height of}} post {{lines tall} {lines high} {rows tall}} chip height}
@@ -65,7 +65,7 @@ set t2u::options {
         padx {type distance default 0 values {4 8 10 16 20} phrases {{horizontal pad} {padding x} {x pad} {left and right padding} {horizontal padding} padx {x padding} {side padding}} post {{pixels of horizontal padding} {px of horizontal padding} {px horizontal padding} {pixels of side padding}} chip {side padding}}
         pady {type distance default 0 values {2 4 8 10} phrases {{vertical pad} {padding y} {y pad} {top and bottom padding} {vertical padding} pady {y padding}} post {{pixels of vertical padding} {px of vertical padding} {px vertical padding}} chip {top padding}}
         relief {type relief default flat values {raised sunken groove ridge solid flat} phrases {{border relief} {relief style} {a border style of} relief {border style} {a relief of}} adj {flat flat raised raised sunken sunken grooved groove ridged ridge} post {relief border {border style}} chip relief}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         takefocus {type boolean default 0 phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
         text {type slot default {} slot text chip text}
         textvariable {type variable default {} values {status message name title} phrases {{linked to} {linked to the variable} {bound to the variable} {using the variable} {text var} {showing the variable} {text variable} textvariable {bound to} {tied to} {text from the variable}} chip {text variable}}
@@ -84,7 +84,7 @@ set t2u::options {
         image {type image default {} values {icon logo star photo} phrases {{picture} {photo} {icon} {with the picture} {showing the image} {the icon} image {the image} {icon named} {image named}} chip image}
         compound {type enum default {} values {left right top bottom center none} phrases {compound {image on the} {icon on the} {image placed}} chip {image place}}
         padding {type distance default {} values {4 8 12 20} phrases padding chip padding}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
         style {type name default {} values {Accent.TButton Toolbutton Big.TLabel Heading.TLabel} phrases {{using style} {with the style} {style name} style {ttk style} {the style}} chip style}
         class {type name default {} values {MyButton Tool Big Fancy} phrases {{class name} {widget class} class {of class} {the class}} chip class}
@@ -106,7 +106,7 @@ set t2u::options {
         image {type image default {} values {icon logo star photo} phrases {{picture} {photo} {icon} {with the picture} {showing the image} {the icon} image {the image} {icon named} {image named}} chip image}
         compound {type enum default {} values {left right top bottom center none} phrases {compound {image on the} {icon on the} {image placed}} chip {image place}}
         padding {type distance default {} values {4 8 12 20} phrases padding chip padding}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
         style {type name default {} values {Accent.TButton Toolbutton Big.TLabel Heading.TLabel} phrases {{using style} {with the style} {style name} style {ttk style} {the style}} chip style}
         class {type name default {} values {MyButton Tool Big Fancy} phrases {{class name} {widget class} class {of class} {the class}} chip class}
@@ -115,176 +115,176 @@ set t2u::options {
         background {type color default #ffffff slot color values {red blue green yellow gray} phrases {background {background color} {bg color} {background colour}} chip color}
         borderwidth {type distance default 1 values {1 2 3 4 5} phrases {{border} {border width of} {borderwidth of} {border thickness} {border width} borderwidth {border of} {a border of}} post {{pixel border} {px border} {pixel wide border}} chip {border width}}
         cursor {type cursor default xterm values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
-        disabledbackground {type {} default #d9d9d9}
-        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
-        exportselection {type {} default 1}
+        disabledbackground {type color default #d9d9d9 values {gray white yellow} phrases {{disabled background} {background when disabled} {disabled background color}} chip {disabled background}}
+        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{disabled text} {text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
+        exportselection {type boolean default 1 phrases {{exports the selection} {that exports the selection} {export selection}} off {{no export selection} {not exporting the selection} {does not export the selection}} chip {export selection}}
         font {type font default TkTextFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
         foreground {type color default #000000 values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
         highlightbackground {type color default #d9d9d9 values {gray blue white} phrases {{highlight bg} {unfocused highlight color} {highlight background} {focus ring background}} chip {highlight background}}
         highlightcolor {type color default #000000 values {blue orange red} phrases {{focus highlight color} {focus outline color} {outline color when focused} {highlight color} {focus ring color} {focus color}} chip {highlight color}}
         highlightthickness {type distance default 1 values {0 1 2 3} phrases {{focus highlight thickness} {focus outline width} {highlight width} {focus border} {highlight thickness} {focus ring width} {focus ring thickness}} chip {highlight thickness}}
-        insertbackground {type {} default #000000}
-        insertborderwidth {type {} default 0}
-        insertofftime {type {} default 300}
-        insertontime {type {} default 600}
-        insertwidth {type {} default 2}
-        invalidcommand {type {} default {}}
+        insertbackground {type color default #000000 values {red blue black} phrases {{caret color} {insert color} {insertion cursor color} {text cursor color}} chip {caret color}}
+        insertborderwidth {type distance default 0 values {1 2} phrases {{caret border} {insert border width} {caret border width}} chip {caret border}}
+        insertofftime {type ms default 300 values {200 300 500} phrases {{caret off time} {blink off time} {cursor off time}} chip {blink off}}
+        insertontime {type ms default 600 values {400 600 800} phrases {{caret on time} {blink on time} {cursor on time}} chip {blink on}}
+        insertwidth {type distance default 2 values {1 2 3 4} phrases {{caret width} {insert width} {text cursor width}} chip {caret width}}
+        invalidcommand {type command default {} values {onBad warnUser beep} phrases {{invalid command} {on invalid runs} {when invalid calls} {that calls on bad input}} chip {invalid command}}
         justify {type justify default left values {left center right} phrases {{justify the text} {text justified} {text alignment} justify {justified} {text aligned} {aligned} {alignment}} post {justified aligned} chip justify}
-        readonlybackground {type {} default #d9d9d9}
+        readonlybackground {type color default #d9d9d9 values {gray yellow white} phrases {{read only background} {readonly background} {background when read only}} chip {read-only background}}
         relief {type relief default sunken values {raised sunken groove ridge solid flat} phrases {{border relief} {relief style} {a border style of} relief {border style} {a relief of}} adj {flat flat raised raised sunken sunken grooved groove ridged ridge} post {relief border {border style}} chip relief}
-        selectbackground {type {} default #c3c3c3}
-        selectborderwidth {type {} default 0}
-        selectforeground {type {} default #000000}
-        show {type {} default {}}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        selectbackground {type color default #c3c3c3 values {blue yellow green} phrases {{selection color} {selection background} {select background}} chip {selection color}}
+        selectborderwidth {type distance default 0 values {0 1 2} phrases {{selection border} {selection border width} {select border width}} chip {selection border}}
+        selectforeground {type color default #000000 values {white black} phrases {{selected text color} {selection text color} {select foreground}} chip {selected text color}}
+        show {type char default {} values {* •} phrases {show {masked with} {hidden with} {shows the character}} chip {mask character}}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         takefocus {type boolean default {} phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
         textvariable {type variable default {} values {status message name title} phrases {{linked to} {linked to the variable} {bound to the variable} {using the variable} {text var} {showing the variable} {text variable} textvariable {bound to} {tied to} {text from the variable}} chip {text variable}}
-        validate {type {} default none}
-        validatecommand {type {} default {}}
+        validate {type enum default none values {key focus focusout all} phrases {{validate on} {validation on} {validates on} {checked on}} chip validate}
+        validatecommand {type command default {} values {checkInput isNumber validate} phrases {{validate command} {validated by} {checked by} {validation command}} chip {validate command}}
         width {type chars default 20 values {8 10 12 15 20 25 30 40} phrases {width {with width} {a width of}} post {{characters wide} {chars wide} wide} chip width}
-        xscrollcommand {type {} default {}}
-        placeholder {type {} default {}}
-        placeholderforeground {type {} default #b3b3b3}
+        xscrollcommand {type command default {} values {hscroll onScrollX} phrases {{horizontal scroll command} {x scroll command} {scrolls sideways with}} chip {x scroll}}
+        placeholder {type slot default {} slot text chip text}
+        placeholderforeground {type color default #b3b3b3 values {gray blue} phrases {{placeholder color} {hint color} {placeholder text color}} chip {placeholder color} post {{placeholder color} {placeholder text color} {placeholder text}}}
     }
     ttk::entry {
-        exportselection {type {} default 1}
+        exportselection {type boolean default 1 phrases {{exports the selection} {that exports the selection} {export selection}} off {{no export selection} {not exporting the selection} {does not export the selection}} chip {export selection}}
         font {type font default TkTextFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
-        invalidcommand {type {} default {}}
+        invalidcommand {type command default {} values {onBad warnUser beep} phrases {{invalid command} {on invalid runs} {when invalid calls} {that calls on bad input}} chip {invalid command}}
         justify {type justify default left values {left center right} phrases {{justify the text} {text justified} {text alignment} justify {justified} {text aligned} {aligned} {alignment}} post {justified aligned} chip justify}
-        show {type {} default {}}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        show {type char default {} values {* •} phrases {show {masked with} {hidden with} {shows the character}} chip {mask character}}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         textvariable {type variable default {} values {status message name title} phrases {{linked to} {linked to the variable} {bound to the variable} {using the variable} {text var} {showing the variable} {text variable} textvariable {bound to} {tied to} {text from the variable}} chip {text variable}}
-        validate {type {} default none}
-        validatecommand {type {} default {}}
+        validate {type enum default none values {key focus focusout all} phrases {{validate on} {validation on} {validates on} {checked on}} chip validate}
+        validatecommand {type command default {} values {checkInput isNumber validate} phrases {{validate command} {validated by} {checked by} {validation command}} chip {validate command}}
         width {type chars default 20 values {8 10 12 15 20 25 30 40} phrases {width {with width} {a width of}} post {{characters wide} {chars wide} wide} chip width}
-        xscrollcommand {type {} default {}}
+        xscrollcommand {type command default {} values {hscroll onScrollX} phrases {{horizontal scroll command} {x scroll command} {scrolls sideways with}} chip {x scroll}}
         foreground {type color default {} values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
         background {type color default {} slot color values {red blue green yellow gray} phrases {background {background color} {bg color} {background colour}} chip color}
         takefocus {type boolean default ttk::takefocus phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
         style {type name default {} values {Accent.TButton Toolbutton Big.TLabel Heading.TLabel} phrases {{using style} {with the style} {style name} style {ttk style} {the style}} chip style}
         class {type name default {} values {MyButton Tool Big Fancy} phrases {{class name} {widget class} class {of class} {the class}} chip class}
-        placeholder {type {} default {}}
-        placeholderforeground {type {} default #b3b3b3}
+        placeholder {type slot default {} slot text chip text}
+        placeholderforeground {type color default #b3b3b3 values {gray blue} phrases {{placeholder color} {hint color} {placeholder text color}} chip {placeholder color} post {{placeholder color} {placeholder text color} {placeholder text}}}
     }
     text {
-        autoseparators {type {} default 1}
+        autoseparators {type boolean default 1 phrases {{auto separators} {with undo separators} {automatic undo separators}} off {{no auto separators} {no undo separators}} chip {undo separators}}
         background {type color default #ffffff slot color values {red blue green yellow gray} phrases {background {background color} {bg color} {background colour}} chip color}
-        blockcursor {type {} default 0}
+        blockcursor {type boolean default 0 phrases {{block cursor} {a block cursor} {block caret}} off {{thin cursor} {line cursor}} chip {block cursor}}
         borderwidth {type distance default 1 values {1 2 3 4 5} phrases {{border} {border width of} {borderwidth of} {border thickness} {border width} borderwidth {border of} {a border of}} post {{pixel border} {px border} {pixel wide border}} chip {border width}}
         cursor {type cursor default xterm values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
-        endline {type {} default {}}
-        exportselection {type {} default 1}
+        endline {type int default {} values {10 20 50} phrases {{end line} {last line} {ending at line} {ends at line}} chip {end line}}
+        exportselection {type boolean default 1 phrases {{exports the selection} {that exports the selection} {export selection}} off {{no export selection} {not exporting the selection} {does not export the selection}} chip {export selection}}
         font {type font default TkFixedFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
         foreground {type color default #000000 values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
         height {type int default 24 values {2 3 4 5} phrases {{height of} {rows} height {a height of}} post {{lines tall} {lines high} {rows tall}} chip height}
         highlightbackground {type color default #d9d9d9 values {gray blue white} phrases {{highlight bg} {unfocused highlight color} {highlight background} {focus ring background}} chip {highlight background}}
         highlightcolor {type color default #000000 values {blue orange red} phrases {{focus highlight color} {focus outline color} {outline color when focused} {highlight color} {focus ring color} {focus color}} chip {highlight color}}
         highlightthickness {type distance default 1 values {0 1 2 3} phrases {{focus highlight thickness} {focus outline width} {highlight width} {focus border} {highlight thickness} {focus ring width} {focus ring thickness}} chip {highlight thickness}}
-        inactiveselectbackground {type {} default #c3c3c3}
-        insertbackground {type {} default #000000}
-        insertborderwidth {type {} default 0}
-        insertofftime {type {} default 300}
-        insertontime {type {} default 600}
-        insertunfocussed {type {} default none}
-        insertwidth {type {} default 2}
-        maxundo {type {} default 0}
+        inactiveselectbackground {type color default #c3c3c3 values {gray yellow blue} phrases {{inactive selection color} {unfocused selection color} {selection color when unfocused}} chip {inactive selection}}
+        insertbackground {type color default #000000 values {red blue black} phrases {{caret color} {insert color} {insertion cursor color} {text cursor color}} chip {caret color}}
+        insertborderwidth {type distance default 0 values {1 2} phrases {{caret border} {insert border width} {caret border width}} chip {caret border}}
+        insertofftime {type ms default 300 values {200 300 500} phrases {{caret off time} {blink off time} {cursor off time}} chip {blink off}}
+        insertontime {type ms default 600 values {400 600 800} phrases {{caret on time} {blink on time} {cursor on time}} chip {blink on}}
+        insertunfocussed {type enum default none values {hollow solid none} phrases {{caret when unfocused} {unfocused caret} {caret without focus}} chip {unfocused caret}}
+        insertwidth {type distance default 2 values {1 2 3 4} phrases {{caret width} {insert width} {text cursor width}} chip {caret width}}
+        maxundo {type int default 0 values {10 50 100} phrases {{max undo} {undo limit} {undo levels} {at most undo steps}} chip {undo limit}}
         padx {type distance default 1 values {4 8 10 16 20} phrases {{horizontal pad} {padding x} {x pad} {left and right padding} {horizontal padding} padx {x padding} {side padding}} post {{pixels of horizontal padding} {px of horizontal padding} {px horizontal padding} {pixels of side padding}} chip {side padding}}
         pady {type distance default 1 values {2 4 8 10} phrases {{vertical pad} {padding y} {y pad} {top and bottom padding} {vertical padding} pady {y padding}} post {{pixels of vertical padding} {px of vertical padding} {px vertical padding}} chip {top padding}}
         relief {type relief default sunken values {raised sunken groove ridge solid flat} phrases {{border relief} {relief style} {a border style of} relief {border style} {a relief of}} adj {flat flat raised raised sunken sunken grooved groove ridged ridge} post {relief border {border style}} chip relief}
-        selectbackground {type {} default #c3c3c3}
-        selectborderwidth {type {} default 0}
-        selectforeground {type {} default #000000}
-        setgrid {type {} default 0}
-        spacing1 {type {} default 0}
-        spacing2 {type {} default 0}
-        spacing3 {type {} default 0}
-        startline {type {} default {}}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
-        tabs {type {} default {}}
-        tabstyle {type {} default tabular}
+        selectbackground {type color default #c3c3c3 values {blue yellow green} phrases {{selection color} {selection background} {select background}} chip {selection color}}
+        selectborderwidth {type distance default 0 values {0 1 2} phrases {{selection border} {selection border width} {select border width}} chip {selection border}}
+        selectforeground {type color default #000000 values {white black} phrases {{selected text color} {selection text color} {select foreground}} chip {selected text color}}
+        setgrid {type boolean default 0 phrases {{sets the grid} {set grid} {that sets the window grid}} off {{no set grid} {not setting the grid}} chip {set grid}}
+        spacing1 {type distance default 0 values {2 4 8} phrases {{space above lines} {paragraph spacing above} {spacing above}} chip {space above}}
+        spacing2 {type distance default 0 values {1 2 4} phrases {{line spacing} {space between wrapped lines} {wrapped line spacing}} chip {line spacing}}
+        spacing3 {type distance default 0 values {2 4 8} phrases {{space below lines} {paragraph spacing below} {spacing below}} chip {space below}}
+        startline {type int default {} values {1 5 10} phrases {{start line} {first line} {starting at line} {starts at line}} chip {start line}}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
+        tabs {type distance default {} values {40 60 80} phrases {{tab stops at} {tabs at} {tab stop} {tab width}} chip tabs}
+        tabstyle {type enum default tabular values {tabular wordprocessor} phrases {{tab style} {tabs in the style}} chip {tab style}}
         takefocus {type boolean default {} phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
-        undo {type {} default 0}
+        undo {type boolean default 0 phrases {{with undo} {undo enabled} {that can undo} {undoable}} off {{no undo} {without undo} {undo off}} chip undo}
         width {type chars default 80 values {8 10 12 15 20 25 30 40} phrases {width {with width} {a width of}} post {{characters wide} {chars wide} wide} chip width}
-        wrap {type {} default char}
-        xscrollcommand {type {} default {}}
-        yscrollcommand {type {} default {}}
+        wrap {type enum default char values {word char none} phrases {wrap {wrapping} {wraps by} {wrap mode}} adj {{word wrapped} word {word wrap} word {no wrap} none {no wrapping} none {char wrapped} char} chip wrap}
+        xscrollcommand {type command default {} values {hscroll onScrollX} phrases {{horizontal scroll command} {x scroll command} {scrolls sideways with}} chip {x scroll}}
+        yscrollcommand {type command default {} values {vscroll onScrollY} phrases {{vertical scroll command} {y scroll command} {scrolls with}} chip {y scroll}}
     }
     spinbox {
         activebackground {type color default #ececec values {gray blue yellow green white} phrases {{hover background color} {background on hover} {background color on hover} {active background} {hover color} {hover background} {background when active}} post {{on hover} {when hovered} {when you hover}} chip {hover background}}
         background {type color default #ffffff slot color values {red blue green yellow gray} phrases {background {background color} {bg color} {background colour}} chip color}
         borderwidth {type distance default 1 values {1 2 3 4 5} phrases {{border} {border width of} {borderwidth of} {border thickness} {border width} borderwidth {border of} {a border of}} post {{pixel border} {px border} {pixel wide border}} chip {border width}}
-        buttonbackground {type {} default #d9d9d9}
-        buttoncursor {type {} default {}}
-        buttondownrelief {type {} default raised}
-        buttonuprelief {type {} default raised}
+        buttonbackground {type color default #d9d9d9 values {gray blue white} phrases {{button background} {arrow background} {spin button color} {arrow color}} chip {arrow color}}
+        buttoncursor {type cursor default {} values {hand2 arrow watch} phrases {{button cursor} {arrow cursor} {cursor over the arrows}} chip {arrow cursor}}
+        buttondownrelief {type relief default raised values {sunken groove flat} phrases {{pressed arrow relief} {button down relief} {relief of a pressed arrow}} chip {pressed arrow relief}}
+        buttonuprelief {type relief default raised values {raised flat ridge} phrases {{arrow relief} {button up relief} {relief of the arrows}} chip {arrow relief}}
         command {type command default {} values {onSave doQuit refresh handleClick submitForm} phrases {{when clicked runs} {on click calls} {that triggers} {triggering} {that invokes} {invoking} {bound to the command} {with the command} command {that runs} {which runs} {that calls} {which calls} {calling} {running} {on click runs}} chip command}
         cursor {type cursor default xterm values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
-        disabledbackground {type {} default #d9d9d9}
-        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
-        exportselection {type {} default 1}
+        disabledbackground {type color default #d9d9d9 values {gray white yellow} phrases {{disabled background} {background when disabled} {disabled background color}} chip {disabled background}}
+        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{disabled text} {text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
+        exportselection {type boolean default 1 phrases {{exports the selection} {that exports the selection} {export selection}} off {{no export selection} {not exporting the selection} {does not export the selection}} chip {export selection}}
         font {type font default TkTextFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
         foreground {type color default #000000 values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
-        format {type {} default {}}
-        from {type {} default 0}
+        format {type format default {} values {%.2f %5.1f %3.0f} phrases {format {number format} {formatted as} {with the format}} chip format}
+        from {type int default 0 values {0 1 5 10} phrases {minimum {min value} {lowest value} {smallest value}} chip from}
         highlightbackground {type color default #d9d9d9 values {gray blue white} phrases {{highlight bg} {unfocused highlight color} {highlight background} {focus ring background}} chip {highlight background}}
         highlightcolor {type color default #000000 values {blue orange red} phrases {{focus highlight color} {focus outline color} {outline color when focused} {highlight color} {focus ring color} {focus color}} chip {highlight color}}
         highlightthickness {type distance default 1 values {0 1 2 3} phrases {{focus highlight thickness} {focus outline width} {highlight width} {focus border} {highlight thickness} {focus ring width} {focus ring thickness}} chip {highlight thickness}}
-        increment {type {} default 1}
-        insertbackground {type {} default #000000}
-        insertborderwidth {type {} default 0}
-        insertofftime {type {} default 300}
-        insertontime {type {} default 600}
-        insertwidth {type {} default 2}
-        invalidcommand {type {} default {}}
+        increment {type int default 1 values {1 2 5 10} phrases {increment {step size} {increments of} {stepping by} {step}} chip step}
+        insertbackground {type color default #000000 values {red blue black} phrases {{caret color} {insert color} {insertion cursor color} {text cursor color}} chip {caret color}}
+        insertborderwidth {type distance default 0 values {1 2} phrases {{caret border} {insert border width} {caret border width}} chip {caret border}}
+        insertofftime {type ms default 300 values {200 300 500} phrases {{caret off time} {blink off time} {cursor off time}} chip {blink off}}
+        insertontime {type ms default 600 values {400 600 800} phrases {{caret on time} {blink on time} {cursor on time}} chip {blink on}}
+        insertwidth {type distance default 2 values {1 2 3 4} phrases {{caret width} {insert width} {text cursor width}} chip {caret width}}
+        invalidcommand {type command default {} values {onBad warnUser beep} phrases {{invalid command} {on invalid runs} {when invalid calls} {that calls on bad input}} chip {invalid command}}
         justify {type justify default left values {left center right} phrases {{justify the text} {text justified} {text alignment} justify {justified} {text aligned} {aligned} {alignment}} post {justified aligned} chip justify}
         relief {type relief default sunken values {raised sunken groove ridge solid flat} phrases {{border relief} {relief style} {a border style of} relief {border style} {a relief of}} adj {flat flat raised raised sunken sunken grooved groove ridged ridge} post {relief border {border style}} chip relief}
-        readonlybackground {type {} default #d9d9d9}
+        readonlybackground {type color default #d9d9d9 values {gray yellow white} phrases {{read only background} {readonly background} {background when read only}} chip {read-only background}}
         repeatdelay {type ms default 400 values {300 400 500 600} phrases {{auto-repeat delay} {repeat starts after} {delay before repeat} {repeat delay} {auto repeat delay} {repeat after}} chip {repeat delay}}
         repeatinterval {type ms default 100 values {50 100 200} phrases {{repeats every} {auto-repeat interval} {auto-repeat every} {repeat interval} {repeat every} {repeating every}} chip {repeat interval}}
-        selectbackground {type {} default #c3c3c3}
-        selectborderwidth {type {} default 0}
-        selectforeground {type {} default #000000}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        selectbackground {type color default #c3c3c3 values {blue yellow green} phrases {{selection color} {selection background} {select background}} chip {selection color}}
+        selectborderwidth {type distance default 0 values {0 1 2} phrases {{selection border} {selection border width} {select border width}} chip {selection border}}
+        selectforeground {type color default #000000 values {white black} phrases {{selected text color} {selection text color} {select foreground}} chip {selected text color}}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         takefocus {type boolean default {} phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
         textvariable {type variable default {} values {status message name title} phrases {{linked to} {linked to the variable} {bound to the variable} {using the variable} {text var} {showing the variable} {text variable} textvariable {bound to} {tied to} {text from the variable}} chip {text variable}}
-        to {type {} default 0}
-        validate {type {} default none}
-        validatecommand {type {} default {}}
-        values {type {} default {}}
+        to {type int default 0 values {10 20 50 100} phrases {maximum {max value} {highest value} {largest value}} chip to}
+        validate {type enum default none values {key focus focusout all} phrases {{validate on} {validation on} {validates on} {checked on}} chip validate}
+        validatecommand {type command default {} values {checkInput isNumber validate} phrases {{validate command} {validated by} {checked by} {validation command}} chip {validate command}}
+        values {type list default {} values {{Small Medium Large} {Red Green Blue} {Low High}} phrases {values options choices} chip options}
         width {type chars default 20 values {8 10 12 15 20 25 30 40} phrases {width {with width} {a width of}} post {{characters wide} {chars wide} wide} chip width}
-        wrap {type {} default 0}
-        xscrollcommand {type {} default {}}
-        placeholder {type {} default {}}
-        placeholderforeground {type {} default #b3b3b3}
+        wrap {type boolean default 0 phrases {{wraps around} {that wraps around} {wrapping around} {wraps at the ends} {cycles around}} off {{no wrap around} {stops at the ends} {does not wrap around}} chip {wrap around}}
+        xscrollcommand {type command default {} values {hscroll onScrollX} phrases {{horizontal scroll command} {x scroll command} {scrolls sideways with}} chip {x scroll}}
+        placeholder {type slot default {} slot text chip text}
+        placeholderforeground {type color default #b3b3b3 values {gray blue} phrases {{placeholder color} {hint color} {placeholder text color}} chip {placeholder color} post {{placeholder color} {placeholder text color} {placeholder text}}}
     }
     ttk::spinbox {
-        values {type {} default {}}
-        from {type {} default 0}
-        to {type {} default 0}
-        increment {type {} default 1}
-        format {type {} default {}}
+        values {type list default {} values {{Small Medium Large} {Red Green Blue} {Low High}} phrases {values options choices} chip options}
+        from {type int default 0 values {0 1 5 10} phrases {minimum {min value} {lowest value} {smallest value}} chip from}
+        to {type int default 0 values {10 20 50 100} phrases {maximum {max value} {highest value} {largest value}} chip to}
+        increment {type int default 1 values {1 2 5 10} phrases {increment {step size} {increments of} {stepping by} {step}} chip step}
+        format {type format default {} values {%.2f %5.1f %3.0f} phrases {format {number format} {formatted as} {with the format}} chip format}
         command {type command default {} values {onSave doQuit refresh handleClick submitForm} phrases {{when clicked runs} {on click calls} {that triggers} {triggering} {that invokes} {invoking} {bound to the command} {with the command} command {that runs} {which runs} {that calls} {which calls} {calling} {running} {on click runs}} chip command}
-        wrap {type {} default 0}
-        exportselection {type {} default 1}
+        wrap {type boolean default 0 phrases {{wraps around} {that wraps around} {wrapping around} {wraps at the ends} {cycles around}} off {{no wrap around} {stops at the ends} {does not wrap around}} chip {wrap around}}
+        exportselection {type boolean default 1 phrases {{exports the selection} {that exports the selection} {export selection}} off {{no export selection} {not exporting the selection} {does not export the selection}} chip {export selection}}
         font {type font default TkTextFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
-        invalidcommand {type {} default {}}
+        invalidcommand {type command default {} values {onBad warnUser beep} phrases {{invalid command} {on invalid runs} {when invalid calls} {that calls on bad input}} chip {invalid command}}
         justify {type justify default left values {left center right} phrases {{justify the text} {text justified} {text alignment} justify {justified} {text aligned} {aligned} {alignment}} post {justified aligned} chip justify}
-        show {type {} default {}}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        show {type char default {} values {* •} phrases {show {masked with} {hidden with} {shows the character}} chip {mask character}}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         textvariable {type variable default {} values {status message name title} phrases {{linked to} {linked to the variable} {bound to the variable} {using the variable} {text var} {showing the variable} {text variable} textvariable {bound to} {tied to} {text from the variable}} chip {text variable}}
-        validate {type {} default none}
-        validatecommand {type {} default {}}
+        validate {type enum default none values {key focus focusout all} phrases {{validate on} {validation on} {validates on} {checked on}} chip validate}
+        validatecommand {type command default {} values {checkInput isNumber validate} phrases {{validate command} {validated by} {checked by} {validation command}} chip {validate command}}
         width {type chars default 20 values {8 10 12 15 20 25 30 40} phrases {width {with width} {a width of}} post {{characters wide} {chars wide} wide} chip width}
-        xscrollcommand {type {} default {}}
+        xscrollcommand {type command default {} values {hscroll onScrollX} phrases {{horizontal scroll command} {x scroll command} {scrolls sideways with}} chip {x scroll}}
         foreground {type color default {} values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
         background {type color default {} slot color values {red blue green yellow gray} phrases {background {background color} {bg color} {background colour}} chip color}
         takefocus {type boolean default ttk::takefocus phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
         style {type name default {} values {Accent.TButton Toolbutton Big.TLabel Heading.TLabel} phrases {{using style} {with the style} {style name} style {ttk style} {the style}} chip style}
         class {type name default {} values {MyButton Tool Big Fancy} phrases {{class name} {widget class} class {of class} {the class}} chip class}
-        placeholder {type {} default {}}
-        placeholderforeground {type {} default #b3b3b3}
+        placeholder {type slot default {} slot text chip text}
+        placeholderforeground {type color default #b3b3b3 values {gray blue} phrases {{placeholder color} {hint color} {placeholder text color}} chip {placeholder color} post {{placeholder color} {placeholder text color} {placeholder text}}}
     }
     checkbutton {
         activebackground {type color default #ececec values {gray blue yellow green white} phrases {{hover background color} {background on hover} {background color on hover} {active background} {hover color} {hover background} {background when active}} post {{on hover} {when hovered} {when you hover}} chip {hover background}}
@@ -296,7 +296,7 @@ set t2u::options {
         command {type command default {} values {onSave doQuit refresh handleClick submitForm} phrases {{when clicked runs} {on click calls} {that triggers} {triggering} {that invokes} {invoking} {bound to the command} {with the command} command {that runs} {which runs} {that calls} {which calls} {calling} {running} {on click runs}} chip command}
         compound {type enum default none values {left right top bottom center none} phrases {compound {image on the} {icon on the} {image placed}} chip {image place}}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
-        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
+        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{disabled text} {text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
         font {type font default TkDefaultFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
         foreground {type color default #000000 values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
         height {type int default 0 values {2 3 4 5} phrases {{height of} {rows} height {a height of}} post {{lines tall} {lines high} {rows tall}} chip height}
@@ -315,7 +315,7 @@ set t2u::options {
         relief {type relief default flat values {raised sunken groove ridge solid flat} phrases {{border relief} {relief style} {a border style of} relief {border style} {a relief of}} adj {flat flat raised raised sunken sunken grooved groove ridged ridge} post {relief border {border style}} chip relief}
         selectcolor {type {} default #ffffff}
         selectimage {type {} default {}}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         takefocus {type boolean default {} phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
         text {type slot default {} slot text chip text}
         textvariable {type variable default {} values {status message name title} phrases {{linked to} {linked to the variable} {bound to the variable} {using the variable} {text var} {showing the variable} {text variable} textvariable {bound to} {tied to} {text from the variable}} chip {text variable}}
@@ -339,7 +339,7 @@ set t2u::options {
         image {type image default {} values {icon logo star photo} phrases {{picture} {photo} {icon} {with the picture} {showing the image} {the icon} image {the image} {icon named} {image named}} chip image}
         compound {type enum default {} values {left right top bottom center none} phrases {compound {image on the} {icon on the} {image placed}} chip {image place}}
         padding {type distance default {} values {4 8 12 20} phrases padding chip padding}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
         style {type name default {} values {Accent.TButton Toolbutton Big.TLabel Heading.TLabel} phrases {{using style} {with the style} {style name} style {ttk style} {the style}} chip style}
         class {type name default {} values {MyButton Tool Big Fancy} phrases {{class name} {widget class} class {of class} {the class}} chip class}
@@ -354,7 +354,7 @@ set t2u::options {
         command {type command default {} values {onSave doQuit refresh handleClick submitForm} phrases {{when clicked runs} {on click calls} {that triggers} {triggering} {that invokes} {invoking} {bound to the command} {with the command} command {that runs} {which runs} {that calls} {which calls} {calling} {running} {on click runs}} chip command}
         compound {type enum default none values {left right top bottom center none} phrases {compound {image on the} {icon on the} {image placed}} chip {image place}}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
-        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
+        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{disabled text} {text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
         font {type font default TkDefaultFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
         foreground {type color default #000000 values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
         height {type int default 0 values {2 3 4 5} phrases {{height of} {rows} height {a height of}} post {{lines tall} {lines high} {rows tall}} chip height}
@@ -371,7 +371,7 @@ set t2u::options {
         relief {type relief default flat values {raised sunken groove ridge solid flat} phrases {{border relief} {relief style} {a border style of} relief {border style} {a relief of}} adj {flat flat raised raised sunken sunken grooved groove ridged ridge} post {relief border {border style}} chip relief}
         selectcolor {type {} default #ffffff}
         selectimage {type {} default {}}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         takefocus {type boolean default {} phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
         text {type slot default {} slot text chip text}
         textvariable {type variable default {} values {status message name title} phrases {{linked to} {linked to the variable} {bound to the variable} {using the variable} {text var} {showing the variable} {text variable} textvariable {bound to} {tied to} {text from the variable}} chip {text variable}}
@@ -395,7 +395,7 @@ set t2u::options {
         image {type image default {} values {icon logo star photo} phrases {{picture} {photo} {icon} {with the picture} {showing the image} {the icon} image {the image} {icon named} {image named}} chip image}
         compound {type enum default {} values {left right top bottom center none} phrases {compound {image on the} {icon on the} {image placed}} chip {image place}}
         padding {type distance default {} values {4 8 12 20} phrases padding chip padding}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
         style {type name default {} values {Accent.TButton Toolbutton Big.TLabel Heading.TLabel} phrases {{using style} {with the style} {style name} style {ttk style} {the style}} chip style}
         class {type name default {} values {MyButton Tool Big Fancy} phrases {{class name} {widget class} class {of class} {the class}} chip class}
@@ -403,34 +403,34 @@ set t2u::options {
     ttk::combobox {
         height {type int default 10 values {2 3 4 5} phrases {{height of} {rows} height {a height of}} post {{lines tall} {lines high} {rows tall}} chip height}
         postcommand {type {} default {}}
-        values {type {} default {}}
-        exportselection {type {} default 1}
+        values {type list default {} values {{Small Medium Large} {Red Green Blue} {Low High}} phrases {values options choices} chip options}
+        exportselection {type boolean default 1 phrases {{exports the selection} {that exports the selection} {export selection}} off {{no export selection} {not exporting the selection} {does not export the selection}} chip {export selection}}
         font {type font default TkTextFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
-        invalidcommand {type {} default {}}
+        invalidcommand {type command default {} values {onBad warnUser beep} phrases {{invalid command} {on invalid runs} {when invalid calls} {that calls on bad input}} chip {invalid command}}
         justify {type justify default left values {left center right} phrases {{justify the text} {text justified} {text alignment} justify {justified} {text aligned} {aligned} {alignment}} post {justified aligned} chip justify}
-        show {type {} default {}}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        show {type char default {} values {* •} phrases {show {masked with} {hidden with} {shows the character}} chip {mask character}}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         textvariable {type variable default {} values {status message name title} phrases {{linked to} {linked to the variable} {bound to the variable} {using the variable} {text var} {showing the variable} {text variable} textvariable {bound to} {tied to} {text from the variable}} chip {text variable}}
-        validate {type {} default none}
-        validatecommand {type {} default {}}
+        validate {type enum default none values {key focus focusout all} phrases {{validate on} {validation on} {validates on} {checked on}} chip validate}
+        validatecommand {type command default {} values {checkInput isNumber validate} phrases {{validate command} {validated by} {checked by} {validation command}} chip {validate command}}
         width {type chars default 20 values {8 10 12 15 20 25 30 40} phrases {width {with width} {a width of}} post {{characters wide} {chars wide} wide} chip width}
-        xscrollcommand {type {} default {}}
+        xscrollcommand {type command default {} values {hscroll onScrollX} phrases {{horizontal scroll command} {x scroll command} {scrolls sideways with}} chip {x scroll}}
         foreground {type color default {} values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
         background {type color default {} slot color values {red blue green yellow gray} phrases {background {background color} {bg color} {background colour}} chip color}
         takefocus {type boolean default ttk::takefocus phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
         style {type name default {} values {Accent.TButton Toolbutton Big.TLabel Heading.TLabel} phrases {{using style} {with the style} {style name} style {ttk style} {the style}} chip style}
         class {type name default {} values {MyButton Tool Big Fancy} phrases {{class name} {widget class} class {of class} {the class}} chip class}
-        placeholder {type {} default {}}
-        placeholderforeground {type {} default #b3b3b3}
+        placeholder {type slot default {} slot text chip text}
+        placeholderforeground {type color default #b3b3b3 values {gray blue} phrases {{placeholder color} {hint color} {placeholder text color}} chip {placeholder color} post {{placeholder color} {placeholder text color} {placeholder text}}}
     }
     listbox {
         activestyle {type {} default dotbox}
         background {type color default #ffffff slot color values {red blue green yellow gray} phrases {background {background color} {bg color} {background colour}} chip color}
         borderwidth {type distance default 1 values {1 2 3 4 5} phrases {{border} {border width of} {borderwidth of} {border thickness} {border width} borderwidth {border of} {a border of}} post {{pixel border} {px border} {pixel wide border}} chip {border width}}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
-        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
-        exportselection {type {} default 1}
+        disabledforeground {type color default #a3a3a3 values {gray white black} phrases {{disabled text} {text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}} post {{disabled text} {text when disabled}} chip {disabled text color}}
+        exportselection {type boolean default 1 phrases {{exports the selection} {that exports the selection} {export selection}} off {{no export selection} {not exporting the selection} {does not export the selection}} chip {export selection}}
         font {type font default TkDefaultFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
         foreground {type color default #000000 values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
         height {type int default 10 values {2 3 4 5} phrases {{height of} {rows} height {a height of}} post {{lines tall} {lines high} {rows tall}} chip height}
@@ -439,16 +439,16 @@ set t2u::options {
         highlightthickness {type distance default 1 values {0 1 2 3} phrases {{focus highlight thickness} {focus outline width} {highlight width} {focus border} {highlight thickness} {focus ring width} {focus ring thickness}} chip {highlight thickness}}
         justify {type justify default left values {left center right} phrases {{justify the text} {text justified} {text alignment} justify {justified} {text aligned} {aligned} {alignment}} post {justified aligned} chip justify}
         relief {type relief default sunken values {raised sunken groove ridge solid flat} phrases {{border relief} {relief style} {a border style of} relief {border style} {a relief of}} adj {flat flat raised raised sunken sunken grooved groove ridged ridge} post {relief border {border style}} chip relief}
-        selectbackground {type {} default #c3c3c3}
-        selectborderwidth {type {} default 0}
-        selectforeground {type {} default #000000}
+        selectbackground {type color default #c3c3c3 values {blue yellow green} phrases {{selection color} {selection background} {select background}} chip {selection color}}
+        selectborderwidth {type distance default 0 values {0 1 2} phrases {{selection border} {selection border width} {select border width}} chip {selection border}}
+        selectforeground {type color default #000000 values {white black} phrases {{selected text color} {selection text color} {select foreground}} chip {selected text color}}
         selectmode {type {} default browse}
-        setgrid {type {} default 0}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        setgrid {type boolean default 0 phrases {{sets the grid} {set grid} {that sets the window grid}} off {{no set grid} {not setting the grid}} chip {set grid}}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         takefocus {type boolean default {} phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
         width {type chars default 20 values {8 10 12 15 20 25 30 40} phrases {width {with width} {a width of}} post {{characters wide} {chars wide} wide} chip width}
-        xscrollcommand {type {} default {}}
-        yscrollcommand {type {} default {}}
+        xscrollcommand {type command default {} values {hscroll onScrollX} phrases {{horizontal scroll command} {x scroll command} {scrolls sideways with}} chip {x scroll}}
+        yscrollcommand {type command default {} values {vscroll onScrollY} phrases {{vertical scroll command} {y scroll command} {scrolls with}} chip {y scroll}}
         listvariable {type {} default {}}
         emptytext {type {} default {}}
     }
@@ -462,7 +462,7 @@ set t2u::options {
         digits {type {} default 0}
         font {type font default TkDefaultFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
         foreground {type color default #000000 values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
-        from {type {} default 0}
+        from {type int default 0 values {0 1 5 10} phrases {minimum {min value} {lowest value} {smallest value}} chip from}
         highlightbackground {type color default #d9d9d9 values {gray blue white} phrases {{highlight bg} {unfocused highlight color} {highlight background} {focus ring background}} chip {highlight background}}
         highlightcolor {type color default #000000 values {blue orange red} phrases {{focus highlight color} {focus outline color} {outline color when focused} {highlight color} {focus ring color} {focus color}} chip {highlight color}}
         highlightthickness {type distance default 1 values {0 1 2 3} phrases {{focus highlight thickness} {focus outline width} {highlight width} {focus border} {highlight thickness} {focus ring width} {focus ring thickness}} chip {highlight thickness}}
@@ -476,10 +476,10 @@ set t2u::options {
         showvalue {type {} default 1}
         sliderlength {type {} default 30}
         sliderrelief {type {} default raised}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         takefocus {type boolean default {} phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
         tickinterval {type {} default 0}
-        to {type {} default 100}
+        to {type int default 100 values {10 20 50 100} phrases {maximum {max value} {highest value} {largest value}} chip to}
         troughcolor {type {} default #b3b3b3}
         variable {type {} default {}}
         width {type chars default 15 values {8 10 12 15 20 25 30 40} phrases {width {with width} {a width of}} post {{characters wide} {chars wide} wide} chip width}
@@ -488,11 +488,11 @@ set t2u::options {
         command {type command default {} values {onSave doQuit refresh handleClick submitForm} phrases {{when clicked runs} {on click calls} {that triggers} {triggering} {that invokes} {invoking} {bound to the command} {with the command} command {that runs} {which runs} {that calls} {which calls} {calling} {running} {on click runs}} chip command}
         variable {type {} default {}}
         orient {type {} default horizontal}
-        from {type {} default 0}
-        to {type {} default 1.0}
+        from {type int default 0 values {0 1 5 10} phrases {minimum {min value} {lowest value} {smallest value}} chip from}
+        to {type int default 1.0 values {10 20 50 100} phrases {maximum {max value} {highest value} {largest value}} chip to}
         value {type {} default 0}
         length {type {} default 100}
-        state {type enum default normal values {disabled active normal} phrases {{set to state} {its state} state {in state} {the state}} chip state}
+        state {type enum default normal values {disabled active normal readonly} phrases {{set to state} {its state} state {in state} {the state}} adj {{read only} readonly {read-only} readonly readonly readonly} chip state}
         takefocus {type boolean default ttk::takefocus phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
         style {type name default {} values {Accent.TButton Toolbutton Big.TLabel Heading.TLabel} phrases {{using style} {with the style} {style name} style {ttk style} {the style}} chip style}

@@ -57,7 +57,7 @@ set optspec {
         adj {{default} active}
         chip {default ring}}
     disabledforeground {type color values {gray white black}
-        phrases {{text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}}
+        phrases {{disabled text} {text color when disabled} {grayed text color} {disabled text colour} {disabled text color} {disabled foreground} {disabled color}}
         post {{disabled text} {text when disabled}}
         chip {disabled text color}}
     font {type font values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}}
@@ -112,8 +112,9 @@ set optspec {
     repeatinterval {type ms values {50 100 200}
         phrases {{repeats every} {auto-repeat interval} {auto-repeat every} {repeat interval} {repeat every} {repeating every}}
         chip {repeat interval}}
-    state {type enum values {disabled active normal}
+    state {type enum values {disabled active normal readonly}
         phrases {{set to state} {its state} state {in state} {the state}}
+        adj {{read only} readonly {read-only} readonly readonly readonly}
         chip state}
     style {type name values {Accent.TButton Toolbutton Big.TLabel Heading.TLabel}
         phrases {{using style} {with the style} {style name} style {ttk style} {the style}}
@@ -135,4 +136,142 @@ set optspec {
     wraplength {type distance values {100 150 200 300}
         phrases {{whose text wraps at} {that wraps at} {wraps at} {wrap width} {text wraps at} {line wrap at} {wrap length} wraplength {wrap at} {wrapped at} {wrapping at}}
         chip {wrap length}}
+    autoseparators {type boolean
+        phrases {{auto separators} {with undo separators} {automatic undo separators}}
+        off {{no auto separators} {no undo separators}}
+        chip {undo separators}}
+    blockcursor {type boolean
+        phrases {{block cursor} {a block cursor} {block caret}}
+        off {{thin cursor} {line cursor}}
+        chip {block cursor}}
+    buttonbackground {type color values {gray blue white}
+        phrases {{button background} {arrow background} {spin button color} {arrow color}}
+        chip {arrow color}}
+    buttoncursor {type cursor values {hand2 arrow watch}
+        phrases {{button cursor} {arrow cursor} {cursor over the arrows}}
+        chip {arrow cursor}}
+    buttondownrelief {type relief values {sunken groove flat}
+        phrases {{pressed arrow relief} {button down relief} {relief of a pressed arrow}}
+        chip {pressed arrow relief}}
+    buttonuprelief {type relief values {raised flat ridge}
+        phrases {{arrow relief} {button up relief} {relief of the arrows}}
+        chip {arrow relief}}
+    disabledbackground {type color values {gray white yellow}
+        phrases {{disabled background} {background when disabled} {disabled background color}}
+        chip {disabled background}}
+    endline {type int values {10 20 50}
+        phrases {{end line} {last line} {ending at line} {ends at line}}
+        chip {end line}}
+    exportselection {type boolean
+        phrases {{exports the selection} {that exports the selection} {export selection}}
+        off {{no export selection} {not exporting the selection} {does not export the selection}}
+        chip {export selection}}
+    format {type format values {%.2f %5.1f %3.0f}
+        phrases {format {number format} {formatted as} {with the format}}
+        chip format}
+    from {type int values {0 1 5 10}
+        phrases {minimum {min value} {lowest value} {smallest value}}
+        chip from}
+    to {type int values {10 20 50 100}
+        phrases {maximum {max value} {highest value} {largest value}}
+        chip to}
+    inactiveselectbackground {type color values {gray yellow blue}
+        phrases {{inactive selection color} {unfocused selection color} {selection color when unfocused}}
+        chip {inactive selection}}
+    increment {type int values {1 2 5 10}
+        phrases {increment {step size} {increments of} {stepping by} {step}}
+        chip step}
+    insertbackground {type color values {red blue black}
+        phrases {{caret color} {insert color} {insertion cursor color} {text cursor color}}
+        chip {caret color}}
+    insertborderwidth {type distance values {1 2}
+        phrases {{caret border} {insert border width} {caret border width}}
+        chip {caret border}}
+    insertofftime {type ms values {200 300 500}
+        phrases {{caret off time} {blink off time} {cursor off time}}
+        chip {blink off}}
+    insertontime {type ms values {400 600 800}
+        phrases {{caret on time} {blink on time} {cursor on time}}
+        chip {blink on}}
+    insertunfocussed {type enum values {hollow solid none}
+        phrases {{caret when unfocused} {unfocused caret} {caret without focus}}
+        chip {unfocused caret}}
+    insertwidth {type distance values {1 2 3 4}
+        phrases {{caret width} {insert width} {text cursor width}}
+        chip {caret width}}
+    invalidcommand {type command values {onBad warnUser beep}
+        phrases {{invalid command} {on invalid runs} {when invalid calls} {that calls on bad input}}
+        chip {invalid command}}
+    maxundo {type int values {10 50 100}
+        phrases {{max undo} {undo limit} {undo levels} {at most undo steps}}
+        chip {undo limit}}
+    placeholder {type slot slot text chip text}
+    placeholderforeground {type color values {gray blue}
+        phrases {{placeholder color} {hint color} {placeholder text color}}
+        chip {placeholder color}
+        post {{placeholder color} {placeholder text color} {placeholder text}}}
+    readonlybackground {type color values {gray yellow white}
+        phrases {{read only background} {readonly background} {background when read only}}
+        chip {read-only background}}
+    selectbackground {type color values {blue yellow green}
+        phrases {{selection color} {selection background} {select background}}
+        chip {selection color}}
+    selectborderwidth {type distance values {0 1 2}
+        phrases {{selection border} {selection border width} {select border width}}
+        chip {selection border}}
+    selectforeground {type color values {white black}
+        phrases {{selected text color} {selection text color} {select foreground}}
+        chip {selected text color}}
+    setgrid {type boolean
+        phrases {{sets the grid} {set grid} {that sets the window grid}}
+        off {{no set grid} {not setting the grid}}
+        chip {set grid}}
+    show {type char values {* •}
+        phrases {show {masked with} {hidden with} {shows the character}}
+        chip {mask character}}
+    spacing1 {type distance values {2 4 8}
+        phrases {{space above lines} {paragraph spacing above} {spacing above}}
+        chip {space above}}
+    spacing2 {type distance values {1 2 4}
+        phrases {{line spacing} {space between wrapped lines} {wrapped line spacing}}
+        chip {line spacing}}
+    spacing3 {type distance values {2 4 8}
+        phrases {{space below lines} {paragraph spacing below} {spacing below}}
+        chip {space below}}
+    startline {type int values {1 5 10}
+        phrases {{start line} {first line} {starting at line} {starts at line}}
+        chip {start line}}
+    tabs {type distance values {40 60 80}
+        phrases {{tab stops at} {tabs at} {tab stop} {tab width}}
+        chip tabs}
+    tabstyle {type enum values {tabular wordprocessor}
+        phrases {{tab style} {tabs in the style}}
+        chip {tab style}}
+    undo {type boolean
+        phrases {{with undo} {undo enabled} {that can undo} {undoable}}
+        off {{no undo} {without undo} {undo off}}
+        chip undo}
+    validate {type enum values {key focus focusout all}
+        phrases {{validate on} {validation on} {validates on} {checked on}}
+        chip validate}
+    validatecommand {type command values {checkInput isNumber validate}
+        phrases {{validate command} {validated by} {checked by} {validation command}}
+        chip {validate command}}
+    values {type list values {{Small Medium Large} {Red Green Blue} {Low High}}
+        phrases {values options choices}
+        chip options}
+    wrap {type enum values {word char none}
+        phrases {wrap {wrapping} {wraps by} {wrap mode}}
+        adj {{word wrapped} word {word wrap} word {no wrap} none {no wrapping} none {char wrapped} char}
+        chip wrap}
+    xscrollcommand {type command values {hscroll onScrollX}
+        phrases {{horizontal scroll command} {x scroll command} {scrolls sideways with}}
+        chip {x scroll}}
+    yscrollcommand {type command values {vscroll onScrollY}
+        phrases {{vertical scroll command} {y scroll command} {scrolls with}}
+        chip {y scroll}}
+    spinbox/wrap {type boolean
+        phrases {{wraps around} {that wraps around} {wrapping around} {wraps at the ends} {cycles around}}
+        off {{no wrap around} {stops at the ends} {does not wrap around}}
+        chip {wrap around}}
 }

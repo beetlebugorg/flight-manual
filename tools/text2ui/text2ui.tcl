@@ -376,17 +376,21 @@ switch -- [lindex $argv 0] {
     wideset {
         # The frozen held-out requests of the new kinds and options of a
         # group: test-mode requests with a kind of the group, or with an
-        # option (inputs). Prints the Tcl of tools/text2ui/wideset.tcl.
-        set groups {options {button label}}
+        # option (options). Prints the Tcl of tools/text2ui/wideset.tcl.
+        # -groups makes only some groups: a new group goes in with the old
+        # groups as they were.
+        set groups {options {button label} inputs {entry text spinbox}}
         set gen::seed [opt -seed 4242]
         set out {}
+        set only [opt -groups [dict keys $groups]]
         foreach {g kinds} $groups {
+            if {$g ni $only} continue
             set c 0
             while {$c < [opt -n 50]} {
                 lassign [gen::example test] words tags rel prog starts full
                 set hit 0
                 foreach w [lindex $prog 1] {
-                    if {[dict get $w kind] in $kinds && [dict get [t2u::opts::clean $w] opts] ne ""} {set hit 1}
+                    if {[dict get $w kind] in $kinds && ($g eq "inputs" || [dict get [t2u::opts::clean $w] opts] ne "")} {set hit 1}
                 }
                 if {!$hit} continue
                 append out "    [list [gen::text [lmap t $full {lindex $t 0}]]]\n    [list [t2u::progString $prog]] $g\n"
@@ -410,6 +414,10 @@ switch -- [lindex $argv 0] {
                 set name [string range $name 1 end]
                 set e [dict create type "" default $def]
                 if {[dict exists $optspec $name]} {set e [dict merge $e [dict get $optspec $name]]}
+                # An entry of one command: "spinbox/wrap" for spinbox and
+                # ttk::spinbox.
+                set base [namespace tail $cmd]
+                if {[dict exists $optspec $base/$name]} {set e [dict merge {type "" default ""} [dict get $optspec $base/$name]]}
                 dict set e default $def
                 append out "        $name [list $e]\n"
             }

@@ -154,11 +154,11 @@ test text2ui-18 {the English of a program with options parses back to the progra
     }
 } -result {1 1 1 1}
 
-test text2ui-19 {each option of a button and a label parses back from its English} -setup {
+test text2ui-19 {each option of a button, a label, an entry, a text, and a spinbox parses back from its English} -setup {
     foreach f {model search scope calib} {source [file join [file dirname [info script]] .. lib text2ui $f.tcl]}
 } -body {
     set bad {}
-    foreach kind {button label} {
+    foreach kind {button label entry text spinbox} {
         foreach c [dict get $t2u::kindCmds $kind] {
             dict for {n e} [dict get $t2u::options $c] {
                 if {[dict get $e type] in {"" slot boolean} || $n in {state background}} continue

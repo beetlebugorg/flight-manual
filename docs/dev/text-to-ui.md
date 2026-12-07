@@ -10,7 +10,7 @@ The output is one widget, or two widgets and one relation between them. There ar
 
 | Slot | Values |
 |---|---|
-| kind | `button`, `label`, `entry`, `checkbutton`, `radiobutton`, `scale` |
+| kind | `button`, `label`, `entry`, `text` (a text area), `spinbox`, `checkbutton`, `radiobutton`, `scale` |
 | text | Words copied from the request |
 | color | `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `gray`, `black`, `white`, `brown` |
 | size | `small`, `normal`, `large` |
@@ -36,7 +36,17 @@ The code uses ttk by default (`ttk::button`), and the classic widget when the re
 
 The page shows a chip for each run of words: the word and its role ("blue: color", "width 20: width", "raised: relief").
 
-**Coverage.** `text2ui.tcl coverage -kinds {button label}` checks each option of each kind: an English in the table, a train phrase of the generator that the strip reads back, a frozen case in `tools/text2ui/kindcases.tcl`, and a chip. It exits 1 at a gap. Button: 35 of 35 options. Label: 30 of 30.
+**Coverage.** `text2ui.tcl coverage -kinds {button label}` checks each option of each kind: an English in the table, a train phrase of the generator that the strip reads back, a frozen case in `tools/text2ui/kindcases.tcl`, and a chip. It exits 1 at a gap. Coverage of each kind:
+
+| Kind | Commands | Options covered |
+|---|---|---|
+| button | `ttk::button`, `button` | 35 of 35 |
+| label | `ttk::label`, `label` | 30 of 30 |
+| entry | `ttk::entry`, `entry` | 35 of 35 |
+| text | `text` | 41 of 41 |
+| spinbox | `ttk::spinbox`, `spinbox` | 49 of 49 |
+
+An option of one command can have its own entry in `optspec.tcl`: `spinbox/wrap` is a boolean (the spinbox wraps at the ends), and `wrap` of a text is a mode (`word`, `char`, `none`). Before an option goes to a widget, its value must fit the type of the option of that kind. The code gives an option only to a command that has it: a classic spinbox has no `-show`.
 
 ## The program
 
@@ -223,12 +233,12 @@ The JSON of `t2u::make` has `supported` and `message`. With `supported` false, t
 
 **Calibration.** The confidence of the search was a softmax over the programs of the beam, so a wrong program often had 1.000. `text2ui.tcl calib` runs the search on the dev set and 600 fuzz requests of the seed 555, which no test reads. It puts each result in a bin of its raw confidence, and writes the accuracy of each bin, pooled until it does not fall, into `lib/text2ui/calib.tcl`. The pane shows that accuracy: the shown percent is the measured accuracy at that score. With S5, a raw confidence of 0.999 or more shows 93%, and below 0.5 shows 38%.
 
-### Results of the options
+### Results of the options and the inputs
 
-With the model S5 (no new train run: the model does not read the option words). The sets:
+With the model S5 (no new train run: the model does not read the option words, and a kind word of a text area or a spinbox names its kind through the kind words). The sets:
 
-- **cases.** 40 hand-written requests of the options of a button and a label, and of an entry (`kindcases.tcl`). The tuning reads them.
-- **held out.** 50 generated requests with held-out pieces and texts, frozen in `wideset.tcl`.
+- **cases.** 40 hand-written requests of the options of a button and a label (group `options`), and 44 of an entry, a text area, and a spinbox (group `inputs`), in `kindcases.tcl`. The tuning reads them.
+- **held out.** 50 generated requests with held-out pieces and texts for each group, frozen in `wideset.tcl`. `wideset -groups inputs` added the group `inputs` and kept the group `options` as it was.
 - **fresh.** 30 requests of the options of a button and a label, by a writer who did not read the code, frozen in `freshwide.tcl` (group `options`). Only counted. The other groups of the file are for the new kinds.
 - **fuzz.** The fuzz set of seed 777 now has options too, so its count is not the count of the old fuzz set.
 
@@ -241,7 +251,12 @@ With the model S5 (no new train run: the model does not read the option words). 
 | Option cases (40) | - | 39 |
 | Option held out (50) | - | 44 |
 | Option fresh (30) | - | 18 |
-| Fuzz (300, with options) | - | 257 |
+| Input cases (44) | - | 44 |
+| Input held out (50) | - | 46 |
+| Input fresh (25) | 13 | 16 |
+| Fuzz (300, with options) | - | 263 |
+
+The fresh group `inputs` has the step of a number field: its gold went from `step=N` to the names of Tk, `increment=N` for a spinbox and `resolution=N` for a slider.
 
 The strip takes about 1 ms for each request.
 

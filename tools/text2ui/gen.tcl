@@ -55,6 +55,8 @@ namespace eval gen {
         checkbutton {checkbox {check box} checkbutton {tick box}}
         radiobutton {{radio button} radio radiobutton {option button}}
         scale {slider scale {range slider}}
+        text {{text area} textarea {text editor} {text area}}
+        spinbox {spinbox {spin box} spinner {number field} {number box} stepper {number input} spinbox}
     }
     variable colorW {red orange yellow green teal blue purple pink gray grey
         black white brown violet cyan crimson}
@@ -179,6 +181,11 @@ proc gen::tableOption {name e} {
     variable anchorWords
     set type [dict get $e type]
     if {$type in {"" slot}} {return ""}
+    if {$type eq "list"} {
+        set v [pool [dict get $e values]]
+        set surf "[join [lrange $v 0 end-1] {, }] and [lindex $v end]"
+        return [list post [optPhrase "with [pool [dict get $e phrases]] $surf" {}] $name $v]
+    }
     if {$type eq "boolean"} {
         if {[t2u::dget $e off {}] ne "" && [chance 0.4]} {
             return [list post [optPhrase "with [pool [dict get $e off]]" {}] $name 0]
@@ -273,6 +280,7 @@ proc gen::options {kind kw} {
             # The state active is only of a button, a label, a check box,
             # and a radio button.
             if {$key eq "state" && $val eq "active" && $kind ni {button label checkbutton radiobutton}} continue
+            if {$key eq "state" && $val eq "readonly" && $kind ni {entry spinbox combobox}} continue
             if {$where eq "pre"} {lappend pre $toks} else {lappend post $toks}
             dict set gold $key $val
         }
@@ -301,7 +309,7 @@ proc gen::options {kind kw} {
         if {[chance 0.2]} {
             set n [pick {1 2 5 10}]
             lappend post [optPhrase [pool [dict get $optPost step]] [list N $n]]
-            dict set gold step $n
+            dict set gold increment $n
         }
         if {[chance 0.3]} {
             set n [pick {1 3 5 7 10 42}]
