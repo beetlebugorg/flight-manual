@@ -937,7 +937,9 @@ proc t2t::gen::heldOut {shape} {expr {[t2t::hash $shape] % 10 == 0}}
 # shape of a request is held out.
 proc t2t::gen::train {seed index {nreq 1}} {
     variable mode train
-    set s [sample $seed $index $nreq]
+    # A sample whose words do not read back is left out (t2t.tcl check
+    # counts them).
+    if {[catch {sample $seed $index $nreq} s]} {return ""}
     if {[dict get $s held]} {return ""}
     set reqs {}
     foreach r [dict get $s reqs] {
@@ -953,7 +955,7 @@ proc t2t::gen::heldSet {seed n} {
     variable mode test
     set out {}
     for {set i 0} {[llength $out] < $n} {incr i} {
-        set s [sample $seed $i 1]
+        if {[catch {sample $seed $i 1} s]} continue
         if {![dict get $s held]} continue
         set r [lindex [dict get $s reqs] 0]
         if {![heldOut [t2t::shape [dict get $r gold]]]} continue

@@ -172,9 +172,15 @@ namespace eval t2t::opt {
     variable table {}
 }
 
-# The table: ztk command -> option -> spec.
+# The table: ztk command -> option -> spec. The spec of each option comes
+# from specs above. When the shared table of text to UI is loaded
+# (lib/text2ui/options.tcl, t2u::options), its words of an option go in
+# too: its phrases before the value and after the value, its adjectives
+# of the values of an enum, and its words of on and off. An option that
+# the shared table has with no words, and a command that it does not
+# have (canvas, ttk::notebook, ttk::panedwindow, menu), keep only the
+# words of specs.
 proc t2t::optionTable {} {
-    if {[info exists ::t2u::options]} {return $::t2u::options}
     variable ::t2t::opt::table
     if {$table ne ""} {return $table}
     set out {}
@@ -189,10 +195,50 @@ proc t2t::optionTable {} {
             } else {
                 error "no spec for $cmd $o"
             }
+            if {[info exists ::t2u::options]} {set spec [t2t::opt::shared $cmd $o $spec]}
             dict set out $cmd $o $spec
         }
     }
     set table $out
+}
+
+# The spec of an option with the words of the shared table added.
+proc t2t::opt::shared {cmd o spec} {
+    set name [string range $o 1 end]
+    if {![dict exists $::t2u::options $cmd $name]} {return $spec}
+    set sh [dict get $::t2u::options $cmd $name]
+    if {[dict get $sh type] eq ""} {return $spec}
+    set type [dict get $spec type]
+    set phrases [t2t::dget $spec phrases {}]
+    switch -- $type {
+        enum {
+            set vals [t2t::dget $spec values {}]
+            foreach {w v} [t2t::dget $sh adj {}] {
+                if {$v ni $vals} continue
+                set ps [t2t::dget $phrases $v {}]
+                if {$w ni $ps} {lappend ps $w}
+                dict set phrases $v $ps
+            }
+        }
+        bool {
+            foreach {v key} {1 phrases 0 off} {
+                set ps [t2t::dget $phrases $v {}]
+                foreach w [t2t::dget $sh $key {}] {if {$w ni $ps} {lappend ps $w}}
+                if {[llength $ps]} {dict set phrases $v $ps}
+            }
+        }
+        const - list - style - class {}
+        default {
+            foreach w [t2t::dget $sh phrases {}] {
+                if {"$w %v" ni $phrases} {lappend phrases "$w %v"}
+            }
+            foreach w [t2t::dget $sh post {}] {
+                if {"%v $w" ni $phrases} {lappend phrases "%v $w"}
+            }
+        }
+    }
+    if {[llength $phrases]} {dict set spec phrases $phrases}
+    return $spec
 }
 
 proc t2t::opt::cmdOf {kind} {
@@ -315,10 +361,16 @@ proc t2t::opt::read {kind toks} {
             set r [matchPhrase [split $p " "] $toks]
             if {$r ne ""} {
                 set v [parseValue $kind $o $r]
-                if {$v ne "\0"} {return [list $o $v]}
+                set len [expr {[llength $toks] - [llength $r]}]
+                if {$v ne "\0" && (![info exists best] || $len > [lindex $best 0])} {
+                    set best [list $len $o $v]
+                }
             }
         }
     }
+    # The phrase with the most words wins: "using the font X" is the font
+    # X, not the value "the font X" of the phrase "using".
+    if {[info exists best]} {return [lrange $best 1 2]}
     # The generic form: the name, a connective, the value.
     set first [lindex $low 0]
     set name [string trimleft $first -]

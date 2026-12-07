@@ -27,6 +27,7 @@
 
 set here [file dirname [file normalize [info script]]]
 set top [file dirname [file dirname [file dirname $here]]]
+source [file join $top lib text2ui options.tcl]
 foreach f {lex tree emit read options gen score model decode} {source [file join $top lib text2ui tree $f.tcl]}
 
 proc opt {name default} {
@@ -300,6 +301,7 @@ proc stream::start {seed first V w} {
         set tid [thread::create]
         thread::send $tid [list set ::top $::top]
         thread::send $tid {
+            source [file join $::top lib text2ui options.tcl]
             foreach f {lex tree emit read options gen model} {source [file join $::top lib text2ui tree $f.tcl]}
         }
         thread::send $tid [list proc streamChunk {seed from n V} [info body ::streamChunk]]
