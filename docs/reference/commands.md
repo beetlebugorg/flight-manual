@@ -98,7 +98,7 @@ The plugins of a site get nothing more with `serve` than with `build`: the serve
 flight-manual version
 ```
 
-Prints the version, such as `flight-manual 1.0.0-alpha.1`. `--version` is the same command.
+Prints the version, such as `flight-manual 1.0.0-alpha.2`. `--version` is the same command.
 
 ## help
 
