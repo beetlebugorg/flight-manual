@@ -57,6 +57,8 @@ namespace eval gen {
         scale {slider scale {range slider}}
         text {{text area} textarea {text editor} {text area}}
         spinbox {spinbox {spin box} spinner {number field} {number box} stepper {number input} spinbox}
+        combobox {dropdown {combo box} combobox {drop down} {select box} {dropdown list} dropdown {choice box}}
+        listbox {listbox {list box} {scrolling list} listbox}
     }
     variable colorW {red orange yellow green teal blue purple pink gray grey
         black white brown violet cyan crimson}
@@ -202,6 +204,7 @@ proc gen::tableOption {name e} {
     set surf $v
     if {$type eq "color"} {set gold [t2u::colorOf $v]}
     if {$type eq "anchor"} {set surf [pool [dict get $anchorWords $v]]}
+    if {$type eq "string" && [llength $v] > 1} {set surf "\"$v\""}
     variable noBackground
     if {$name eq "background" && $noBackground} {return ""}
     if {$name eq "background"} {
@@ -316,6 +319,12 @@ proc gen::options {kind kw} {
             lappend post [optPhrase [pool [dict get $optPost value]] [list N $n]]
             dict set gold value $n
         }
+    }
+    # The items of a dropdown and a listbox.
+    if {$kind in {combobox listbox} && [chance 0.5] && ![dict exists $gold values]} {
+        lassign [tableOption values [t2u::opts::entryOf values]] where toks key val
+        lappend post $toks
+        dict set gold values $val
     }
     # The words of a multiline or password kind hold the option words.
     list $gold $pre $post $kw

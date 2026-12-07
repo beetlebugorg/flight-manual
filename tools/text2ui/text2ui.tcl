@@ -379,7 +379,8 @@ switch -- [lindex $argv 0] {
         # option (options). Prints the Tcl of tools/text2ui/wideset.tcl.
         # -groups makes only some groups: a new group goes in with the old
         # groups as they were.
-        set groups {options {button label} inputs {entry text spinbox}}
+        set groups {options {button label} inputs {entry text spinbox}
+            choices {checkbutton radiobutton combobox listbox}}
         set gen::seed [opt -seed 4242]
         set out {}
         set only [opt -groups [dict keys $groups]]
@@ -390,7 +391,7 @@ switch -- [lindex $argv 0] {
                 lassign [gen::example test] words tags rel prog starts full
                 set hit 0
                 foreach w [lindex $prog 1] {
-                    if {[dict get $w kind] in $kinds && ($g eq "inputs" || [dict get [t2u::opts::clean $w] opts] ne "")} {set hit 1}
+                    if {[dict get $w kind] in $kinds && ($g ne "options" || [dict get [t2u::opts::clean $w] opts] ne "")} {set hit 1}
                 }
                 if {!$hit} continue
                 append out "    [list [gen::text [lmap t $full {lindex $t 0}]]]\n    [list [t2u::progString $prog]] $g\n"

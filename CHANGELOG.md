@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- "Make a widget" makes a dropdown (`ttk::combobox`) and a listbox, and knows each option of a check box, a radio button, a dropdown, and a listbox.
+
 ## v1.0.0-alpha.2
 
 The second alpha. The release has the GitHub Action of `action.yml`, and the search panel has filters as pills and completion in the field.
