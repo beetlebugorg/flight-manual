@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## v1.0.0-alpha.2
+
+The second alpha. The release has the GitHub Action of `action.yml`, and the search panel has filters as pills and completion in the field.
 
 - A search field of a page (`data-fm-filter`): a field of the panel, with first pills such as `command:`, that also hides the rows of a list of the page that are not results. The index of the reference of the ztcl site uses it in place of its own filter.
 - "Make a widget" makes a text area (`text`) and a spinbox, and knows each option of an entry, a text area, and a spinbox.

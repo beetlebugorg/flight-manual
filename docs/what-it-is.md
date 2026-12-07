@@ -27,7 +27,7 @@ Each build checks each link and each anchor. A dead link stops the build. A pict
 
 ## What it does not do
 
-These limits are true for version 1.0.0-alpha.1:
+These limits are true for version 1.0.0-alpha.2:
 
 - It has four built-in styles: `modern`, `manual`, `swiss`, and `book`. A site can give its own style folder.
 - It builds a site in one language.
