@@ -82,7 +82,7 @@ namespace eval fm::meaning {
     # The subword rows of each word that `grams` saw.
     variable gramsof {}
     # The options of the model, and their defaults.
-    variable defaults {dims 64 window 5 minc 3 maxv 4096 neg 5 steps 60 rate 0.05 seed 1 weight 0 top 32 sentences 40 synonyms {} pairmax 60 reuse 10 limit 300 tune 1 enc 0 grams 2048 beta 0.3 typos 3 sharp 10 batch 1024 epochs 4 srate 0.003}
+    variable defaults {dims 64 window 5 minc 3 maxv 4096 neg 5 steps 60 rate 0.05 seed 1 weight 0 top 32 sentences 40 synonyms {} pairmax 60 reuse 10 limit 300 tune 1 enc 0 grams 2048 beta 0.3 typos 3 sharp 10 batch 1024 epochs 4 srate 0.003 scale 0 patience 2}
 }
 
 # The stem of a word. web/find.tcl has the same rules.
@@ -779,6 +779,28 @@ proc fm::meaning::misspell {name n} {
 # in batches of `batch` sentences in the order of `perm` with the seed.
 # Each tenth sentence of a page is held out, and the counts give the
 # part of them with the right entry first.
+# The made queries of the text TEXT of a description, at most N forms:
+# with its first verb in the base form when it starts with a verb in the
+# third person.
+proc fm::meaning::made {text n} {
+    regsub {[.!?;:].*$} [string trim $text] "" t
+    set t [string tolower $t]
+    if {[llength $t] < 2} { return {} }
+    set v [lindex $t 0]
+    set rest [lrange $t 1 end]
+    if {[regexp {^(.*[^aeiou])ies$} $v -> b]} {
+        set v ${b}y
+    } elseif {[regexp {^(.*(?:ss|sh|ch|x|z))es$} $v -> b]} {
+        set v $b
+    } elseif {[regexp {^(.*[^s])s$} $v -> b] && $v ni {this its has was is}} {
+        set v $b
+    } else {
+        return [lrange [list $t "what is $t"] 0 [expr {$n - 1}]]
+    }
+    set a "$v $rest"
+    lrange [list $a "how do i $a" "how to $a" "a way to $a" "i want to $a" "$rest"] 0 [expr {$n - 1}]
+}
+
 proc fm::meaning::model {d model pages o {docs {}}} {
     set T ::ztcl::tensor
     lassign [names $d] names phrases
@@ -795,9 +817,17 @@ proc fm::meaning::model {d model pages o {docs {}}} {
     set class {}
     set train {}
     set hold {}
+    # The lines of the options of each page, for the made queries.
+    set optlines {}
+    foreach e [dict get $d entries] {
+        lassign $e k path anchor title line
+        if {[lindex $kinds $k] eq "option" && $line ne ""} { dict lappend optlines $path $line }
+    }
     set n -1
     foreach e [dict get $d entries] {
         incr n
+        lassign $e k path
+        if {![dict exists $optlines $path]} { dict set optlines $path {} }
         lassign $e k path anchor title line
         set kind [lindex $kinds $k]
         if {$anchor ne "" || $kind eq "heading" || [dict exists $seen $path] || ![dict exists $pages $path]} { continue }
@@ -819,13 +849,27 @@ proc fm::meaning::model {d model pages o {docs {}}} {
             }
         }
         set j 0
+        set scale [dict get $o scale]
+        set cap [expr {$scale > 0 ? $scale * [dict get $o sentences] : [dict get $o sentences]}]
         foreach sent [sentences [dict get $pages $path]] {
             set ts [tokens $sent $names $phrases]
             if {[llength $ts] < 2} { continue }
             set q [feats $model $ids $ts $sent $o]
             if {$q eq ""} { continue }
             if {$j % 10 == 9} { lappend hold [list $c $q] } else { lappend train [list $c $q] }
-            if {[incr j] >= [dict get $o sentences]} { break }
+            if {[incr j] >= $cap} { break }
+        }
+        # With scale > 0, the made queries of the entry: the forms of a
+        # question from its description, and from the line of each of its
+        # options ("Sorts a list." gives "sort a list", "how do I sort a
+        # list", "how to sort a list", "a way to sort a list").
+        if {$scale > 0} {
+            foreach text [list $head {*}[dict get $optlines $path]] {
+                foreach m [made $text $scale] {
+                    set q [feats $model $ids [tokens $m $names $phrases] $m $o]
+                    if {$q ne ""} { lappend train [list $c $q] }
+                }
+            }
         }
     }
     # The extra examples, at most pairmax for each entry.
@@ -878,7 +922,13 @@ proc fm::meaning::model {d model pages o {docs {}}} {
     set tune [dict get $o tune]
     set rate [dict get $o srate]
     set step 0
-    for {set ep 0} {$ep < [dict get $o epochs]} {incr ep} {
+    # With scale > 0, more epochs, and the best epoch on the held-out
+    # sentences: the training stops after `patience` epochs with no gain.
+    set epochs [dict get $o epochs]
+    if {[dict get $o scale] > 0} { set epochs [expr {$epochs * 2 + 2}] }
+    set best -1
+    set worse 0
+    for {set ep 0} {$ep < $epochs} {incr ep} {
         set order [$T flat [$T perm $ns [expr {[dict get $o seed] + $ep}]]]
         for {set at 0} {$at < $ns} {incr at $B} {
             set idx [lrange $order $at [expr {$at + $B - 1}]]
@@ -919,7 +969,21 @@ proc fm::meaning::model {d model pages o {docs {}}} {
                 set $P_ [$T sub [set $P_] [$T div [$T mul [set $m] $c1] [$T add [$T sqrt [$T mul [set $v] $c2]] 1e-8]]]
             }
         }
+        if {[dict get $o scale] > 0 && [llength $hold]} {
+            set hx [pool $E [lmap x $hold { lindex $x 1 }]]
+            set got [$T flat [$T argmax [$T linear [$T matmul $hx $M] $U] -axis 1]]
+            set r 0
+            foreach g $got x $hold { if {$g == [lindex $x 0]} { incr r } }
+            if {$r > $best} {
+                set best $r
+                set worse 0
+                set keep [list $U $M $E]
+            } elseif {[incr worse] >= [dict get $o patience]} {
+                break
+            }
+        }
     }
+    if {[info exists keep]} { lassign $keep U M E }
     # The part of the held-out sentences with the right entry first.
     set right 0
     if {[llength $hold]} {
