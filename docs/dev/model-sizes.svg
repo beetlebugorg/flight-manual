@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" width="640" height="320" font-family="sans-serif" font-size="12">
+<rect width="640" height="320" fill="#fff"/>
+<line x1="56" y1="276.0" x2="490" y2="276.0" stroke="#e5e7eb"/><text x="48" y="280.0" text-anchor="end" fill="#374151">0</text>
+<line x1="56" y1="233.3" x2="490" y2="233.3" stroke="#e5e7eb"/><text x="48" y="237.3" text-anchor="end" fill="#374151">10</text>
+<line x1="56" y1="190.7" x2="490" y2="190.7" stroke="#e5e7eb"/><text x="48" y="194.7" text-anchor="end" fill="#374151">20</text>
+<line x1="56" y1="148.0" x2="490" y2="148.0" stroke="#e5e7eb"/><text x="48" y="152.0" text-anchor="end" fill="#374151">30</text>
+<line x1="56" y1="105.3" x2="490" y2="105.3" stroke="#e5e7eb"/><text x="48" y="109.3" text-anchor="end" fill="#374151">40</text>
+<line x1="56" y1="62.7" x2="490" y2="62.7" stroke="#e5e7eb"/><text x="48" y="66.7" text-anchor="end" fill="#374151">50</text>
+<line x1="56" y1="20.0" x2="490" y2="20.0" stroke="#e5e7eb"/><text x="48" y="24.0" text-anchor="end" fill="#374151">60</text>
+<text x="56.0" y="294" text-anchor="middle" fill="#374151">0.25 MB</text>
+<text x="184.5" y="294" text-anchor="middle" fill="#374151">0.5 MB</text>
+<text x="312.9" y="294" text-anchor="middle" fill="#374151">1 MB</text>
+<text x="441.4" y="294" text-anchor="middle" fill="#374151">2 MB</text>
+<text x="273.0" y="314" text-anchor="middle" fill="#374151">Size of meaning.json</text>
+<text x="14" y="148.0" transform="rotate(-90 14 148.0)" text-anchor="middle" fill="#374151">Fresh questions, right first result (of 100)</text>
+<polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="85.6,101.1 184.2,92.5 332.2,88.3 445.7,139.5 485.7,148.0"/>
+<circle cx="85.6" cy="101.1" r="3.5" fill="#2563eb"/>
+<circle cx="184.2" cy="92.5" r="3.5" fill="#2563eb"/>
+<circle cx="332.2" cy="88.3" r="3.5" fill="#2563eb"/>
+<circle cx="445.7" cy="139.5" r="3.5" fill="#2563eb"/>
+<circle cx="485.7" cy="148.0" r="3.5" fill="#2563eb"/>
+<line x1="506" y1="30" x2="526" y2="30" stroke="#2563eb" stroke-width="2.5"/><text x="532" y="34" fill="#111827">ztcl, same data</text>
+<polyline fill="none" stroke="#93c5fd" stroke-width="2.5" points="184.2,109.6 332.2,109.6 445.7,122.4"/>
+<circle cx="184.2" cy="109.6" r="3.5" fill="#93c5fd"/>
+<circle cx="332.2" cy="109.6" r="3.5" fill="#93c5fd"/>
+<circle cx="445.7" cy="122.4" r="3.5" fill="#93c5fd"/>
+<line x1="506" y1="50" x2="526" y2="50" stroke="#93c5fd" stroke-width="2.5"/><text x="532" y="54" fill="#111827">ztcl, scaled data</text>
+<polyline fill="none" stroke="#c2410c" stroke-width="2.5" points="75.0,173.6 174.5,169.3 326.3,173.6 440.4,169.3"/>
+<circle cx="75.0" cy="173.6" r="3.5" fill="#c2410c"/>
+<circle cx="174.5" cy="169.3" r="3.5" fill="#c2410c"/>
+<circle cx="326.3" cy="173.6" r="3.5" fill="#c2410c"/>
+<circle cx="440.4" cy="169.3" r="3.5" fill="#c2410c"/>
+<line x1="506" y1="70" x2="526" y2="70" stroke="#c2410c" stroke-width="2.5"/><text x="532" y="74" fill="#111827">ztk, same data</text>
+<polyline fill="none" stroke="#fdba74" stroke-width="2.5" points="174.5,177.9 326.3,173.6 440.4,169.3"/>
+<circle cx="174.5" cy="177.9" r="3.5" fill="#fdba74"/>
+<circle cx="326.3" cy="173.6" r="3.5" fill="#fdba74"/>
+<circle cx="440.4" cy="169.3" r="3.5" fill="#fdba74"/>
+<line x1="506" y1="90" x2="526" y2="90" stroke="#fdba74" stroke-width="2.5"/><text x="532" y="94" fill="#111827">ztk, scaled data</text>
+</svg>
