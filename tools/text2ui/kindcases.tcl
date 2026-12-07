@@ -281,4 +281,48 @@ set kindcases {
     {col: label text=Fruits | listbox values={Apple Pear}} choices
     {two radio buttons: Yes and No}
     {col: radiobutton text=Yes | radiobutton text=No} choices
+    {a slider from 0 to 100 set to 30}
+    {single: scale from=0 to=100 value=30} ranges
+    {a vertical slider with step size 5 and a big step of 20}
+    {single: scale resolution=5 orient=vertical bigincrement=20} ranges
+    {a classic slider with 3 digits that shows its value, with the label Volume}
+    {single: scale text=Volume look=classic digits=3 showvalue=1} ranges
+    {a slider 300 pixels long with ticks every 25}
+    {single: scale length=300 tickinterval=25} ranges
+    {a slider with handle length 30, handle relief sunken, and track color gray}
+    {single: scale sliderlength=30 sliderrelief=sunken troughcolor=gray} ranges
+    {a slider with the state variable volume that calls refresh}
+    {single: scale command=refresh variable=volume} ranges
+    {a slider of class Knob with a hand cursor in ttk style Big.TScale}
+    {single: scale class=Knob cursor=hand2 style=Big.TScale} ranges
+    {a disabled slider that is not focusable}
+    {single: scale state=disabled takefocus=0} ranges
+    {a blue slider with hover color yellow and a 2 pixel border}
+    {single: scale color=blue activebackground=yellow borderwidth=2} ranges
+    {a slider in Courier 14 with text color red, sunken relief}
+    {single: scale font={Courier 14} foreground=red relief=sunken} ranges
+    {a slider with focus highlight color orange, highlight background gray, highlight thickness 2}
+    {single: scale highlightbackground=gray highlightcolor=orange highlightthickness=2} ranges
+    {a slider with repeat delay 400 and repeat interval 100, 15 characters wide}
+    {single: scale width=15 repeatdelay=400 repeatinterval=100} ranges
+    {a slider with min 1 and max 10 that hides its value}
+    {single: scale from=1 to=10 showvalue=0} ranges
+    {a progress bar at 40 percent}
+    {single: progressbar value=40} ranges
+    {a progress bar with maximum 200 and value 50}
+    {single: progressbar value=50 maximum=200} ranges
+    {an indeterminate progress bar 300 pixels long}
+    {single: progressbar mode=indeterminate length=300} ranges
+    {a vertical loading bar with animation phase 2}
+    {single: progressbar orient=vertical phase=2} ranges
+    {a progress bar of class Meter with a watch cursor, stored in the variable done}
+    {single: progressbar class=Meter cursor=watch variable=done} ranges
+    {a progress bar in ttk style Thin.TProgressbar that takes focus}
+    {single: progressbar style=Thin.TProgressbar takefocus=1} ranges
+    {a progress bar Loading above a Cancel button}
+    {col: progressbar text=Loading | button text=Cancel} ranges
+    {a label Volume next to a slider from 0 to 11}
+    {row: label text=Volume | scale from=0 to=11} ranges
+    {a progress bar in mode determinate}
+    {single: progressbar mode=determinate} ranges
 }

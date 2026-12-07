@@ -319,6 +319,54 @@ set optspec {
         phrases {{select mode} {selection mode} selectmode {that selects in mode}}
         adj {{multi select} multiple {multiple selection} multiple {single selection} single {multi-select} multiple {extended selection} extended}
         chip {select mode}}
+    bigincrement {type int values {10 20 25}
+        phrases {{big step} {big increment} {page step} {large step}}
+        chip {big step}}
+    digits {type int values {2 3 4}
+        phrases {{digits of} {precision of} {digit count} {number of digits}}
+        post {digits {significant digits} {digit precision}}
+        chip digits}
+    label {type slot slot text chip text}
+    length {type distance values {150 200 300 400}
+        phrases {length {length of} {a length of} {long by}}
+        post {{pixels long} {px long} {pixel long}}
+        chip length}
+    orient {type enum values {horizontal vertical}
+        phrases {orientation {oriented} orient {orientation of}}
+        adj {vertical vertical horizontal horizontal upright vertical}
+        chip orientation}
+    resolution {type int values {1 2 5 10}
+        phrases {resolution {step size} {snaps to} {snapping to}}
+        chip step}
+    showvalue {type boolean
+        phrases {{showing its value} {shows the value} {with the value shown} {value shown} {that shows its value}}
+        off {{no value shown} {hiding the value} {value hidden} {without the value shown} {that hides its value}}
+        chip {show value}}
+    sliderlength {type distance values {20 30 40}
+        phrases {{slider length} {handle length} {thumb length} {knob length}}
+        chip {handle length}}
+    sliderrelief {type relief values {raised sunken flat groove}
+        phrases {{slider relief} {handle relief} {knob relief} {thumb relief}}
+        chip {handle relief}}
+    tickinterval {type int values {10 20 25 50}
+        phrases {{ticks every} {tick interval} {tick marks every} {a tick every} {tick interval of}}
+        chip ticks}
+    troughcolor {type color values {gray blue yellow}
+        phrases {{trough color} {track color} {groove color} {trough colour} {track colour}}
+        chip {track color}}
+    value {type int values {10 25 30 50 75}
+        phrases {value {current value} {starting value} {initial value}}
+        chip value}
+    maximum {type int values {50 100 200 500}
+        phrases {maximum {maximum of} {max value} {out of a maximum of}}
+        chip maximum}
+    mode {type enum values {determinate indeterminate}
+        phrases {mode {in mode} {in the mode} {progress mode}}
+        adj {indeterminate indeterminate determinate determinate}
+        chip mode}
+    phase {type int values {0 1 2 3}
+        phrases {phase {animation phase} {phase of} {at phase}}
+        chip phase}
     spinbox/wrap {type boolean
         phrases {{wraps around} {that wraps around} {wrapping around} {wraps at the ends} {cycles around}}
         off {{no wrap around} {stops at the ends} {does not wrap around}}

@@ -10,7 +10,7 @@ The output is one widget, or two widgets and one relation between them. There ar
 
 | Slot | Values |
 |---|---|
-| kind | `button`, `label`, `entry`, `text` (a text area), `spinbox`, `checkbutton`, `radiobutton`, `combobox` (a dropdown), `listbox`, `scale` |
+| kind | `button`, `label`, `entry`, `text` (a text area), `spinbox`, `checkbutton`, `radiobutton`, `combobox` (a dropdown), `listbox`, `scale` (a slider), `progressbar` |
 | text | Words copied from the request |
 | color | `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `gray`, `black`, `white`, `brown` |
 | size | `small`, `normal`, `large` |
@@ -49,8 +49,10 @@ The page shows a chip for each run of words: the word and its role ("blue: color
 | radiobutton | `ttk::radiobutton`, `radiobutton` | 40 of 40 |
 | combobox | `ttk::combobox` | 22 of 22 |
 | listbox | `listbox` | 26 of 26 |
+| scale | `ttk::scale`, `scale` | 33 of 33 |
+| progressbar | `ttk::progressbar` | 11 of 11 |
 
-An option of one command can have its own entry in `optspec.tcl`: `spinbox/wrap` is a boolean (the spinbox wraps at the ends), and `wrap` of a text is a mode (`word`, `char`, `none`). `radiobutton/value` is a word (`value=small`), and the `value` of a spinbox is a number. Before an option goes to a widget, its value must fit the type of the option of that kind. The code gives an option only to a command that has it: a classic spinbox has no `-show`.
+An option of one command can have its own entry in `optspec.tcl`: `spinbox/wrap` is a boolean (the spinbox wraps at the ends), and `wrap` of a text is a mode (`word`, `char`, `none`). `radiobutton/value` is a word (`value=small`), and the `value` of a slider is a number. A phrase of an option with two types ("value small", "value 30") reads the value of each type. The top of a range is `to` of a slider and a spinbox and `maximum` of a progress bar, and "max 100" gives the key of the kind. A kind with only a ttk command (a dropdown, a progress bar) gets its color in a style. Before an option goes to a widget, its value must fit the type of the option of that kind. The code gives an option only to a command that has it: a classic spinbox has no `-show`.
 
 ## The program
 
@@ -279,6 +281,22 @@ The group `choices` has the check box, the radio button, the dropdown (`ttk::com
 | Choice fresh (25) | 14 | 16 |
 
 Each program of the choice cases and the choice held-out requests runs in ztk with no error.
+
+### Results of the ranges
+
+The group `ranges` has the slider (`scale`) and the progress bar, with the model S5: 22 cases in `kindcases.tcl`, 50 held-out requests in `wideset.tcl` (`wideset -groups ranges`), and the 25 requests of the group `ranges` in `freshwide.tcl`, which the tuning did not read. The generator no longer gives a progress bar the state disabled, because `ttk::progressbar` has no `-state`.
+
+| Set | Before | With the ranges |
+|---|---|---|
+| Held out (200) | 190 | 190 |
+| Fresh (100) | 91 | 91 |
+| Fresh 2 (100) | 87 | 87 |
+| Cases (25) | 21 | 21 |
+| Range cases (22) | - | 22 |
+| Range held out (50) | - | 43 |
+| Range fresh (25) | 11 | 16 |
+
+Each program of the range and choice cases and held-out requests runs in ztk with no error.
 
 ## The live view
 
