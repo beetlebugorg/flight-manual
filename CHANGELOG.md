@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v1.0.0-alpha.4
+
+The fourth alpha. Flight Manual knows no project site, the search page goes through the hook `page`, and the search panel closes when the field loses the focus.
+
 - The ztcl site is no longer in Flight Manual: its site file, pages, style, and plugin are in the ztcl repository. Flight Manual has no project of its own in `sites/`, other than Hangar Floor.
 - The search page goes through the hook `page` of a plugin, as each other page does. A plugin that fills the header of each page, such as the sub-bar of links of the ztk site, fills the header of the search page too.
 - The search panel closes when the field loses the focus, or on a click outside the field and the panel. The handler of these events failed with `can't read "field"`, so the panel stayed open, and Escape did nothing until a click in the field again. `tests/browser.mjs -panel` checks a click on the text of the page, a click on a link, and a move of the focus to a link.
