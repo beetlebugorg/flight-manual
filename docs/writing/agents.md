@@ -40,6 +40,6 @@ The first command checks the links, the anchors, the pictures, the headings, and
 
 ## Limits
 
-Flight Manual 1.0.0-alpha.4 has no command that checks the voice of a page, such as the length of a sentence. The search with `grep` above is the check for now.
+Flight Manual 1.0.0-alpha.5 has no command that checks the voice of a page, such as the length of a sentence. The search with `grep` above is the check for now.
 
 Next: [Commands](../reference/commands.md).

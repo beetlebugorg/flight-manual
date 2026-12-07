@@ -1,6 +1,6 @@
 # Install
 
-This page installs the program `flight-manual` from a release, and checks that it runs. The current version is 1.0.0-alpha.4, an alpha: the keys of the site file, the slots of a template, and the hooks of a plugin can change before 1.0.0.
+This page installs the program `flight-manual` from a release, and checks that it runs. The current version is 1.0.0-alpha.5, an alpha: the keys of the site file, the slots of a template, and the hooks of a plugin can change before 1.0.0.
 
 ## Homebrew
 
@@ -11,7 +11,7 @@ brew install beetlebugorg/tap/flight-manual
 flight-manual version
 ```
 
-The last command prints `flight-manual 1.0.0-alpha.4`. `brew upgrade flight-manual` installs a new release.
+The last command prints `flight-manual 1.0.0-alpha.5`. `brew upgrade flight-manual` installs a new release.
 
 ## Download the program
 
@@ -27,7 +27,7 @@ With no Homebrew, download the archive. Each [release](https://github.com/beetle
 Set `target` to the name of your platform, and run these commands:
 
 ```sh title="Shell"
-version=1.0.0-alpha.4
+version=1.0.0-alpha.5
 target=x86_64-linux
 curl -fsSLO https://github.com/beetlebugorg/flight-manual/releases/download/v$version/flight-manual-$version-$target.tar.gz
 curl -fsSLO https://github.com/beetlebugorg/flight-manual/releases/download/v$version/SHA256SUMS
@@ -36,7 +36,7 @@ tar xzf flight-manual-$version-$target.tar.gz
 ./flight-manual-$version-$target/flight-manual version
 ```
 
-The last command prints `flight-manual 1.0.0-alpha.4`. On macOS, use `shasum -a 256 flight-manual-$version-$target.tar.gz` in place of `sha256sum`, and compare its output with the line of the archive in `SHA256SUMS`. If you download the archive with a browser on macOS, remove the quarantine attribute before the first run:
+The last command prints `flight-manual 1.0.0-alpha.5`. On macOS, use `shasum -a 256 flight-manual-$version-$target.tar.gz` in place of `sha256sum`, and compare its output with the line of the archive in `SHA256SUMS`. If you download the archive with a browser on macOS, remove the quarantine attribute before the first run:
 
 ```sh title="Shell"
 xattr -d com.apple.quarantine flight-manual-$version-$target/flight-manual

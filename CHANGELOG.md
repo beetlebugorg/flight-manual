@@ -1,10 +1,8 @@
 # Changes
 
-## Unreleased
+## v1.0.0-alpha.5
 
-## v1.0.0-alpha.4
-
-The fourth alpha. Flight Manual knows no project site, the search page goes through the hook `page`, and the search panel closes when the field loses the focus.
+The fifth alpha. The tag v1.0.0-alpha.4 has no release: its check of the changelog failed. Flight Manual knows no project site, the search page goes through the hook `page`, and the search panel closes when the field loses the focus.
 
 - The ztcl site is no longer in Flight Manual: its site file, pages, style, and plugin are in the ztcl repository. Flight Manual has no project of its own in `sites/`, other than Hangar Floor.
 - The search page goes through the hook `page` of a plugin, as each other page does. A plugin that fills the header of each page, such as the sub-bar of links of the ztk site, fills the header of the search page too.
