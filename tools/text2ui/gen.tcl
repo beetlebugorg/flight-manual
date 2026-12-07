@@ -60,6 +60,9 @@ namespace eval gen {
         combobox {dropdown {combo box} combobox {drop down} {select box} {dropdown list} dropdown {choice box}}
         listbox {listbox {list box} {scrolling list} listbox}
         progressbar {{progress bar} progressbar {loading bar} {progress meter} {progress bar} {progress indicator}}
+        labelframe {{group box} labelframe {label frame} {labeled frame} {group box} fieldset}
+        frame {frame panel {empty frame} frame}
+        separator {separator divider {divider line} separator {separator line}}
     }
     variable colorW {red orange yellow green teal blue purple pink gray grey
         black white brown violet cyan crimson}
@@ -249,8 +252,9 @@ proc gen::options {kind kw} {
     foreach {k p} $prePost {
         if {![chance $p]} continue
         if {$k eq "padding" && $kind ni {button label checkbutton radiobutton entry}} continue
-        # A label and a progress bar have no state to turn off.
-        if {$k eq "disabled" && $kind in {label progressbar}} continue
+        # A label, a progress bar, and a frame have no state to turn off.
+        if {$k eq "disabled" && $kind in {label progressbar labelframe frame separator}} continue
+        if {$k eq "width" && $kind eq "separator"} continue
         set n [pick {8 10 12 15 20 25 30 40}]
         if {[chance 0.35] && [dict exists $optPre $k]} {
             set ph [pool [dict get $optPre $k]]

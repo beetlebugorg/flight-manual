@@ -516,13 +516,13 @@ set t2u::options {
         class {type name default Labelframe values {MyButton Tool Big Fancy} phrases {{class name} {widget class} class {of class} {the class}} chip class}
         font {type font default TkDefaultFont values {Courier Helvetica Times Arial {Courier 14} {Helvetica 18}} phrases {in {the font} {set in} {using} {in the font} font {in font} {font family} typeface {using the font}} chip font}
         foreground {type color default #000000 values {red blue white black green yellow} phrases {{whose text is} {with text in} {text that is} {the text color} {text in the color} {font colour} {fg color} foreground {text color} {font color} {foreground color} {text colour}} chip {text color}}
-        labelanchor {type {} default nw}
-        labelwidget {type {} default {}}
+        labelanchor {type anchor default nw values {n ne nw s sw se e w} phrases {{title at the} {title anchored} {title anchor} {title anchored to the} {with the title at the} {caption at the}} chip {label place}}
+        labelwidget {type name default {} values {title heading caption} phrases {{title widget} {labelled by the widget} {with the title widget} {heading widget} {captioned by the widget}} chip {label widget}}
         relief {type relief default groove values {raised sunken groove ridge solid flat} phrases {{border relief} {relief style} {a border style of} relief {border style} {a relief of}} adj {flat flat raised raised sunken sunken grooved groove ridged ridge} post {relief border {border style}} chip relief}
         text {type slot default {} slot text chip text}
         background {type color default #d9d9d9 slot color values {red blue green yellow gray} phrases {background {background color} {bg color} {background colour}} chip color}
-        colormap {type {} default {}}
-        container {type {} default 0}
+        colormap {type enum default {} values new phrases {colormap {color map} {with the colormap}} adj {{own colormap} new {private colormap} new {new colormap} new} chip colormap}
+        container {type boolean default 0 phrases {{as a container} {that is a container} {container for an app} {that embeds an app} {embedding an app}} off {{not a container} {no container}} chip container}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
         height {type int default 0 values {2 3 4 5} phrases {{height of} {rows} height {a height of}} post {{lines tall} {lines high} {rows tall}} chip height}
         highlightbackground {type color default #d9d9d9 values {gray blue white} phrases {{highlight bg} {unfocused highlight color} {highlight background} {focus ring background}} chip {highlight background}}
@@ -531,14 +531,14 @@ set t2u::options {
         padx {type distance default 0 values {4 8 10 16 20} phrases {{horizontal pad} {padding x} {x pad} {left and right padding} {horizontal padding} padx {x padding} {side padding}} post {{pixels of horizontal padding} {px of horizontal padding} {px horizontal padding} {pixels of side padding}} chip {side padding}}
         pady {type distance default 0 values {2 4 8 10} phrases {{vertical pad} {padding y} {y pad} {top and bottom padding} {vertical padding} pady {y padding}} post {{pixels of vertical padding} {px of vertical padding} {px vertical padding}} chip {top padding}}
         takefocus {type boolean default 0 phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
-        visual {type {} default {}}
+        visual {type enum default {} values {best default truecolor} phrases {visual {visual of} {visual type} {with the visual}} chip visual}
         width {type chars default 0 values {8 10 12 15 20 25 30 40} phrases {width {with width} {a width of}} post {{characters wide} {chars wide} wide} chip width}
     }
     ttk::labelframe {
-        labelanchor {type {} default nw}
+        labelanchor {type anchor default nw values {n ne nw s sw se e w} phrases {{title at the} {title anchored} {title anchor} {title anchored to the} {with the title at the} {caption at the}} chip {label place}}
         text {type slot default {} slot text chip text}
         underline {type int default -1 values {0 1 2} phrases {{underline character} {mnemonic} {underlined at} {underline at} underline {underlined letter} {underline index}} chip underline}
-        labelwidget {type {} default {}}
+        labelwidget {type name default {} values {title heading caption} phrases {{title widget} {labelled by the widget} {with the title widget} {heading widget} {captioned by the widget}} chip {label widget}}
         borderwidth {type distance default {} values {1 2 3 4 5} phrases {{border} {border width of} {borderwidth of} {border thickness} {border width} borderwidth {border of} {a border of}} post {{pixel border} {px border} {pixel wide border}} chip {border width}}
         padding {type distance default {} values {4 8 12 20} phrases padding chip padding}
         relief {type relief default {} values {raised sunken groove ridge solid flat} phrases {{border relief} {relief style} {a border style of} relief {border style} {a relief of}} adj {flat flat raised raised sunken sunken grooved groove ridged ridge} post {relief border {border style}} chip relief}
@@ -554,8 +554,8 @@ set t2u::options {
         class {type name default Frame values {MyButton Tool Big Fancy} phrases {{class name} {widget class} class {of class} {the class}} chip class}
         relief {type relief default flat values {raised sunken groove ridge solid flat} phrases {{border relief} {relief style} {a border style of} relief {border style} {a relief of}} adj {flat flat raised raised sunken sunken grooved groove ridged ridge} post {relief border {border style}} chip relief}
         background {type color default #d9d9d9 slot color values {red blue green yellow gray} phrases {background {background color} {bg color} {background colour}} chip color}
-        colormap {type {} default {}}
-        container {type {} default 0}
+        colormap {type enum default {} values new phrases {colormap {color map} {with the colormap}} adj {{own colormap} new {private colormap} new {new colormap} new} chip colormap}
+        container {type boolean default 0 phrases {{as a container} {that is a container} {container for an app} {that embeds an app} {embedding an app}} off {{not a container} {no container}} chip container}
         cursor {type cursor default {} values {hand2 watch crosshair arrow xterm fleur} phrases {{hover cursor} {cursor shape} cursor {mouse cursor} {the cursor} {pointer}} post {cursor {mouse cursor} pointer} chip cursor}
         height {type int default 0 values {2 3 4 5} phrases {{height of} {rows} height {a height of}} post {{lines tall} {lines high} {rows tall}} chip height}
         highlightbackground {type color default #d9d9d9 values {gray blue white} phrases {{highlight bg} {unfocused highlight color} {highlight background} {focus ring background}} chip {highlight background}}
@@ -564,7 +564,7 @@ set t2u::options {
         padx {type distance default 0 values {4 8 10 16 20} phrases {{horizontal pad} {padding x} {x pad} {left and right padding} {horizontal padding} padx {x padding} {side padding}} post {{pixels of horizontal padding} {px of horizontal padding} {px horizontal padding} {pixels of side padding}} chip {side padding}}
         pady {type distance default 0 values {2 4 8 10} phrases {{vertical pad} {padding y} {y pad} {top and bottom padding} {vertical padding} pady {y padding}} post {{pixels of vertical padding} {px of vertical padding} {px vertical padding}} chip {top padding}}
         takefocus {type boolean default 0 phrases {{that takes focus} {focusable} {takes focus} {can take focus}} off {{no focus} {not focusable} {skipped by tab} {that skips focus}} chip focus}
-        visual {type {} default {}}
+        visual {type enum default {} values {best default truecolor} phrases {visual {visual of} {visual type} {with the visual}} chip visual}
         width {type chars default 0 values {8 10 12 15 20 25 30 40} phrases {width {with width} {a width of}} post {{characters wide} {chars wide} wide} chip width}
     }
     ttk::frame {

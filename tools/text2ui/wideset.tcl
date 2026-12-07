@@ -405,4 +405,104 @@ set wideset {
     {single: scale text={Open file} size=small} ranges
     {give me a slider with the title Export, red from -50 to -40}
     {single: scale text=Export color=red from=-50 to=-40} ranges
+    {make me the labelframe "Enable", and a small frame titled Import that is black underneath it}
+    {col: labelframe text=Enable | frame text=Import color=black size=small} containers
+    {new a yellow separator reading Sign out with a text area saying "Enable" below it}
+    {col: separator text={Sign out} color=yellow | text text=Enable} containers
+    {make me a frame displaying Zoom make it green with highlight color orange and put a blue colored empty frame named Tiny below that please}
+    {col: frame text=Zoom color=green highlightcolor=orange | frame text=Tiny color=blue} containers
+    {new btn reading "Tiny" above a cyan divider line called Mute with orientation of horizontal}
+    {col: button text=Tiny | separator text=Mute color=teal} containers
+    {place text area and make it purple with Favorites written on it right under the frame that reads Draft}
+    {col: frame text=Draft | text text=Favorites color=purple} containers
+    {let me have the orange colored separator line with the title "Exit" can take focus with the style Big.TLabel right of a button caleld Keep me posted with no focus}
+    {row: button text={Keep me posted} takefocus=0 | separator text=Exit color=orange style=Big.TLabel takefocus=1} containers
+    {i want to see gray color empty frame called "Recent" and also a gray button showing "Notes" under}
+    {col: frame text=Recent color=gray | button text=Notes color=gray} containers
+    {generate one pushbutton with the text "Open file" and add a labeled frame called Import above it}
+    {col: labelframe text=Import | button text={Open file}} containers
+    {a frame in a orange color which says "Check out", the phrase foobar on the left}
+    {row: label text=foobar | frame text={Check out} color=orange} containers
+    {a green coloured frame with Join now written on it, the phrase foobar alongside please}
+    {row: frame text={Join now} color=green | label text=foobar} containers
+    {mock up a separator painted grey with the words Count with a slider called "Exit" from -50 through 50 above it}
+    {col: scale text=Exit from=-50 to=50 | separator text=Count color=gray} containers
+    {the labeled frame that reads "Export"}
+    {single: labelframe text=Export} containers
+    {display a group box that shows Show more, grey and the font Helvetica}
+    {single: labelframe text={Show more} color=gray font=Helvetica} containers
+    {a fieldset that shows Finish make it crimson width 8, padding 8 above a grooved scale "Feedback" with crimson color, greyed out}
+    {col: labelframe text=Finish color=red width=8 padding=8 | scale text=Feedback color=red state=disabled relief=groove} containers
+    {could you create the crimson coloured frame labelled Green light}
+    {single: frame text={Green light} color=red} containers
+    {build a brown color multi-line text field with the text "Archive" with a frame that has qux on it embedding an app beneath it}
+    {col: text text=Archive color=brown height=5 | frame text=qux container=1} containers
+    {build the giant blue separator line reading Mute}
+    {single: separator text=Mute color=blue size=large} containers
+    {mock up a bolded separator in the color red that says Small}
+    {single: separator text=Small color=red weight=bold} containers
+    {let me have the bright violet separator line with "Count" on it. also the text "baz" on its right}
+    {row: separator text=Count color=purple | label text=baz} containers
+    {how about a separator named Your name in a mini size}
+    {single: separator text={Your name} size=small} containers
+    {please make a fieldset that is tiny painted white saying Score with title widget heading, below it a list box with caption Greeting}
+    {col: labelframe text=Score color=white size=small labelwidget=heading | listbox text=Greeting} containers
+    {a panel that says Export in heavy plus the text Mute that is blue alongside it}
+    {row: frame text=Export weight=bold | label text=Mute color=blue} containers
+    {let me have a empty frame which says Recent. also the words Sync on the left}
+    {row: label text=Sync | frame text=Recent} containers
+    {i neoed label frame marked "Favorites" with a 8 px vertical padding}
+    {single: labelframe text=Favorites pady=8} containers
+    {let me have push button that reads Sign out right of a black coror frame marked Ahoy, pady 4}
+    {row: frame text=Ahoy color=black pady=4 | button text={Sign out}} containers
+    {put a frame, green showing Username2 with using style Heading.TLabel with padding x 16. also text sayitg Draft at the bottom}
+    {col: frame text=Username2 color=green padx=16 style=Heading.TLabel | label text=Draft} containers
+    {please make a labeled frame called Count}
+    {single: labelframe text=Count} containers
+    {mock up a gray colored label with Count on it below a giant separator make it purple called Small}
+    {col: separator text=Small color=purple size=large | label text=Count color=gray} containers
+    {i want the empty frame which says Get started}
+    {single: frame text={Get started}} containers
+    {build a radiobutton with the word Exit with extra padding, and a divider line with caption Play again beside}
+    {row: radiobutton text=Exit padding=20 | separator text={Play again}} containers
+    {new a separator line in a mini size labeled Rename}
+    {single: separator text=Rename size=small} containers
+    {can you make the button, greyed out. add a classic separator with Tiny in it with cursor shape xterm left of it}
+    {row: separator text=Tiny look=classic cursor=xterm | button state=disabled} containers
+    {i want one teal coloured fieldset marked "Reset" in old style and add progress bar with caption Small in bold font to the left of it}
+    {row: progressbar text=Small weight=bold | labelframe text=Reset color=teal look=classic} containers
+    {draw a crimson coloured frame reading Confirm then the small push button reading Confirm above that}
+    {col: button text=Confirm size=small | frame text=Confirm color=red} containers
+    {let me have a labeled frame giant size make it green that shows Show more. also the word Score beneath it}
+    {col: labelframe text={Show more} color=green size=large | label text=Score} containers
+    {put one separator line with the tex Disable just below a bolded checkbox}
+    {col: checkbutton weight=bold | separator text=Disable} containers
+    {create a grey color frame that is big that reads Tiny with width 15 with the phrase Join now under that}
+    {col: frame text=Tiny color=gray size=large width=15 | label text={Join now}} containers
+    {can you make frame in green with the title Join now, visual default right of a group box labeled "Recent"}
+    {row: labelframe text=Recent | frame text={Join now} color=green visual=default} containers
+    {build a cromson color button with Confirm in it to the right of a frame with the words Launch with no container, color map new}
+    {row: frame text=Launch colormap=new container=0 | button text=Confirm color=red} containers
+    {mock up a brown colored textbox in bold, disabled and background when read only white on top of a small group box that has Accept? on it with captioned by the widget title}
+    {col: entry color=brown weight=bold state=disabled readonlybackground=white | labelframe text=Accept? size=small labelwidget=title} containers
+    {we need caption with Greeting on it and icon star and put a frame thrt has Keep me posted on it with vertical padding 2 beneath}
+    {col: label text=Greeting image=star | frame text={Keep me posted} pady=2} containers
+    {please make the black empty frame which says Next page}
+    {single: frame text={Next page} color=black} containers
+    {i want to see a frame and make it pink marked "Duplicate" and also the caption Keep me posted in a gray color underneath}
+    {col: frame text=Duplicate color=pink | label text={Keep me posted} color=gray} containers
+    {display a yellow colored group box with caption "Archive" and make it tiny}
+    {single: labelframe text=Archive color=yellow size=small} containers
+    {could you create a separator line that is giant with the text Play again, classic look with class name Fancy}
+    {single: separator text={Play again} size=large look=classic class=Fancy} containers
+    {place the fieldset giant size in green that reads Orders. also progress meter labelled Export with max value 500 over that}
+    {col: progressbar text=Export maximum=500 | labelframe text=Orders color=green size=large} containers
+    {i want the blue colored laibeled frame that says "Rename" with a width of 20. also the phrase "Toggle" below it}
+    {col: labelframe text=Rename color=blue width=20 | label text=Toggle} containers
+    {could you create a push button with caption Score with a 2 pixel border and also a divider which says Favorites with class MyButton up above}
+    {col: separator text=Favorites class=MyButton | button text=Score borderwidth=2} containers
+    {the phrase "Brightness2" make it yellow. add bright brown separator line with caption "Get started" and the cursor watch under it please}
+    {col: label text=Brightness2 color=yellow | separator text={Get started} color=brown cursor=watch} containers
+    {how about a fieldset marked Open file. add the words zork beneath it}
+    {col: labelframe text={Open file} | label text=zork} containers
 }
