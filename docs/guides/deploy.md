@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.5
+      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.6
         with:
           args: -strict
           check: true
@@ -50,7 +50,7 @@ Pin each action to a commit for a production site, as the workflows of this repo
 
 ## The version
 
-`@v1.0.0-alpha.5` is the version of the action and of the program. Version 1.0.0-alpha.5 is a prerelease. A release with no `-` in its version also moves the major tag, such as `v1`, to its commit, so `@v1` gets the last release of version 1. No release has moved `v1` yet.
+`@v1.0.0-alpha.6` is the version of the action and of the program. Version 1.0.0-alpha.6 is a prerelease. A release with no `-` in its version also moves the major tag, such as `v1`, to its commit, so `@v1` gets the last release of version 1. No release has moved `v1` yet.
 
 The input `version` sets another version of the program, or `latest` for the latest release.
 
@@ -71,7 +71,7 @@ The build then writes the book, such as `flight-manual.pdf`, and the PDF of each
 
 | Input | Default | What it is |
 |---|---|---|
-| `version` | The version of the ref of the action, else the latest release | The version of the program, such as `1.0.0-alpha.5`, or `latest`. |
+| `version` | The version of the ref of the action, else the latest release | The version of the program, such as `1.0.0-alpha.6`, or `latest`. |
 | `site` | `.` | The folder of the site file `site.fm`. |
 | `out` | `_site` | The output folder of the site. |
 | `args` | | More options of `flight-manual build`, such as `-strict`. |
@@ -84,7 +84,7 @@ The outputs are `out`, the absolute path of the output folder, and `version`, th
 A site in the folder `docs-site` of the repository, with its output in `public`:
 
 ```yaml
-      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.5
+      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.6
         with:
           site: docs-site
           out: public

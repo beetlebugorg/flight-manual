@@ -1,5 +1,12 @@
 # Changes
 
+## v1.0.0-alpha.6
+
+The sixth alpha. The action reports the build in GitHub Actions.
+
+- In GitHub Actions, the build step of the action makes each warning `FILE:LINE: TEXT` an annotation of that line. It ends with one line of numbers: the pages, the PDFs, the files, the size, the warnings, and the time. The summary of the job gets the same numbers in a table, with the list of warnings.
+- Each step of the action has a name, so the log of a run says what each step does.
+
 ## v1.0.0-alpha.5
 
 The fifth alpha. The tag v1.0.0-alpha.4 has no release: its check of the changelog failed. Flight Manual knows no project site, the search page goes through the hook `page`, and the search panel closes when the field loses the focus.
