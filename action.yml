@@ -47,7 +47,8 @@ outputs:
 runs:
   using: composite
   steps:
-    - id: resolve
+    - name: Find the release of Flight Manual
+      id: resolve
       shell: bash
       env:
         INPUT_VERSION: ${{ inputs.version }}
@@ -55,12 +56,14 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
         REPO: ${{ github.action_repository }}
       run: '"$GITHUB_ACTION_PATH/action/flight-manual.sh" resolve'
-    - if: inputs.archive == ''
+    - name: Restore the program of Flight Manual
+      if: inputs.archive == ''
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ${{ steps.resolve.outputs.dir }}
         key: flight-manual-${{ steps.resolve.outputs.version }}-${{ steps.resolve.outputs.target }}
-    - id: install
+    - name: Install Flight Manual
+      id: install
       shell: bash
       env:
         INPUT_ARCHIVE: ${{ inputs.archive }}
@@ -69,7 +72,8 @@ runs:
         DIR: ${{ steps.resolve.outputs.dir }}
         REPO: ${{ steps.resolve.outputs.repo }}
       run: '"$GITHUB_ACTION_PATH/action/flight-manual.sh" install'
-    - id: build
+    - name: Build the site
+      id: build
       shell: bash
       env:
         SITE: ${{ inputs.site }}
@@ -77,4 +81,5 @@ runs:
         ARGS: ${{ inputs.args }}
         CHECK: ${{ inputs.check }}
         PROGRAM: ${{ steps.install.outputs.program }}
+        VERSION: ${{ steps.resolve.outputs.version }}
       run: '"$GITHUB_ACTION_PATH/action/flight-manual.sh" build'

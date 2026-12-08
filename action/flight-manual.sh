@@ -145,9 +145,68 @@ build() {
         case " $ARGS " in *" -strict "*) strict=(-strict) ;; esac
         "$PROGRAM" check -site "$SITE/site.fm" ${strict[@]+"${strict[@]}"}
     fi
-    "$PROGRAM" build -site "$SITE/site.fm" ${args[@]+"${args[@]}"} "$OUT"
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then
+        report_build ${args[@]+"${args[@]}"}
+    else
+        "$PROGRAM" build -site "$SITE/site.fm" ${args[@]+"${args[@]}"} "$OUT"
+    fi
     abs=$(cd "$OUT" && pwd)
     out out "$abs"
+}
+
+# The build in GitHub Actions. Each line of the program goes to the log
+# as it comes. A warning "FILE:LINE: TEXT" also becomes an annotation of
+# that line of the file. At the end, one line gives the pages, the PDFs,
+# the files, the size, the warnings, and the time, and the summary of the
+# job gets the same numbers in a table, with the warnings under it.
+report_build() {
+    local start end secs warns="$RUNNER_TEMP/flight-manual-warnings.txt" line w file ln text
+    local pages=0 pdfs files bytes size count
+    : > "$warns"
+    start=$(date +%s)
+    "$PROGRAM" build -site "$SITE/site.fm" "$@" "$OUT" 2>&1 | while IFS= read -r line; do
+        case "$line" in
+            "flight-manual: warning: "*)
+                w=${line#flight-manual: warning: }
+                printf '%s\n' "$w" >> "$warns"
+                file=${w%%:*}
+                ln=${w#*:}; ln=${ln%%:*}
+                text=${w#*:*: }
+                case "$ln" in
+                    '' | *[!0-9]*) printf '::warning title=Flight Manual::%s\n' "$w" ;;
+                    *) printf '::warning file=%s,line=%s,title=Flight Manual::%s\n' "$file" "$ln" "$text" ;;
+                esac
+                ;;
+            *) printf '%s\n' "$line" ;;
+        esac
+        case "$line" in
+            "built "*" pages"*) pages=${line#built }; pages=${pages%% *}; printf '%s' "$pages" > "$RUNNER_TEMP/flight-manual-pages.txt" ;;
+        esac
+    done
+    end=$(date +%s)
+    secs=$((end - start))
+    [ -f "$RUNNER_TEMP/flight-manual-pages.txt" ] && pages=$(cat "$RUNNER_TEMP/flight-manual-pages.txt")
+    files=$(find "$OUT" -type f | wc -l | tr -d ' ')
+    pdfs=$(find "$OUT" -type f -name '*.pdf' | wc -l | tr -d ' ')
+    bytes=$(du -sk "$OUT" | cut -f1)
+    size=$(awk -v k="$bytes" 'BEGIN { printf "%.1f MB", k / 1024 }')
+    count=$(wc -l < "$warns" | tr -d ' ')
+    local wn="$count warnings"
+    [ "$count" = 1 ] && wn="1 warning"
+    echo "Flight Manual $VERSION: $pages pages, $pdfs PDFs, $files files, $size, $wn, in $secs s"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+        {
+            echo "### Flight Manual $VERSION"
+            echo
+            echo "| Pages | PDFs | Files | Size | Warnings | Time |"
+            echo "|---:|---:|---:|---:|---:|---:|"
+            echo "| $pages | $pdfs | $files | $size | $count | $secs s |"
+            if [ "$count" != 0 ]; then
+                echo
+                sed 's/^/- /' "$warns"
+            fi
+        } >> "$GITHUB_STEP_SUMMARY"
+    fi
 }
 
 case "${1:-}" in
