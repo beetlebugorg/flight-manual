@@ -1,0 +1,23 @@
+# The scripts of the browser (web/*.tcl) run in ztcl at Tcl 9.1. There a
+# qualified name that does not start with :: is looked up only below the
+# namespace of the proc, with no fall-back to the global namespace (TIP
+# 278), so `$fm::find::pages` in a proc of fm::panel finds nothing. Each
+# such read and write names the namespace from the global one.
+source [file join [file dirname [info script]] helpers.tcl]
+
+test names-1 {no proc of web/ reads or writes a relative qualified variable} -body {
+    set bad {}
+    foreach path [lsort [glob -directory [file join [file dirname [info script]] .. web] *.tcl]] {
+        set f [open $path]
+        set n 0
+        foreach line [split [read $f] \n] {
+            incr n
+            if {[regexp {^\s*#} $line]} continue
+            if {[regexp {(\$|\m(set|unset|incr|append|lappend|info exists|upvar \S+) )(?!::)[A-Za-z_]\w*::\w} $line]} {
+                lappend bad "[file tail $path]:$n"
+            }
+        }
+        close $f
+    }
+    set bad
+} -result {}

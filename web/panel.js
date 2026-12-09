@@ -91,15 +91,22 @@ function start(first) {
       text("search.json"),
       Promise.all(tclFiles.map(text)),
     ]);
-    const onEvents = (r) => { if (!r.ok) console.error("panel.tcl: " + r.result); };
+    // The text of `puts` of panel.tcl, such as the error of a preview
+    // that `pane` catches, goes to the console, so a broken preview is
+    // seen and not only empty.
+    const onOutput = (t) => { if (t.trim()) console.warn("panel.tcl: " + t.trimEnd()); };
+    const onEvents = (r) => {
+      if (r.output) onOutput(r.output);
+      if (!r.ok) console.error("panel.tcl: " + r.result);
+    };
     const tcl = ztkBase
       // ztk has `after` of its own, and the search page runs "Run it
       // here" in a live window.
-      ? await mod.Interp.create(new URL("ztk.wasm", ztkBase), { allow: ["dom", "dom-html"], domRoot: document.documentElement, computeLimit: 4_000_000_000, memLimit: 256 << 20, dark: pageDark(), scale: 2, onEvents })
+      ? await mod.Interp.create(new URL("ztk.wasm", ztkBase), { allow: ["dom", "dom-html"], domRoot: document.documentElement, computeLimit: 4_000_000_000, memLimit: 256 << 20, dark: pageDark(), scale: 2, onEvents, onOutput })
       // The search page runs the examples of "Run it here" in safe child
       // interpreters of this one.
       : await mod.Interp.create(new URL("ztcl-host.wasm", wasm), {
-        allow: page ? ["dom", "dom-html", "event", "interp"] : ["dom", "dom-html", "event"], domRoot: document.documentElement, computeLimit: 4_000_000_000, onEvents,
+        allow: page ? ["dom", "dom-html", "event", "interp"] : ["dom", "dom-html", "event"], domRoot: document.documentElement, computeLimit: 4_000_000_000, onEvents, onOutput,
       });
     run = (s) => { const r = tcl.eval(s); if (!r.ok) console.error("panel.tcl: " + r.result); return r; };
     if (ztkBase) run("namespace eval fm::panel { variable live 1 }");

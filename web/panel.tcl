@@ -328,8 +328,8 @@ proc fm::panel::setup {} {
     dom on $field input {fm::panel::typed %value}
     dom on $field keydown {fm::panel::fieldKey %key %mods} -prevent $keys
     dom on $field focusin [list fm::panel::use $field]
-    dom on $panel focusin {set fm::panel::inside %target}
-    dom on $panel mousedown {set fm::panel::inside %target}
+    dom on $panel focusin {set ::fm::panel::inside %target}
+    dom on $panel mousedown {set ::fm::panel::inside %target}
     dom on $list mouseover {fm::panel::hover %target}
     dom on $pane keydown {fm::panel::paneKey %key %mods} -prevent {ArrowLeft Escape}
 }
@@ -1020,7 +1020,7 @@ proc fm::panel::describe {el r} {
     if {[dict get $r anchor] ne "" || [dict get $r kind] eq "heading"} { return }
     set path [dict get $r page]
     if {![dict exists $::fm::find::pageOf $path]} { return }
-    set d [lindex $fm::find::pages [dict get $::fm::find::pageOf $path] 2]
+    set d [lindex $::fm::find::pages [dict get $::fm::find::pageOf $path] 2]
     if {$d eq "" || $d eq [dict get $r line]} { return }
     set p [dom create p]
     dom class $p add fm-desc
@@ -1034,7 +1034,7 @@ proc fm::panel::related {el r} {
     variable relatedOf
     if {![info exists relatedOf]} {
         set relatedOf {}
-        foreach e $fm::find::entries {
+        foreach e $::fm::find::entries {
             lassign $e kind path anchor title line
             if {$kind eq "option"} {
                 dict lappend relatedOf $path [list [lindex $title end] $line $path $anchor]
