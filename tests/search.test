@@ -89,3 +89,8 @@ test search-7 {the part of a page for the pane has the text after the head of th
     set body {<div class="page-head"><h1>lappend</h1><a class="page-pdf" href="x.pdf">PDF</a></div><p class="lead">Adds values.</p><div class="ex"><pre>x</pre></div>}
     fm::search::clean $body ref/lappend/
 } -result {<p class="lead">Adds values.</p><div class="ex"><pre>x</pre></div>}
+
+test search-7b {each link of the pane starts at the root, in src and in each candidate of srcset} -body {
+    set body {<picture><source srcset="../../a/d.png" media="x"><img src="../../a/l.png"></picture><img srcset="p.png 1x, ../q.png 2x" src="https://x.org/y.png">}
+    fm::search::clean $body ref/button/
+} -result {<picture><source srcset="@ROOT@a/d.png" media="x"><img src="@ROOT@a/l.png"></picture><img srcset="@ROOT@ref/button/p.png 1x, @ROOT@ref/q.png 2x" src="https://x.org/y.png">}

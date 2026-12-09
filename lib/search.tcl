@@ -368,6 +368,18 @@ proc fm::search::panes {pages {cap 2400}} {
 
 proc fm::search::esc {text} { string map {& &amp; < &lt; > &gt;} $text }
 
+# The URL U of the page PATH (in the folder DIR of the site) from the
+# root of the site: "@ROOT@" and the path. An external URL stays as it is.
+proc fm::search::rootUrl {u path dir} {
+    if {[fm::url::external $u]} { return $u }
+    if {[string index $u 0] eq "#"} { return @ROOT@$path$u }
+    regexp {^([^?#]*)(.*)$} $u -> file rest
+    set to [fm::url::join $dir $file]
+    if {[string index $file end] eq "/" || $file eq ""} { append to / }
+    if {$to eq "/"} { set to "" }
+    return @ROOT@$to$rest
+}
+
 # HTML of the page PATH with no script, no style, no form, no event
 # attribute, no data attribute, no role, and no tabindex, and with each
 # link to the site from the root: "@ROOT@" and the path from the root.
@@ -384,19 +396,23 @@ proc fm::search::clean {html path} {
     set dir [fm::url::dir [fm::url::outfile $path]]
     set out ""
     set at 0
-    foreach {all attr url} [regexp -all -inline -indices {\s(href|src)="([^"]*)"} $html] {
+    # The value of srcset is a list of candidates "URL ?DESCRIPTOR?",
+    # separated by commas, such as the dark picture of a <source>.
+    foreach {all attr url} [regexp -all -inline -indices {\s(href|src|srcset)="([^"]*)"} $html] {
         set u [string range $html {*}$url]
         append out [string range $html $at [expr {[lindex $url 0] - 1}]]
-        if {[fm::url::external $u]} {
-            append out $u
-        } elseif {[string index $u 0] eq "#"} {
-            append out @ROOT@$path$u
+        if {[string range $html {*}$attr] eq "srcset"} {
+            set parts {}
+            foreach c [split $u ,] {
+                set c [string trim $c]
+                set sp [string first " " $c]
+                set cu [expr {$sp < 0 ? $c : [string range $c 0 $sp-1]}]
+                set desc [expr {$sp < 0 ? "" : [string range $c $sp end]}]
+                lappend parts [rootUrl $cu $path $dir]$desc
+            }
+            append out [join $parts ", "]
         } else {
-            regexp {^([^?#]*)(.*)$} $u -> file rest
-            set to [fm::url::join $dir $file]
-            if {[string index $file end] eq "/" || $file eq ""} { append to / }
-            if {$to eq "/"} { set to "" }
-            append out @ROOT@$to$rest
+            append out [rootUrl $u $path $dir]
         }
         set at [expr {[lindex $url 1] + 1}]
     }
