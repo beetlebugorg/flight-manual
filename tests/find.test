@@ -148,3 +148,59 @@ test find-20 {a filter of the site} -body {
     set fm::find::siteFilters {}
     set out
 } -result {site ttk::combobox ttk::combobox}
+
+# The index of another site, with seven pages about sorting.
+proc otherIndex {} {
+    set pages {
+        {page "" title Pod description {The pod.} body {<p>A pod.</p>} group {}}
+        {page cmd/lsort/ title lsort description {Sorts a list on the other site.} body {<p>Sort a list.</p>} group Commands usage {lsort LIST}}
+        {page guide/sort-1/ title {Sort one} description {Sorting one.} body {<p>Sort.</p>} group Guides}
+        {page guide/sort-2/ title {Sort two} description {Sorting two.} body {<p>Sort.</p>} group Guides}
+        {page guide/sort-3/ title {Sort three} description {Sorting three.} body {<p>Sort.</p>} group Guides}
+        {page guide/sort-4/ title {Sort four} description {Sorting four.} body {<p>Sort.</p>} group Guides}
+        {page guide/sort-5/ title {Sort five} description {Sorting five.} body {<p>Sort.</p>} group Guides}
+        {page guide/sort-6/ title {Sort six} description {Sorting six.} body {<p>Sort.</p>} group Guides}
+    }
+    fm::search::index $pages {Commands Guides} {} {} {} ""
+}
+proc upper {q} { string toupper $q }
+
+test find-site-1 {fm::find::site: the engine of another site has its own index, and no hook of this site} -body {
+    findIndex
+    fm::find::hook query upper
+    set ns [fm::find::site b]
+    ${ns}::load [otherIndex]
+    set r [list $ns [dict get [lindex [${ns}::flat lsort] 0] page] [llength [set ${ns}::pages]] \
+        [dict get [lindex [fm::find::flat lsort] 0] page] [llength $fm::find::pages] [dict get [set ${ns}::hooks] query]]
+    namespace delete $ns
+    set r
+} -cleanup {
+    set fm::find::hooks {query {} rank {}}
+} -result {::fm::find::site::b cmd/lsort/ 8 ref/lsort/ 8 {}}
+
+test find-site-2 {the panel has a group "In NAME" of another site with at most 5 results, URLs of that site, and the searched sites} -body {
+    findIndex
+    set fm::panel::also {b https://x.org/b/ c /c/}
+    set fm::panel::sites {}
+    fm::panel::site b https://x.org/b/ [otherIndex]
+    set g [fm::panel::alsoGroups lsort 1]
+    lassign [lindex $g 0] name rs total site url
+    set all [lindex [fm::panel::alsoGroups sort 0] 0 1]
+    list [llength $g] $name [dict get [lindex $rs 0] url] [dict get [lindex $rs 0] of] [dict get [lindex $rs 0] site] \
+        [fm::panel::href [lindex $rs 0]] [llength [lindex [fm::panel::alsoGroups sort 1] 0 1]] [llength $all] [fm::panel::searched]
+} -cleanup {
+    catch {namespace delete ::fm::find::site::b}
+    set fm::panel::also {}
+    set fm::panel::sites {}
+} -result {1 {In b} https://x.org/b/cmd/lsort/ Commands b https://x.org/b/cmd/lsort/ 5 7 { in this site and b}}
+
+test find-site-3 {a failed fetch and an index that does not load drop the site with no error} -body {
+    findIndex
+    set fm::panel::also {b /b/ c /c/}
+    set fm::panel::sites {}
+    fm::panel::siteGone c
+    fm::panel::site b /b/ "not json"
+    list [fm::panel::alsoGroups sort 1] [fm::panel::searched] [namespace exists ::fm::find::site::b]
+} -cleanup {
+    set fm::panel::also {}
+} -result {{} {} 0}

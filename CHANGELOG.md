@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- The search can also search other sites of Flight Manual. The key `search_also` of the site file names each site and its URL. After the first query, the panel fetches `search.json` of each site, and shows its results in a group "In NAME" after the groups of this site. The search page shows the same groups with all their results. A fetch that fails drops that site with no error.
+
 ## v1.0.0-alpha.7
 
 The seventh alpha. The search panel shows the whole preview of a command again.

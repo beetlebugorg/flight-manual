@@ -22,6 +22,7 @@ With `panel 1`, these parts take the place of `assets/search.js`:
 | `assets/panel.tcl` | The panel, its pane, and its keys, in Tcl. It fills the search page too. |
 | `meaning.json`, `assets/meaning.tcl` | The model of the ranking by meaning, and its hook `rank` in Tcl ([Ranking by meaning](../guides/search.md#ranking-by-meaning)). The key `meaning 0` turns them off. |
 | `assets/search-ext.tcl` | The Tcl of the hook `searchext` of the plugins, when it has a script. |
+| `data-also` | The names and the URLs of the key `search_also`, as words with a space between them, on the form of the slot `{{search}}` and on `#fm-page` of the search page. After the first query, the loader fetches `search.json` of each site, and `assets/panel.tcl` searches it ([Other sites](../guides/search.md#other-sites)). |
 | `assets/panel.css` | The look of the field and the panel, with the colors of the style. On a screen of 720 px or less, the field is a button that opens it over the full width of the top bar. |
 | `assets/ztcl.mjs`, `assets/ztcl-host.wasm` | ztcl in the browser. `web/ztcl/PIN` of Flight Manual has their version and their SHA-256. With the key `wasm`, the site serves them, and the build does not copy them. |
 

@@ -118,6 +118,37 @@ namespace eval fm::find {
     variable menuOf {}
     # The kinds of the entries of the index.
     variable kindNames {}
+    # The value of each variable above, before a load or a hook of the
+    # site, for `site`.
+    variable initial {}
+    foreach v [info vars [namespace current]::*] {
+        if {![array exists $v] && [namespace tail $v] ne "initial"} { dict set initial [namespace tail $v] [set $v] }
+    }
+    unset v
+}
+
+# Makes the engine of another site NAME, the namespace
+# fm::find::site::NAME, and gives the namespace. It has a copy of each
+# proc of fm::find and the first value of each variable, with no hook and
+# no filter of this site. Each name fm::find:: in the body of a proc is
+# the name in the namespace of the copy. Its `load` reads the index of
+# that site, and its `find` gives the results of that site.
+proc fm::find::site {name} {
+    variable initial
+    set ns ::fm::find::site::$name
+    if {[namespace exists $ns]} { namespace delete $ns }
+    namespace eval $ns {}
+    dict for {v value} $initial { set ${ns}::$v $value }
+    foreach p [info procs ::fm::find::*] {
+        set tail [namespace tail $p]
+        if {$tail eq "site"} { continue }
+        set params {}
+        foreach a [info args $p] {
+            lappend params [expr {[info default $p $a d] ? [list $a $d] : $a}]
+        }
+        proc ${ns}::$tail $params [string map [list fm::find:: [string range $ns 2 end]::] [info body $p]]
+    }
+    return $ns
 }
 
 # The words of a text.

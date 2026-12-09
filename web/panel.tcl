@@ -9,6 +9,14 @@
 # of the search page, and the time of the load in ms. Later it gives the
 # text of search.txt to `fm::panel::text`, for the snippets.
 #
+# The other sites. With data-also (the key search_also of the site
+# file), the first query sets data-fm-also-go, the loader fetches
+# search.json of each other site, and it gives each index to
+# `fm::panel::site`. Each site
+# has its own engine, a copy of fm::find (`fm::find::site`), and a group
+# "In NAME" after the groups of this site. A fetch that fails drops that
+# site with no error (`fm::panel::siteGone`).
+#
 # The view. The panel has two parts: the list of the results at the
 # left, and the pane of the selected result at the right. On a narrow
 # screen (`narrow 1` from the loader), the pane folds below the selected
@@ -135,6 +143,16 @@ namespace eval fm::panel {
     variable liveGen 0
     # The procs that run when the loader calls liveRedraw.
     variable onLive {}
+    # The other sites of the search (the key search_also): their names
+    # and URLs from data-also, the element of the attribute, 1 after the
+    # first query set data-fm-also-go on it, and the URL of each site
+    # whose index is loaded.
+    variable also {}
+    variable alsoEl ""
+    variable alsoAsked 0
+    variable sites {}
+    # The most results of another site in its group of the panel.
+    variable siteCap 5
 }
 
 # A live window of CODE in a new element of size W by H CSS pixels, with
@@ -242,6 +260,16 @@ proc fm::panel::start {json url first {query ""} {ms 0}} {
     variable loadms $ms
     fm::find::load $json
     set body [dom query body]
+    # The other sites of the search: data-also of the search page, else
+    # of the form of the field.
+    foreach sel {#fm-page #search-results form.fm-search} {
+        set e [dom query $sel]
+        if {$e ne "" && [dom attr $e data-also] ne ""} {
+            variable alsoEl $e
+            variable also [split [string trim [regsub -all {\s+} [dom attr $e data-also] " "]] " "]
+            break
+        }
+    }
     if {$first eq "page"} {
         searchPage $query
         dom on $body keydown {fm::panel::pageKey %key %mods %target} -prevent {/ Ctrl+k Meta+k}
@@ -343,13 +371,27 @@ proc fm::panel::label {group} {
     }
 }
 
+# The group of the result R in its own site: the group of a result of
+# another site is "In NAME", and the key `of` has its group there.
+proc fm::panel::groupIn {r} {
+    expr {[dict exists $r of] ? [dict get $r of] : [dict get $r group]}
+}
+
+# The label of the kind of the result R.
+proc fm::panel::kindLabel {r} {
+    label [groupIn $r]
+}
+
 # The line of a result: a list of the text before the match, the match,
 # and the text after it. The usage line of a command, else the snippet
 # of the text of the page, else the line of the entry.
 proc fm::panel::lineOf {r {width 90}} {
+    # A result of another site: the line of its entry. This panel has no
+    # text of the pages of that site.
+    if {[dict exists $r site]} { return [list "" "" [dict get $r line]] }
     # A command that matches by the text of its page, not by its name,
     # shows the text of the match, not its usage line.
-    set text [expr {[dict get $r group] eq [dict get $::fm::find::groupOf text]}]
+    set text [expr {[groupIn $r] eq [dict get $::fm::find::groupOf text]}]
     if {!$text && [dict get $r kind] in {command subcommand option}} {
         return [list "" "" [dict get $r line]]
     }
@@ -393,9 +435,9 @@ proc fm::panel::fill {i r} {
     dom text $ta $a
     dom text $tm $b
     dom text $tb $c
-    dom text $k [expr {$more ? "" : [label [dict get $r group]]}]
+    dom text $k [expr {$more ? "" : [kindLabel $r]}]
     hide $k $more
-    set usage [expr {[dict get $r kind] in {command subcommand option} && [dict get $r group] ne [dict get $::fm::find::groupOf text]}]
+    set usage [expr {[dict get $r kind] in {command subcommand option} && [groupIn $r] ne [dict get $::fm::find::groupOf text]}]
     dom class $l [expr {$usage ? "add" : "remove"}] fm-usage
     lassign [expr {$more ? {"" "" ""} : [lineOf $r]}] a b c
     dom text $pre $a
@@ -449,6 +491,10 @@ proc fm::panel::show {q} {
     # panel stays closed.
     if {[dom attr $field data-fm-filter] ne "" && [string trim [dom value $field]] eq ""} { set empty 1 }
     set results [expr {$empty ? {} : [fm::find::find $q $limit]}]
+    # The groups of the other sites, after the groups of this site. After
+    # the first query, the loader fetches their indexes (`alsoStart`).
+    if {!$empty} { alsoStart }
+    set sgroups [expr {$empty ? {} : [alsoGroups $q [expr {!$page}]]}]
     set counts [fm::find::counts $results]
     set groups [fm::find::groups $results [expr {!$page}]]
     # The filters whose name starts with the word of the field, such as
@@ -467,9 +513,16 @@ proc fm::panel::show {q} {
         dom attr [dict get $el panel] data-fm-url ./
     }
     # No result: the titles near the words of the query.
-    if {!$empty && ![llength $groups] && $did eq "" && ![dict get [fm::find::parse $q] on]} {
+    if {!$empty && ![llength $groups] && ![llength $sgroups] && $did eq "" && ![dict get [fm::find::parse $q] on]} {
         set near [fm::find::suggest $q]
         if {[llength $near]} { set groups [list "Did you mean" $near] }
+    }
+    set siteOf {}
+    foreach sg $sgroups {
+        lassign $sg name rs total site url
+        lappend groups $name $rs
+        dict set counts $name $total
+        dict set siteOf $name [list $site $url]
     }
     foreach {name rs} $groups {
         set g [el g$gi div [list role group aria-labelledby fm-g$gi class fm-group]]
@@ -480,7 +533,14 @@ proc fm::panel::show {q} {
         lappend starts $oi
         # A group with more results than it shows ends with a row that
         # opens the search page.
-        if {!$page && $total > [llength $rs]} {
+        # A group of another site ends with a row that opens the search
+        # page of that site.
+        if {!$page && [dict exists $siteOf $name]} {
+            lassign [dict get $siteOf $name] site url
+            set more [expr {$total - [llength $rs]}]
+            lappend rs [dict create kind more group $name page "" anchor "" site $site url ${url}search/?q=[urlencode [string trim $q]] \
+                title [expr {$more ? "$more more in $site" : "Search $site"}] line "" data "" score 0 entry -1 terms {}]
+        } elseif {!$page && $total > [llength $rs]} {
             lappend rs [dict create kind more group $name page search/?q=[urlencode [string trim $q]] anchor "" \
                 title "[expr {$total - [llength $rs]}] more in $name" line "" data "" score 0 entry -1 terms {}]
         }
@@ -515,16 +575,17 @@ proc fm::panel::show {q} {
     localList $q
     if {$page} {
         foreach p $onShow {
-            if {[catch {$p $q $shown} msg]} { puts stderr "onShow $p: $msg" }
+            # The results of this site: an extension reads their pages.
+            if {[catch {$p $q [lmap r $shown { if {[dict exists $r site]} continue; set r }]} msg]} { puts stderr "onShow $p: $msg" }
         }
         set n [llength [lsearch -all -not -regexp [lmap r $shown { dict get $r group }] {^(Did you mean|Filters)$}]]
-        dom text [dict get $el status] [expr {$empty ? "" : $n == 0 ? "No results for “$t”" : $n == 1 ? "1 result for “$t”" : "$n results for “$t”"}]
+        dom text [dict get $el status] [expr {$empty ? "" : $n == 0 ? "No results for “$t”" : $n == 1 ? "1 result for “$t”" : "$n results for “$t”"}][expr {$empty ? "" : [searched]}]
         # On a narrow screen the first result is not open: the list stays
         # short, and a tap opens a result.
         if {$oi && !$narrow} { select 0 }
         return
     }
-    dom text [dict get $el status] [expr {$empty ? "" : $oi == 0 ? "No results" : $oi == 1 ? "1 result" : "$oi results"}]
+    dom text [dict get $el status] [expr {$empty ? "" : $oi == 0 ? "No results" : $oi == 1 ? "1 result" : "$oi results"}][expr {$empty ? "" : [searched]}]
     expand [expr {!$empty}]
     if {$oi} { select 0 }
 }
@@ -743,18 +804,24 @@ proc fm::panel::pane {{s ""}} {
     dom text $t [dict get $r title]
     set k [dom create span]
     dom class $k add fm-kind
-    dom text $k [label [dict get $r group]]
+    dom text $k [kindLabel $r]
     dom append $top $t
     dom append $top $k
     dom append $body $top
     set kind [dict get $r kind]
     variable page
     variable runHere
-    if {$page && $runHere && $kind in {command subcommand} && [dict get $r data] ne ""} { runBox $body $r }
+    set other [dict exists $r site]
+    if {$page && $runHere && !$other && $kind in {command subcommand} && [dict get $r data] ne ""} { runBox $body $r }
     if {$kind eq "more"} {
         set p [dom create p]
-        dom text $p "Enter opens the search page with each result of $query."
+        dom text $p [expr {$other ? "Enter opens the search page of [dict get $r site] with each result of $query."
+            : "Enter opens the search page with each result of $query."}]
         dom append $body $p
+        return
+    }
+    if {$other} {
+        sitePreview $body $r
         return
     }
     set proc [expr {[dict exists $previews $kind] ? [dict get $previews $kind] :
@@ -1125,6 +1192,8 @@ proc fm::panel::hover {e} {
 # The link of a result.
 proc fm::panel::href {r} {
     variable root
+    # A result of another site has the URL of its page.
+    if {[dict exists $r url]} { return [dict get $r url] }
     set a [dict get $r anchor]
     return $root[dict get $r page][expr {$a eq "" ? "" : "#$a"}]
 }
@@ -1197,7 +1266,7 @@ proc fm::panel::fieldKey {key mods} {
             variable page
             variable enters
             variable query
-            if {$sel >= 0 && $open && [dict exists $enters [dict get [lindex $shown $sel] kind]]} {
+            if {$sel >= 0 && $open && ![dict exists [lindex $shown $sel] site] && [dict exists $enters [dict get [lindex $shown $sel] kind]]} {
                 [dict get $enters [dict get [lindex $shown $sel] kind]] [lindex $shown $sel] $query
             } elseif {$sel >= 0 && $open} {
                 dom go [href [lindex $shown $sel]]
@@ -1697,6 +1766,106 @@ proc fm::panel::localList {q} {
     if {[dict get $st none] ne ""} { dom style [dict get $st none] display [expr {$shown ? "none" : "block"}] }
     dict set st off $off
     dict set rowsOf $field $st
+}
+
+# --- The other sites of the search ---
+
+# Sets the attribute data-fm-also-go of the element of data-also, one
+# time. Then the loader fetches the index search.json of each other site
+# of the search, and gives each index to `site`, or the name of a site
+# whose fetch failed to `siteGone`.
+proc fm::panel::alsoStart {} {
+    variable alsoEl
+    variable alsoAsked
+    if {$alsoAsked || $alsoEl eq ""} { return }
+    set alsoAsked 1
+    dom attr $alsoEl data-fm-also-go 1
+}
+
+# The loader gives the index JSON of the site NAME at URL: the engine
+# fm::find::site::NAME loads it, and the panel shows the query again. An
+# index that does not load drops the site, with no error.
+proc fm::panel::site {name url json} {
+    variable sites
+    if {[catch {[fm::find::site $name]::load $json}]} {
+        catch {namespace delete ::fm::find::site::$name}
+        return
+    }
+    dict set sites $name $url
+    again
+}
+
+# The fetch of the index of the site NAME failed, such as on a local
+# build or on another origin with no CORS: the search has no group of
+# that site.
+proc fm::panel::siteGone {name} {
+    variable sites
+    dict unset sites $name
+}
+
+# The groups of the other sites with a loaded index for the query Q, in
+# the order of data-also: a list of {GROUP RESULTS TOTAL NAME URL} with
+# a result. The group is "In NAME". Each result has the keys of `find`
+# and site (the name), url (the absolute URL of its page), and of (its
+# group in its own site). With CAPPED, a group has at most siteCap
+# results. No score mixes with the scores of this site.
+proc fm::panel::alsoGroups {q capped} {
+    variable also
+    variable sites
+    variable siteCap
+    variable limit
+    set out {}
+    foreach {name url} $also {
+        if {![dict exists $sites $name]} { continue }
+        set ns ::fm::find::site::$name
+        if {[catch {${ns}::tidy [${ns}::find $q $limit]} rs]} { continue }
+        set total [llength $rs]
+        if {!$total} { continue }
+        if {$capped} { set rs [lrange $rs 0 $siteCap-1] }
+        set rs [lmap r $rs {
+            set a [dict get $r anchor]
+            dict set r url $url[dict get $r page][expr {$a eq "" ? "" : "#$a"}]
+            dict set r of [dict get $r group]
+            dict set r group "In $name"
+            dict set r site $name
+            set r
+        }]
+        lappend out [list "In $name" $rs $total $name $url]
+    }
+    return $out
+}
+
+# The end of the status line: the sites that the search searched, such
+# as " in this site and ztk", or "" with no other site.
+proc fm::panel::searched {} {
+    variable also
+    variable sites
+    set names {}
+    foreach {name url} $also {
+        if {[dict exists $sites $name]} { lappend names $name }
+    }
+    if {![llength $names]} { return "" }
+    set all [linsert $names 0 "this site"]
+    if {[llength $all] == 2} { return " in [join $all " and "]" }
+    return " in [join [lrange $all 0 end-1] ", "], and [lindex $all end]"
+}
+
+# The pane of the result R of another site, in EL: the line of its entry
+# and a link to its page. The snippets of the text of that site are not
+# in this panel.
+proc fm::panel::sitePreview {el r} {
+    set line [dict get $r line]
+    if {$line ne ""} {
+        set p [dom create p]
+        dom class $p add [expr {[dict get $r kind] in {command subcommand option} ? "fm-usage" : "fm-snippet"}]
+        dom text $p $line
+        dom append $el $p
+    }
+    set go [dom create a]
+    dom class $go add fm-go
+    dom attr $go href [href $r]
+    dom text $go "Open the page on [dict get $r site] ↵"
+    dom append $el $go
 }
 
 # --- The search page ---

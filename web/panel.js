@@ -29,7 +29,9 @@
 // a change of the width of the screen calls
 // fm::panel::narrow. It also puts the panel below the field and inside
 // the window, and on the search page puts the query in the URL from the
-// attribute data-fm-url of #fm-page.
+// attribute data-fm-url of #fm-page. After the first query it fetches
+// search.json of each other site of data-also (the key search_also) for
+// fm::panel::site.
 //
 // <meta name="fm-ztk"> names the folder of ztk.js and ztk.wasm, the
 // WebAssembly build of ztk (the key ztk of the site file). The same Tcl
@@ -149,6 +151,24 @@ function start(first) {
     }).observe(box, { attributes: true, attributeFilter: ["data-fm-url"] });
     // The text of the pages, for the snippets, after the first results.
     text("search.txt").then((t) => run(`fm::panel::text ${word(t)}`));
+    // The indexes of the other sites of the search (data-also, pairs of a
+    // name and a URL): panel.tcl sets data-fm-also-go on the element of
+    // data-also after the first query. Each fetch runs one time, and a
+    // fetch that fails drops its site.
+    const also = (el) => {
+      if (!el.dataset.fmAlsoGo || el.dataset.fmAlsoDone) return;
+      el.dataset.fmAlsoDone = "1";
+      const w = (el.dataset.also || "").trim().split(/\s+/);
+      for (let i = 0; i + 1 < w.length; i += 2) {
+        const [name, url] = [w[i], w[i + 1]];
+        fetch(new URL("search.json", new URL(url, location.href)))
+          .then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.status))))
+          .then((t) => run(`fm::panel::site ${word(name)} ${word(url)} ${word(t)}`), () => run(`fm::panel::siteGone ${word(name)}`));
+      }
+    };
+    new MutationObserver((rs) => rs.forEach((r) => also(r.target)))
+      .observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-fm-also-go"] });
+    document.querySelectorAll("[data-fm-also-go]").forEach(also);
   })();
 }
 
