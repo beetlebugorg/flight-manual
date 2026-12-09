@@ -50,3 +50,21 @@ test cli-7 {search: the mode, the count, the weight, the folder, and the query} 
     list [fm::cli::parse {search _site "sort a list"}] [fm::cli::parse {search -meaning -k 3 -weight 0.5 _site lsrch}] \
         [dict get [fm::cli::parse {search -k 0 _site x}] text] [dict get [fm::cli::parse {search _site}] text]
 } -result {{do search mode both k 10 weight {} out _site query {sort a list}} {do search mode meaning k 3 weight 0.5 out _site query lsrch} {search: -k needs an integer of 1 or more} {usage: flight-manual search ?-meaning|-keyword|-complete? ?-k N? ?-weight W? OUT QUERY}}
+
+test cli-9 {--help and -h of each command give its usage line and its text} -body {
+    lmap argv {--help -h {build --help} {serve -h} {check --help} {search --help}} {
+        set r [fm::cli::parse $argv]
+        list [dict get $r do] [lindex [split [dict get $r text] \n] 0]
+    }
+} -result {{help {usage: flight-manual COMMAND ?arguments?}} {help {usage: flight-manual COMMAND ?arguments?}} {help {usage: flight-manual build ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict? ?-watch? OUT}} {help {usage: flight-manual serve ?-site FILE? ?-root DIR? ?-style STYLE? ?-port N? ?-no-watch?}} {help {usage: flight-manual check ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict?}} {help {usage: flight-manual search ?-meaning|-keyword|-complete? ?-k N? ?-weight W? OUT QUERY}}}
+
+test cli-10 {an unknown flag is an error with the usage after it} -body {
+    lmap argv {--nosuchflag {build --nosuchflag out} {serve -x} {check -watch} {search -x out q}} {
+        set r [fm::cli::parse $argv]
+        list [dict get $r do] [dict get $r text] [lindex [split [dict get $r usage] \n] 0]
+    }
+} -result {{error {unknown flag --nosuchflag} {usage: flight-manual COMMAND ?arguments?}} {error {build: unknown flag --nosuchflag} {usage: flight-manual build ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict? ?-watch? OUT}} {error {serve: unknown flag -x} {usage: flight-manual serve ?-site FILE? ?-root DIR? ?-style STYLE? ?-port N? ?-no-watch?}} {error {check: unknown flag -watch} {usage: flight-manual check ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict?}} {error {search: unknown flag -x} {usage: flight-manual search ?-meaning|-keyword|-complete? ?-k N? ?-weight W? OUT QUERY}}}
+
+test cli-11 {the help text marks each optional part with ?...? and has no [...]} -body {
+    regexp {\[|\]} [fm::cli::usage]
+} -result 0

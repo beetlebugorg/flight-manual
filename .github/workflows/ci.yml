@@ -27,6 +27,8 @@ jobs:
         run: ztcl --allow file,channels --tclsh tools/contrast.tcl styles/*/site.css
       - name: Build each example and compare it with the expected output
         run: tests/examples.sh
+      - name: Check the help form of the program
+        run: tests/help.sh
       - name: Check the results of fixed queries of the search
         run: node tests/search.test.mjs
       # The first results of the queries of tests/quality/ on the live

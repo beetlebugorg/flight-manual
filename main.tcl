@@ -603,6 +603,8 @@ switch -- [dict get $r do] {
     }
     error {
         puts stderr "flight-manual: [dict get $r text]"
+        # An unknown flag: the usage follows.
+        if {[dict exists $r usage]} { puts stderr [dict get $r usage] }
         exit 2
     }
 }

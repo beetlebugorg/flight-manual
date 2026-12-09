@@ -28,6 +28,7 @@ jobs:
           ztcl test
           ztcl build
           tests/examples.sh
+          tests/help.sh
           node tests/search.test.mjs
       # The version of the program is the version of the tag, and the
       # first section of CHANGELOG.md is the section of that version.
