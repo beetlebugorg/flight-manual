@@ -16,7 +16,7 @@ Version 1.0.0-alpha.7 makes a static site:
 - `sitemap.xml`, `llms.txt`, and `llms-full.txt`;
 - an error for each dead link and each missing anchor, and a warning for each picture with no alternative text, each heading that skips a level, and each pair of colors below the contrast of WCAG 2.2 AA (`-strict` makes them errors).
 
-A site has one style: a built-in style (`modern`, `manual`, `swiss`, or `book`), or a folder of its own with its templates and style sheets. A site can add plugins: Tcl files that run in a sandbox and change the pages.
+A site has one style: a built-in style (`modern`, `manual`, `swiss`, `book`, or `beetlebug`), or a folder of its own with its templates and style sheets. A site can add plugins: Tcl files that run in a sandbox and change the pages.
 
 It also makes a PDF book of the site and a PDF of each page, and a search panel that runs Tcl in the browser. The design is [docs/dev/markdown.md](https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/markdown.md) of ztcl.
 

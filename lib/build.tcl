@@ -34,7 +34,7 @@ package require ztcl::crypto
 
 namespace eval fm::build {
     # The built-in styles, in the folder styles/ of Flight Manual.
-    variable styles {modern manual swiss book}
+    variable styles {modern manual swiss book beetlebug}
     # The keys of the site file that the command line replaces, such as
     # the style of -style.
     variable force {}
