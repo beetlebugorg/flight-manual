@@ -149,9 +149,9 @@ test find-20 {a filter of the site} -body {
     set out
 } -result {site ttk::combobox ttk::combobox}
 
-# The index of another site, with seven pages about sorting.
-proc otherIndex {} {
-    set pages {
+# The pages of another site, seven about sorting, and its index.
+proc otherPages {} {
+    return {
         {page "" title Pod description {The pod.} body {<p>A pod.</p>} group {}}
         {page cmd/lsort/ title lsort description {Sorts a list on the other site.} body {<p>Sort a list.</p>} group Commands usage {lsort LIST}}
         {page guide/sort-1/ title {Sort one} description {Sorting one.} body {<p>Sort.</p>} group Guides}
@@ -160,8 +160,11 @@ proc otherIndex {} {
         {page guide/sort-4/ title {Sort four} description {Sorting four.} body {<p>Sort.</p>} group Guides}
         {page guide/sort-5/ title {Sort five} description {Sorting five.} body {<p>Sort.</p>} group Guides}
         {page guide/sort-6/ title {Sort six} description {Sorting six.} body {<p>Sort.</p>} group Guides}
+        {page guide/order/ title Order description {The order of things.} body {<h2 id="keys">Keys</h2><p>The keys of a dictionary keep the order of insertion, as on this site.</p>} group Guides}
     }
-    fm::search::index $pages {Commands Guides} {} {} {} ""
+}
+proc otherIndex {} {
+    fm::search::index [otherPages] {Commands Guides} {} {} {} ""
 }
 proc upper {q} { string toupper $q }
 
@@ -176,7 +179,7 @@ test find-site-1 {fm::find::site: the engine of another site has its own index, 
     set r
 } -cleanup {
     set fm::find::hooks {query {} rank {}}
-} -result {::fm::find::site::b cmd/lsort/ 8 ref/lsort/ 8 {}}
+} -result {::fm::find::site::b cmd/lsort/ 9 ref/lsort/ 8 {}}
 
 test find-site-2 {the panel has a group "In NAME" of another site with at most 5 results, URLs of that site, and the searched sites} -body {
     findIndex
@@ -204,3 +207,26 @@ test find-site-3 {a failed fetch and an index that does not load drop the site w
 } -cleanup {
     set fm::panel::also {}
 } -result {{} {} 0}
+
+test find-site-4 {a site with results gets its text asked one time; with its text, its results show snippets of their pages} -body {
+    findIndex
+    set fm::panel::also {b https://x.org/b/}
+    set fm::panel::sites {}
+    set fm::panel::textAsked {}
+    set fm::panel::siteTexts {}
+    fm::panel::site b https://x.org/b/ [otherIndex]
+    set before [lindex [fm::panel::alsoGroups insertion 1] 0 1 0]
+    fm::panel::alsoGroups insertion 1
+    set line [fm::panel::lineOf $before]
+    set local [llength $fm::find::text]
+    fm::panel::siteText b [fm::search::plain [otherPages]]
+    set r [lindex [fm::panel::alsoGroups insertion 1] 0 1 0]
+    list $fm::panel::textAsked [dict get $r page] $line [fm::panel::lineOf $r] \
+        [dict get [fm::find::site::b::section $r] heading] [expr {[llength $fm::find::text] == $local}]
+} -cleanup {
+    catch {namespace delete ::fm::find::site::b}
+    set fm::panel::also {}
+    set fm::panel::sites {}
+    set fm::panel::textAsked {}
+    set fm::panel::siteTexts {}
+} -result {b guide/order/ {{} {} {The order of things.}} {{The keys of a dictionary keep the order of } insertion {, as on this site.}} Keys 1}
