@@ -11,7 +11,7 @@ test build-1 {each Markdown file of docs/ is a page when the site file has no li
     }
     set r [fake::build $site]
     list [dict keys [dict get $r write]] [dict get $r copy] [lmap p [dict get $r pages] { dict get $p page }]
-} -result {{guide/fuel/index.html index.html search/index.html search.json search.txt sitemap.xml assets/site.css} {fm:web/search.js assets/search.js} {guide/fuel/ {} search/}}
+} -result {{guide/fuel/index.html index.html search/index.html search.json search.txt 404.html sitemap.xml assets/site.css} {fm:web/search.js assets/search.js} {guide/fuel/ {} search/}}
 
 test build-2 {a page has lang, its title, the meta description, the canonical link, and the style sheet} -body {
     fake::site { docs/guide/fuel.md "# Fuel & oxygen\n\nThe *fuel* of the \"pad\".\n" }
@@ -207,7 +207,7 @@ test build-15 {search 0 turns the search off, and a page with the path search/ i
     fake::site { docs/index.md "# Pad\n" docs/search.md "# Find\n" }
     set off [fake::build "$site\nsearch 0"]
     list [dict keys [dict get $off write]] [fake::build $site]
-} -result {{index.html search/index.html sitemap.xml assets/site.css} {error: site.fm: the page path search/ is the page of the search: give the page another path}}
+} -result {{index.html search/index.html 404.html sitemap.xml assets/site.css} {error: site.fm: the page path search/ is the page of the search: give the page another path}}
 
 test build-16 {the hooks of a plugin: pages, source, fence, link, html, head, and files} -body {
     fake::site {
@@ -662,3 +662,39 @@ test build-numbered-1 {two numbered groups: the menu has the number before the l
 <a class="prev" rel="prev" href="../a/"><span>Previous</span> Start</a>
 <a class="next" rel="next" href="../c/"><span>Go to 2</span> The runway</a>
 </nav>}}}
+
+test build-404-1 {404.html has a heading and a link to the start page, and each link and asset URL starts with the url of the site} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        docs/guide/fuel.md "# Fuel\n\nThe fuel.\n"
+    }
+    set r [fake::build "$site\npages {\ndocs/index.md\ngroup Guide\ndocs/guide/fuel.md\n}"]
+    set html [fake::out $r 404.html]
+    set urls [lmap {- u} [regexp -all -inline {\s(?:href|src|action)="([^"]*)"} $html] { set u }]
+    list [lsort -unique [lmap u $urls { expr {[string match https://a.b/pad/* $u] || [string match #* $u]} }]] \
+        [regexp {<h1>Page not found</h1>} $html] [string match {*<meta name="robots" content="noindex">*} $html] \
+        [string match {*rel="canonical"*} $html] [lsearch -exact [lmap p [dict get $r pages] { dict get $p page }] 404.html] \
+        [string match *404* [dict get [dict get $r write] sitemap.xml]] [string match *404* [dict get [dict get $r write] search.json]]
+} -setup {
+    set site "format 1\ntitle Pad\nurl https://a.b/pad/\n"
+} -result {1 1 1 0 -1 0 0}
+
+test build-404-2 {the key notfound gives the text of the page, with its links made absolute} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        docs/guide/fuel.md "# Fuel\n"
+        docs/lost.md "# Lost in space\n\nTry [the fuel](guide/fuel.md).\n"
+    }
+    set r [fake::build "$site\npages {\ndocs/index.md\ndocs/guide/fuel.md\n}\nnotfound docs/lost.md"]
+    set html [fake::out $r 404.html]
+    list [lindex [regexp -inline {<title>[^<]*</title>} $html] 0] [lindex [regexp -inline {<a href="[^"]*">the fuel</a>} $html] 0]
+} -setup {
+    set site "format 1\ntitle Pad\nurl https://a.b/pad/\n"
+} -result {{<title>Lost in space · Pad</title>} {<a href="https://a.b/pad/guide/fuel/">the fuel</a>}}
+
+test build-404-3 {a missing file of notfound, and a page at 404.html, are errors} -body {
+    fake::site { docs/index.md "# Pad\n" docs/gone.md "# Gone\n" }
+    list [fake::build "$site\nnotfound docs/nope.md"] [fake::build "$site\npages {\ndocs/index.md\ndocs/gone.md 404.html\n}"]
+} -setup {
+    set site "format 1\ntitle Pad\nurl https://a.b/pad/\n"
+} -result {{error: site.fm: the file docs/nope.md of notfound does not exist} {error: site.fm: two files go to 404.html: the page not found and a page or a file of the site}}

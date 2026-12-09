@@ -683,6 +683,8 @@ proc fm::build::document {site tpl p nav pager script} {
     set page [dict get $p page]
     set root [fm::url::rel $page ""]
     if {$root eq "./"} { set root "" }
+    # The page not found has the key root: the URL of the site.
+    if {[dict exists $p root]} { set root [dict get $p root] }
     set lang [esc [dict get $site lang]]
     set url [dict get $site url]
     set stitle [dict get $site title]
@@ -734,6 +736,70 @@ proc fm::build::document {site tpl p nav pager script} {
         return ""
     }
     return $html
+}
+
+# The page 404.html at the top of the output, for a URL with no file. A
+# server shows it at any path, so each link and asset of it has an
+# absolute URL from the key url. The text is the Markdown file of the
+# key notfound, or a heading "Page not found" and a link to the start
+# page. The page is not in the menu, the search, or the sitemap.
+proc fm::build::notfound {site tpl menu io} {
+    variable st
+    set url [dict get $site url]
+    set file [dict get $site notfound]
+    set desc "No page of [esc [dict get $site title]] has this address."
+    set p [dict create page 404.html src $file group "" label "" title "Page not found" description $desc toc "" root $url]
+    dict set st page 404.html
+    dict set st src [expr {$file eq "" ? "404.html" : $file}]
+    dict set st cur $p
+    dict set st ids {}
+    dict set st toc {}
+    dict set st levels {}
+    dict unset st title
+    if {$file eq ""} {
+        dict set p body "<h1>Page not found</h1>\n<p>$desc Go to the <a href=\"[esc $url]\">start page</a>.</p>\n"
+    } else {
+        if {[{*}$io kind $file] ne "file"} {
+            fault "site.fm: the file $file of notfound does not exist"
+            return ""
+        }
+        if {[catch {
+            set gfm [expr {[dict get $site html] eq "keep" ? {table tasklist strike autolink} : 1}]
+            set body [ztcl::markdown html [{*}$io read $file] -ids 1 -html [dict get $site html] -gfm $gfm \
+                -link fm::build::link -heading fm::build::heading -fence fm::build::fence]
+            dict set p body [finish $body]
+        } msg]} {
+            fault "$file: $msg"
+            return ""
+        }
+        if {[dict exists $st title]} { dict set p title [dict get $st title] }
+    }
+    set html [document $site $tpl $p [nav $menu 404.html [dict get $site parts]] "" "<meta name=\"robots\" content=\"noindex\">\n"]
+    if {$html ne "" && [catch {fm::plugin::call page $p $html} html]} {
+        fault $html
+        return ""
+    }
+    # The page has no address of its own, so it has no canonical link.
+    regsub {<link rel="canonical" href="[^"]*">\n} $html "" html
+    return [absolute $html $url]
+}
+
+# HTML with each relative URL of an href or a src made absolute: the
+# URL url and the path from the top of the site. The page is at the top
+# of the site, so "./" is the start page.
+proc fm::build::absolute {html url} {
+    set out ""
+    set at 0
+    foreach {all v} [regexp -all -inline -indices {\s(?:href|src)="([^"]*)"} $html] {
+        lassign $v a b
+        set value [string range $html $a $b]
+        if {[regexp {^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|/|#)} $value]} { continue }
+        if {[string match ./* $value]} { set value [string range $value 2 end] }
+        append out [string range $html $at [expr {$a - 1}]] $url$value
+        set at [expr {$b + 1}]
+    }
+    append out [string range $html $at end]
+    return $out
 }
 
 # The jobs of the PDFs of the pages of MENU, with the settings O of
@@ -1342,6 +1408,16 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         if {[regexp {(^|/)index\.html$} $name] && [string match *<title>* $text]
             && ![string match {*http-equiv="refresh"*} $text]} {
             lappend all [dict create page [string range $name 0 end-10]]
+        }
+    }
+    if {[llength $done]} {
+        set nf [notfound $site $tpl $menu $io]
+        if {$nf ne ""} {
+            if {[dict exists $st outputs 404.html] || [dict exists $more 404.html]} {
+                fault "$where: two files go to 404.html: the page not found and a page or a file of the site"
+            } else {
+                lappend write 404.html $nf
+            }
         }
     }
     lappend write sitemap.xml [sitemap $url $all]

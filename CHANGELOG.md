@@ -10,6 +10,7 @@
 - `templates/repo/` has the shared file set of a project: WRITING.md, CONTRIBUTING.md, DISCUSSIONS.md, SECURITY.md, CHANGELOG.md, README.md, the three discussion forms, the issue config, and `settings.md` with the repository settings. The shared text of each file is between the lines `shared: start` and `shared: end`, with `{NAME}`, `{REPO}`, and `{LICENSE}` for the project.
 - `tools/repo-check.tcl ROOT` compares a repository with `templates/repo/`: the files, the shared text, the headings of the changelog, and with `-github OWNER/REPO` the settings. [Check a site](https://beetlebug.org/flight-manual/guides/check/) has the job of CI for a repository.
 - A group of the list of pages can be numbered: `group {Everyday tasks} numbered`. The pages of all numbered groups have one count, the menu shows the number before the label, and the pager says "Go to N" and the label.
+- Each build writes `404.html` at the top of the output, with the page template, the menu, and the search field. Each of its links and assets has an absolute URL from the key `url`. The key `notfound` gives a Markdown file for its text.
 
 ## v1.0.0-alpha.7 (2026-12-09)
 

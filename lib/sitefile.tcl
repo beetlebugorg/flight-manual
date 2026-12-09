@@ -54,6 +54,7 @@ namespace eval fm::sitefile {
         pdf         {}
         meaning     {}
         search_also {}
+        notfound    {}
     }
 }
 
