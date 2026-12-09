@@ -1,12 +1,13 @@
-# Changes
+# Changelog
 
 ## Unreleased
 
 - The search can also search other sites of Flight Manual. The key `search_also` of the site file names each site and its URL. After the first query, the panel fetches `search.json` of each site, and shows its results in a group "In NAME" after the groups of this site. The search page shows the same groups with all their results. A fetch that fails drops that site with no error.
 - A result of another site shows a snippet of the text of its page, with the match marked. The panel fetches `search.txt` of a site when a query first shows a result of that site.
 - `flight-manual COMMAND --help` and `-h` print the usage of the command and exit 0. An unknown flag prints `flight-manual: unknown flag FLAG` and the usage, and exits 2, as ztcl does. `tests/help.sh` checks the form in CI.
+- The README has the sections of the other projects: a bold line, the Docs link, Install, Example, Documentation, Status, Contributing, Contact, and License. Each version section of this changelog has its date, and the release reads `## vVERSION (YYYY-MM-DD)`.
 
-## v1.0.0-alpha.7
+## v1.0.0-alpha.7 (2026-12-09)
 
 The seventh alpha. The search panel shows the whole preview of a command again.
 
@@ -14,14 +15,14 @@ The seventh alpha. The search panel shows the whole preview of a command again.
 - The output of `web/panel.tcl`, such as the error of a preview, goes to the console of the browser.
 - A test finds a variable with a relative namespace name in `web/*.tcl`.
 
-## v1.0.0-alpha.6
+## v1.0.0-alpha.6 (2026-12-09)
 
 The sixth alpha. The action reports the build in GitHub Actions.
 
 - In GitHub Actions, the build step of the action makes each warning `FILE:LINE: TEXT` an annotation of that line. It ends with one line of numbers: the pages, the PDFs, the files, the size, the warnings, and the time. The summary of the job gets the same numbers in a table, with the list of warnings.
 - Each step of the action has a name, so the log of a run says what each step does.
 
-## v1.0.0-alpha.5
+## v1.0.0-alpha.5 (2026-12-07)
 
 The fifth alpha. The tag v1.0.0-alpha.4 has no release: its check of the changelog failed. Flight Manual knows no project site, the search page goes through the hook `page`, and the search panel closes when the field loses the focus.
 
@@ -29,7 +30,7 @@ The fifth alpha. The tag v1.0.0-alpha.4 has no release: its check of the changel
 - The search page goes through the hook `page` of a plugin, as each other page does. A plugin that fills the header of each page, such as the sub-bar of links of the ztk site, fills the header of the search page too.
 - The search panel closes when the field loses the focus, or on a click outside the field and the panel. The handler of these events failed with `can't read "field"`, so the panel stayed open, and Escape did nothing until a click in the field again. `tests/browser.mjs -panel` checks a click on the text of the page, a click on a link, and a move of the focus to a link.
 
-## v1.0.0-alpha.3
+## v1.0.0-alpha.3 (2026-12-07)
 
 The third alpha. The top bar has the search field in the center, the links of the site in a sub-bar, and the GitHub mark.
 
@@ -44,7 +45,7 @@ The third alpha. The top bar has the search field in the center, the links of th
 - "Make a widget" makes a progress bar, and knows each option of a slider and a progress bar.
 - "Make a widget" makes a dropdown (`ttk::combobox`) and a listbox, and knows each option of a check box, a radio button, a dropdown, and a listbox.
 
-## v1.0.0-alpha.2
+## v1.0.0-alpha.2 (2026-12-07)
 
 The second alpha. The release has the GitHub Action of `action.yml`, and the search panel has filters as pills and completion in the field.
 
@@ -57,7 +58,7 @@ The second alpha. The release has the GitHub Action of `action.yml`, and the sea
 - The GitHub Action of `action.yml`: `uses: beetlebugorg/flight-manual@VERSION` downloads the program of the release for the runner, checks it against `SHA256SUMS`, keeps it in the cache, and builds the site, with the inputs `version`, `site`, `out`, `args`, `check`, and `archive`. A release with no `-` in its version moves the major tag, such as `v1`. The guide "Deploy to GitHub Pages" has the workflow of a site.
 - Filters in the search field: `command:lsort`, `opt:-u`, `in:reference`, and the filters of a site (`fm::find::filter`). A filter becomes a pill in the field. The field completes the text from the filter, as gray text that Tab or Right accepts. The URL of the search page keeps the filters. `flight-manual search` takes the same filters, and `flight-manual search -complete` gives the completions.
 
-## v1.0.0-alpha.1
+## v1.0.0-alpha.1 (2026-12-06)
 
 The first release: a docs site and a PDF book from a folder of Markdown files and one site file. The program is one file with the Tcl runtime of ztcl in it, for Linux and macOS on x86_64 and arm64. This is an alpha: the keys of the site file, the slots of a template, and the hooks of a plugin can change before 1.0.0.
 

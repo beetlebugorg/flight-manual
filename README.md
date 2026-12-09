@@ -1,10 +1,14 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="brand/name-dark.svg"><img src="brand/name-light.svg" alt="Flight Manual" height="64"></picture></h1>
 
-Flight Manual makes a docs site from one folder of Markdown files. It is a program of [ztcl](https://github.com/beetlebugorg/ztcl), and it reads Markdown with `ztcl::markdown`. The docs: <https://beetlebug.org/flight-manual/>, built by Flight Manual from [docs/](docs/README.md).
+**A documentation site from a folder of Markdown.** Fast builds, search with no server, link and accessibility checks, light and dark themes. A ztcl project.
+
+**Docs:** https://beetlebug.org/flight-manual/
+
+Flight Manual makes a docs site from one folder of Markdown files. It is a program of [ztcl](https://github.com/beetlebugorg/ztcl), and it reads Markdown with `ztcl::markdown`. The docs site is built by Flight Manual from [docs/](docs/README.md).
 
 ## What it makes
 
-Version 1.0.0-alpha.6 makes a static site:
+Version 1.0.0-alpha.7 makes a static site:
 
 - a page for each Markdown file, with a menu in groups, a table of contents, and the links to the previous and the next page;
 - the highlight of code in Tcl, the shell, Zig, and JSON, the admonitions of GitHub, and tables;
@@ -16,7 +20,27 @@ A site has one style: a built-in style (`modern`, `manual`, `swiss`, or `book`),
 
 It also makes a PDF book of the site and a PDF of each page, and a search panel that runs Tcl in the browser. The design is [docs/dev/markdown.md](https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/markdown.md) of ztcl.
 
-## Use
+## GitHub Action
+
+The action of this repository builds a site in a workflow of GitHub Actions. It downloads the program of a release, checks it against `SHA256SUMS`, and keeps it in the cache of the runner:
+
+```yaml
+      - uses: actions/checkout@v5
+      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.7
+        with:
+          args: -strict
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+```
+
+The inputs are `version`, `site`, `out`, `args`, `check`, and `archive`. [Deploy to GitHub Pages](docs/guides/deploy.md) has the full workflow and each input. `@v1` gets the last release of version 1 after the first release with no `-` in its version.
+
+## Install
+
+Install it with `brew install beetlebugorg/tap/flight-manual`, or download the archive of your platform (Linux or macOS, on x86_64 or arm64) from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.7), and run the program `flight-manual` in it: one file with the Tcl runtime in it. [Install](docs/install.md) has the steps.
+
+## Example
 
 A small site has a site file, `site.fm`, and a folder `docs/` of Markdown files:
 
@@ -34,29 +58,22 @@ flight-manual version
 
 [A first site](docs/first-site.md) has the steps. [Examples](docs/examples.md) has six complete sites: a site with groups of pages, a README site, a command reference, an API reference from a data file, a plugin, and a style of its own.
 
-## Install
+## Documentation
 
-The current version is 1.0.0-alpha.6, an alpha. Install it with `brew install beetlebugorg/tap/flight-manual`, or download the archive of your platform (Linux or macOS, on x86_64 or arm64) from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.6), and run the program `flight-manual` in it: one file with the Tcl runtime in it. [Install](docs/install.md) has the steps.
+- [The docs site](https://beetlebug.org/flight-manual/), built from [docs/](docs/README.md).
+- [A first site](docs/first-site.md), [Examples](docs/examples.md), and [Install](docs/install.md).
+- [The site file](docs/reference/site-file.md), [Commands](docs/reference/commands.md), and [Deploy to GitHub Pages](docs/guides/deploy.md).
+- [CHANGELOG.md](CHANGELOG.md): the changes of each version.
 
-## GitHub Action
+## Status
 
-The action of this repository builds a site in a workflow of GitHub Actions. It downloads the program of a release, checks it against `SHA256SUMS`, and keeps it in the cache of the runner:
+The current version is 1.0.0-alpha.7, an alpha. The [issues](https://github.com/beetlebugorg/flight-manual/issues) and the [milestones](https://github.com/beetlebugorg/flight-manual/milestones) have the roadmap. [PROCESS.md](PROCESS.md) has the work model: one owner, and AI sessions that do the work.
 
-```yaml
-      - uses: actions/checkout@v5
-      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.6
-        with:
-          args: -strict
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-```
+## Contributing
 
-The inputs are `version`, `site`, `out`, `args`, `check`, and `archive`. [Deploy to GitHub Pages](docs/guides/deploy.md) has the full workflow and each input. `@v1` gets the last release of version 1 after the first release with no `-` in its version.
+A contribution to Flight Manual starts in a [Discussion](https://github.com/beetlebugorg/flight-manual/discussions). [CONTRIBUTING.md](CONTRIBUTING.md) has the steps, and [DISCUSSIONS.md](DISCUSSIONS.md) has the facts that each kind of discussion must give.
 
-## Work on Flight Manual
-
-The tests and the build use the ztcl of `.github/actions/setup-ztcl/action.yml` on the PATH, as CI does.
+To work on Flight Manual, put the ztcl of `.github/actions/setup-ztcl/action.yml` on the PATH, as CI does:
 
 ```sh
 ztcl test                       # the tests of tests/
@@ -66,13 +83,12 @@ tests/examples.sh               # build each site of examples/ and compare it wi
 build/flight-manual build -strict _site   # the docs site of this repository
 ```
 
-## Project
+[PROCESS.md](PROCESS.md) has the work model, [AGENTS.md](AGENTS.md) the rules for an AI agent of the project, and [WRITING.md](WRITING.md) the rules of the text.
 
-- [CHANGELOG.md](CHANGELOG.md): the changes of each version.
-- [CONTRIBUTING.md](CONTRIBUTING.md): how a change starts.
-- [SECURITY.md](SECURITY.md): how to report a security problem.
-- [PROCESS.md](PROCESS.md): the work model.
-- [AGENTS.md](AGENTS.md): the rules for an AI agent of the project.
-- [WRITING.md](WRITING.md): the rules of the text.
+## Contact
+
+Start a [Discussion](https://github.com/beetlebugorg/flight-manual/discussions) for a bug or a request. Report a security problem in private, as [SECURITY.md](SECURITY.md) says.
+
+## License
 
 Flight Manual is under the MIT license ([LICENSE](LICENSE)).

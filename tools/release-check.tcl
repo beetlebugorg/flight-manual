@@ -4,7 +4,7 @@
 # files of the release in a clean folder: the tree of the commit
 # (git archive), and the program of the archive for x86_64 Linux. Then
 # it runs the program of the archive: its version must be the version of
-# lib/cli.tcl and of the first section of CHANGELOG.md. Last, it runs
+# lib/cli.tcl and of the first version section of CHANGELOG.md. Last, it runs
 # tests/browser.sh in the clean folder with that program, which builds
 # the docs site and checks it in a headless Chromium.
 #
@@ -63,7 +63,8 @@ exec git -C $root archive --format=tar -o [file join $dir src.tar] [dict get $op
 run $src tar -xf [file join $dir src.tar]
 file delete [file join $dir src.tar]
 
-# The version of lib/cli.tcl and the first section of CHANGELOG.md.
+# The version of lib/cli.tcl and the first version section of CHANGELOG.md,
+# `## vVERSION (YYYY-MM-DD)` after `## Unreleased`.
 set f [open [file join $src lib cli.tcl]]
 set cli [read $f]
 close $f
@@ -71,8 +72,9 @@ if {![regexp -line {^\s*variable version (\S+)$} $cli -> version]} { fail "lib/c
 set f [open [file join $src CHANGELOG.md]]
 set log [read $f]
 close $f
-if {![regexp -line {^## (.*)$} $log -> head] || $head ne "v$version"} {
-    fail "the first section of CHANGELOG.md is \"$head\", and the version is $version"
+set head ""
+if {![regexp -line {^## (v\S*)(?: \(\d{4}-\d\d-\d\d\))?$} $log -> head] || $head ne "v$version"} {
+    fail "the first version section of CHANGELOG.md is \"$head\", and the version is $version"
 }
 step "version $version"
 

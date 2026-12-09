@@ -31,7 +31,8 @@ jobs:
           tests/help.sh
           node tests/search.test.mjs
       # The version of the program is the version of the tag, and the
-      # first section of CHANGELOG.md is the section of that version.
+      # first version section of CHANGELOG.md, after `## Unreleased`, is
+      # the section of that version: `## vVERSION (YYYY-MM-DD)`.
       - name: Check the version
         id: version
         env:
@@ -42,7 +43,10 @@ jobs:
           if [ "$REF_TYPE" = tag ]; then
             test "$version" = "${TAG#v}"
           fi
-          test "$(grep -m1 '^## ' CHANGELOG.md)" = "## v$version"
+          case "$(grep -m1 '^## v' CHANGELOG.md)" in
+            "## v$version" | "## v$version ("*) ;;
+            *) echo "CHANGELOG.md has no first section v$version"; exit 1 ;;
+          esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
       # One archive for each platform: the program with the Tcl runtime
       # and the files of the program in it, the license of Flight Manual,
@@ -133,7 +137,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           # The notes are the section of this tag in CHANGELOG.md.
-          awk -v t="## $TAG" '/^## / { on = ($0 == t); next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          awk -v t="## $TAG" '/^## / { on = ($0 == t || index($0, t " (") == 1); next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           test -s "$RUNNER_TEMP/notes.md"
           # A version with a "-", such as 1.0.0-alpha.1, is a prerelease.
           case "$TAG" in
