@@ -5,6 +5,7 @@
 - The search can also search other sites of Flight Manual. The key `search_also` of the site file names each site and its URL. After the first query, the panel fetches `search.json` of each site, and shows its results in a group "In NAME" after the groups of this site. The search page shows the same groups with all their results. A fetch that fails drops that site with no error.
 - A result of another site shows a snippet of the text of its page, with the match marked. The panel fetches `search.txt` of a site when a query first shows a result of that site.
 - `flight-manual COMMAND --help` and `-h` print the usage of the command and exit 0. An unknown flag prints `flight-manual: unknown flag FLAG` and the usage, and exits 2, as ztcl does. `tests/help.sh` checks the form in CI.
+- `tools/kit-check.tcl` compares the copy of the site kit in `style/kit/` with https://beetlebug.org/kit/, in CI on each push and once each day. The edits of Flight Manual in the copy are in blocks `local: start` to `local: end`, and the check skips them.
 - The README has the sections of the other projects: a bold line, the Docs link, Install, Example, Documentation, Status, Contributing, Contact, and License. Each version section of this changelog has its date, and the release reads `## vVERSION (YYYY-MM-DD)`.
 
 ## v1.0.0-alpha.7 (2026-12-09)

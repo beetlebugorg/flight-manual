@@ -3,11 +3,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Each day the job kit compares style/kit/ with the site kit.
+  schedule:
+    - cron: '23 6 * * *'
 permissions:
   contents: read
 jobs:
   check:
     name: Test and build
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -96,3 +100,13 @@ jobs:
       # one second, and a broken page keeps the server alive.
       - name: Check serve and build -watch
         run: tests/serve.sh
+  kit:
+    name: Compare the copy of the site kit with the kit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: ./.github/actions/setup-ztcl
+      # A file that differs fails the job. An error of the network is a
+      # warning of the log.
+      - name: Compare style/kit/ with https://beetlebug.org/kit/
+        run: ztcl --net any --allow file,channels,socket,package --tclsh tools/kit-check.tcl
