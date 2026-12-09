@@ -1,0 +1,24 @@
+# The check of the copy of the site kit (lib/kitcheck.tcl), with no
+# network.
+source [file join [file dirname [info script]] .. lib kitcheck.tcl]
+
+test kit-1 {a copy that is the kit, and a copy with a local block in place of kit lines} -body {
+    set kit "a\nb\nc\nd\n"
+    list [fm::kitcheck::same $kit $kit] \
+        [fm::kitcheck::same "a\n/* local: start */\nB\nB2\n/* local: end */\nc\nd\n" $kit] \
+        [fm::kitcheck::same "a\nb\nc\n/* local: start */\nD\n/* local: end */\n" $kit]
+} -result {{1 0} {1 0} {1 0}}
+
+test kit-2 {a line of the copy outside a local block that differs from the kit gives its line of the kit} -body {
+    set kit "a\nb\nc\nd\n"
+    list [fm::kitcheck::same "a\nX\nc\nd\n" $kit] [fm::kitcheck::same "a\nb\nc\n" $kit] \
+        [fm::kitcheck::same "a\n/* local: start */\n/* local: end */\nc\nX\n" $kit]
+} -result {{0 2} {0 4} {0 4}}
+
+test kit-3 {a version line names the version, and with none the version is the SHA-256} -body {
+    list [fm::kitcheck::version "/* The site kit, version 1.2.0 */\nbody {}\n"] [fm::kitcheck::version abc]
+} -result {1.2.0 {sha256 ba7816bf8f01}}
+
+test kit-4 {the line of a copy that differs names both versions} -body {
+    fm::kitcheck::compare style/kit/bb.css "/* version 1.0.0 */\na\n" https://x/kit/bb.css "/* version 1.1.0 */\na\n"
+} -result {style/kit/bb.css: the copy (1.0.0) differs from https://x/kit/bb.css (1.1.0) at line 1 of the kit}
