@@ -16,6 +16,11 @@
 #   ztcl --allow file,channels,exec --tclsh tools/release-check.tcl \
 #       ?-archive FILE? ?-chromium PATH? ?-commit REF? ?-dir DIR? ?-keep?
 #
+# The script needs a ztcl newer than 1.0.0-beta.3 on the PATH, such as
+# the ztcl of .github/actions/setup-ztcl. The ztcl 1.0.0-beta.3 of
+# Homebrew has no env(PATH), so the script cannot find ztcl and
+# Chromium, and it stops with an error that says so.
+#
 # DIR is build/release-check by default. The script removes it at the
 # start, and at the end with no -keep. The exit code is 1 on a fault.
 
@@ -43,6 +48,9 @@ proc step {text} { puts "release-check: $text" }
 proc fail {text} {
     puts stderr "release-check: $text"
     exit 1
+}
+if {![info exists ::env(PATH)]} {
+    fail "this ztcl has no env(PATH): run the check with a ztcl newer than 1.0.0-beta.3, such as the ztcl of .github/actions/setup-ztcl"
 }
 # Runs a command in the folder dir, with its output on the terminal.
 proc run {dir args} {
