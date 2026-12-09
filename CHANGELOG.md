@@ -6,6 +6,7 @@
 - A result of another site shows a snippet of the text of its page, with the match marked. The panel fetches `search.txt` of a site when a query first shows a result of that site.
 - `flight-manual COMMAND --help` and `-h` print the usage of the command and exit 0. An unknown flag prints `flight-manual: unknown flag FLAG` and the usage, and exits 2, as ztcl does. `tests/help.sh` checks the form in CI.
 - The README has the sections of the other projects: a bold line, the Docs link, Install, Example, Documentation, Status, Contributing, Contact, and License. Each version section of this changelog has its date, and the release reads `## vVERSION (YYYY-MM-DD)`.
+- `templates/repo/` has the shared file set of a project: WRITING.md, CONTRIBUTING.md, DISCUSSIONS.md, SECURITY.md, CHANGELOG.md, README.md, the three discussion forms, the issue config, and `settings.md` with the repository settings. The shared text of each file is between the lines `shared: start` and `shared: end`, with `{NAME}`, `{REPO}`, and `{LICENSE}` for the project.
 
 ## v1.0.0-alpha.7 (2026-12-09)
 
