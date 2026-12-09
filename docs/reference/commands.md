@@ -106,7 +106,16 @@ Prints the version, such as `flight-manual 1.0.0-alpha.6`. `--version` is the sa
 flight-manual help
 ```
 
-Prints the usage. `-h` and `--help` are the same command.
+Prints the usage to the standard output, with the exit code 0. `-h` and `--help` are the same command. `flight-manual COMMAND --help` (or `-h`) prints the usage line of `COMMAND` and the text about it.
+
+A flag that the program does not know is an error with the exit code 2. The standard error has the error and then the usage:
+
+```text title="Output"
+flight-manual: unknown flag --nosuchflag
+usage: flight-manual COMMAND ?arguments?
+```
+
+A flag that a command does not know gives the name of the command and the usage line of that command, such as `flight-manual: build: unknown flag -x`. In the usage, `?...?` marks an optional part.
 
 ## check
 
