@@ -277,10 +277,19 @@ proc fm::build::nav {list page {parts labels} {own ""}} {
             set part $sub
         }
         set current [expr {[dict get $p page] eq $page ? { aria-current="page"} : ""}]
-        append out "<li><a href=\"[fm::url::rel $page [dict get $p page]]\"$current>[esc [dict get $p label]]</a></li>\n"
+        # A page of a numbered group has its number before the label.
+        set num [expr {[dict exists $p number] ? "<span class=\"num\">[dict get $p number]</span> " : ""}]
+        append out "<li><a href=\"[fm::url::rel $page [dict get $p page]]\"$current>$num[esc [dict get $p label]]</a></li>\n"
     }
     if {$open} { append out [expr {$group eq "" ? "</ul>\n" : "</ul>\n</details>\n"}] }
     return [string map {"<ul>\n</ul>\n" ""} $out]
+}
+
+# The word of a link of the pager to the page P: "Go to N" for a page
+# of a numbered group, or WORD.
+proc fm::build::goto {p word} {
+    if {[dict exists $p number]} { return "Go to [dict get $p number]" }
+    return $word
 }
 
 # The table of contents of a page: its headings of level 2, each with
@@ -308,17 +317,19 @@ proc fm::build::toc {heads} {
     return $out
 }
 
-# The links to the previous and the next page of the list.
+# The links to the previous and the next page of the list. A link to a
+# page of a numbered group says "Go to N" in place of "Previous" or
+# "Next".
 proc fm::build::pager {list i} {
     set out ""
     set page [dict get [lindex $list $i] page]
     if {$i > 0} {
         set p [lindex $list [expr {$i - 1}]]
-        append out "<a class=\"prev\" rel=\"prev\" href=\"[fm::url::rel $page [dict get $p page]]\"><span>Previous</span> [esc [dict get $p label]]</a>\n"
+        append out "<a class=\"prev\" rel=\"prev\" href=\"[fm::url::rel $page [dict get $p page]]\"><span>[goto $p Previous]</span> [esc [dict get $p label]]</a>\n"
     }
     if {$i + 1 < [llength $list]} {
         set p [lindex $list [expr {$i + 1}]]
-        append out "<a class=\"next\" rel=\"next\" href=\"[fm::url::rel $page [dict get $p page]]\"><span>Next</span> [esc [dict get $p label]]</a>\n"
+        append out "<a class=\"next\" rel=\"next\" href=\"[fm::url::rel $page [dict get $p page]]\"><span>[goto $p Next]</span> [esc [dict get $p label]]</a>\n"
     }
     if {$out eq ""} { return "" }
     return "<nav class=\"pager\" aria-label=\"Previous and next page\">\n$out</nav>\n"

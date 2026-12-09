@@ -11,9 +11,12 @@
 #
 # The list of pages has one page on each line: the Markdown file, then
 # the page path and the label in the menu, both optional. A line
-# "group NAME" starts a group of the menu. `pagelist` gives a list of
-# dicts with the keys src, page, group, and label. An empty label means
-# the first heading of the page.
+# "group NAME" starts a group of the menu, and "group NAME numbered" a
+# group of numbered pages. `pagelist` gives a list of dicts with the keys
+# src, page, group, and label, and number for a page of a numbered
+# group. An empty label means the first heading of the page. The pages
+# of all numbered groups have one count from 1, in the order of the
+# list.
 
 namespace eval fm::sitefile {
     # Each key of format 1 and its default value. A key with no default
@@ -299,14 +302,17 @@ proc fm::sitefile::pagepath {src docs} {
 proc fm::sitefile::pagelist {text docs {where pages}} {
     set out {}
     set group ""
+    set numbered 0
+    set count 0
     set seen [dict create]
     foreach rec [records $text $where] {
         lassign $rec line words
         if {[lindex $words 0] eq "group"} {
-            if {[llength $words] != 2} {
-                fail $where $line "a group line is \"group NAME\""
+            if {[llength $words] ni {2 3} || ([llength $words] == 3 && [lindex $words 2] ne "numbered")} {
+                fail $where $line "a group line is \"group NAME ?numbered?\""
             }
             set group [lindex $words 1]
+            set numbered [expr {[llength $words] == 3}]
             continue
         }
         if {[llength $words] < 1 || [llength $words] > 3} {
@@ -331,7 +337,9 @@ proc fm::sitefile::pagelist {text docs {where pages}} {
         }
         dict set seen src $src 1
         dict set seen page $page 1
-        lappend out [dict create src $src page $page group $group label $label]
+        set p [dict create src $src page $page group $group label $label]
+        if {$numbered} { dict set p number [incr count] }
+        lappend out $p
     }
     return $out
 }

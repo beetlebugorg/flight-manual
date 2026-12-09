@@ -49,12 +49,13 @@ test sitefile-5 {each fault of a list of pages names its line} -body {
         "a.md x/\na.md y/"
         "a.md x/\nb.md x/"
         "group"
+        "group A sorted"
         "a.md x/ X extra"
     } {
         catch {fm::sitefile::pagelist $text docs} msg
         set msg
     }
-} -result {{pages:1: a page is a Markdown file (.md): a.txt} {pages:1: a page path is "", a folder that ends with "/", or a file .html: b} {pages:1: a page path is relative and has no "..": /b/} {pages:1: a page path is relative and has no "..": ../b/} {pages:2: the file a.md is twice in the list} {pages:2: the page path "x/" is twice in the list} {pages:1: a group line is "group NAME"} {pages:1: a page line is "FILE ?PATH? ?LABEL?": a.md x/ X extra}}
+} -result {{pages:1: a page is a Markdown file (.md): a.txt} {pages:1: a page path is "", a folder that ends with "/", or a file .html: b} {pages:1: a page path is relative and has no "..": /b/} {pages:1: a page path is relative and has no "..": ../b/} {pages:2: the file a.md is twice in the list} {pages:2: the page path "x/" is twice in the list} {pages:1: a group line is "group NAME ?numbered?"} {pages:1: a group line is "group NAME ?numbered?"} {pages:1: a page line is "FILE ?PATH? ?LABEL?": a.md x/ X extra}}
 
 test sitefile-6 {the value of pages names a file when it is one word that ends with .fm} -body {
     lmap v {docs/pages.fm "a.md b.md" "pages.fm\n"} { fm::sitefile::pagesfile $v }
@@ -121,3 +122,9 @@ test sitefile-search-also {the key search_also: pairs of a name and a URL, with 
     catch {fm::sitefile::parse "format 1\ntitle a\nurl https://a.b/\nsearch_also {ztk /ztk/}"} x
     lappend r $x
 } -result {{} {ztcl https://beetlebug.org/ztcl/ ztk /ztk/} {site.fm:5: search_also is pairs of a name and a URL} {site.fm:5: the name of a site of search_also is letters, digits, ".", "_", and "-": a b} {site.fm:5: the URL of a site of search_also starts with https://, http://, or /: ../ztcl/} {site.fm:5: the URL of a site of search_also starts with https://, http://, or /: https://x.y} {site.fm:4: search_also needs the panel: add panel 1}}
+
+test sitefile-numbered-1 {the pages of numbered groups have one count, and a group with no word numbered has no number} -body {
+    lmap p [fm::sitefile::pagelist "docs/a.md\ngroup One numbered\ndocs/b.md\ndocs/c.md\ngroup Plain\ndocs/d.md\ngroup Two numbered\ndocs/e.md" docs] {
+        list [dict get $p src] [expr {[dict exists $p number] ? [dict get $p number] : "-"}]
+    }
+} -result {{docs/a.md -} {docs/b.md 1} {docs/c.md 2} {docs/d.md -} {docs/e.md 3}}
