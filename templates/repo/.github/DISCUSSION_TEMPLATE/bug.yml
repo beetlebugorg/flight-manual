@@ -1,0 +1,65 @@
+title: "[Bug] "
+body:
+# shared: start
+  - type: markdown
+    attributes:
+      value: |
+        A discussion is a request, not a task: the owner approves each change before the work. Read [DISCUSSIONS.md](https://github.com/{REPO}/blob/main/DISCUSSIONS.md) first. Report a security problem in private, as SECURITY.md says, not here. Paste text as text, and leave out private data and secrets.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The line of the version command of {NAME}.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: The OS, its version, and the CPU, such as "Windows 11, x86_64".
+    validations:
+      required: true
+  - type: input
+    id: install
+    attributes:
+      label: Install
+      description: A release download, Homebrew, a package, or a build of a commit (give the commit).
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: Input
+      description: The smallest input that shows the fault. It runs as it is, with no file of yours.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      description: The exact command line, with its flags.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: The result that you expect, as text.
+    validations:
+      required: true
+  - type: textarea
+    id: got
+    attributes:
+      label: Got
+      description: The output and the error message, as text.
+    validations:
+      required: true
+  - type: input
+    id: often
+    attributes:
+      label: How often
+      description: Each time, or how many runs of how many.
+    validations:
+      required: true
+# shared: end
+# The fields of the faults of this project go here.
