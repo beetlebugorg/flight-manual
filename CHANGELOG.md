@@ -11,6 +11,7 @@
 - `tools/repo-check.tcl ROOT` compares a repository with `templates/repo/`: the files, the shared text, the headings of the changelog, and with `-github OWNER/REPO` the settings. [Check a site](https://beetlebug.org/flight-manual/guides/check/) has the job of CI for a repository.
 - A group of the list of pages can be numbered: `group {Everyday tasks} numbered`. The pages of all numbered groups have one count, the menu shows the number before the label, and the pager says "Go to N" and the label.
 - Each build writes `404.html` at the top of the output, with the page template, the menu, and the search field. Each of its links and assets has an absolute URL from the key `url`. The key `notfound` gives a Markdown file for its text.
+- The built-in style `beetlebug` has the look of the docs sites of ztcl and ztk: the header of the beetlebug site kit, the page of ztcl, and the fonts Inter and IBM Plex Mono (SIL Open Font License 1.1). A number of a numbered group is in a column before the label of the menu.
 
 ## v1.0.0-alpha.7 (2026-12-09)
 

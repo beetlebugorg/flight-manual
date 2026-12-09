@@ -29,7 +29,7 @@ Each build checks each link and each anchor. A dead link stops the build. A pict
 
 These limits are true for version 1.0.0-alpha.6:
 
-- It has four built-in styles: `modern`, `manual`, `swiss`, and `book`. A site can give its own style folder.
+- It has five built-in styles: `modern`, `manual`, `swiss`, `book`, and `beetlebug`. A site can give its own style folder.
 - It builds a site in one language.
 - Raw HTML in Markdown shows as text, and so does an HTML comment, except with `html keep` in the site file. A plugin can write HTML.
 - Front matter (a block of YAML between `---` lines) is not part of CommonMark. It shows as text.

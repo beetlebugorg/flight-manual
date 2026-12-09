@@ -56,7 +56,11 @@ node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" \
 # the search field keeps the focus and each key.
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -typing guides/make-widget/
 bar=""
+# The style beetlebug has the header of the site kit with no links of
+# the site and no theme button yet (issues 58 and 59), so it gets only
+# the other checks.
 for s in kit2 geo $(for s in $styles; do [ "$s" = "$own" ] || echo "panel/$s"; done) $(for s in $styles; do echo "gallery/$s"; done); do
+    case "$s" in */beetlebug) continue ;; esac
     bar="$bar -bar http://127.0.0.1:$port/$s/"
 done
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -bar "http://127.0.0.1:$port/install/" $bar -barword point

@@ -98,7 +98,7 @@ test build-7 {a page template that breaks a rule, and a style that does not exis
     }
     list [fake::build "$site\nstyle look"] [fake::build "$site\nstyle gone"]
 } -result {{error: look/page.html: a <nav> element needs a name (aria-label)
-look/page.html: the slot {{content}} must be in a <main> element} {error: site.fm: the style "gone" is not a built-in style (modern, manual, swiss, book) or a folder}}
+look/page.html: the slot {{content}} must be in a <main> element} {error: site.fm: the style "gone" is not a built-in style (modern, manual, swiss, book, beetlebug) or a folder}}
 
 test build-8 {the head cells of a table have scope="col"} -body {
     fake::site { docs/index.md "# Pad\n\n| a | b |\n|---|:-:|\n| 1 | 2 |\n" }

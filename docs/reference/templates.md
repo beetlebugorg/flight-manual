@@ -1,6 +1,6 @@
 # Styles and templates
 
-A style gives the look of a site. The key `style` of the site file names a built-in style or a style folder. Flight Manual has four built-in styles. [The style gallery](../guides/gallery.md) shows each of them:
+A style gives the look of a site. The key `style` of the site file names a built-in style or a style folder. Flight Manual has five built-in styles. [The style gallery](../guides/gallery.md) shows each of them:
 
 | Style | The look |
 |---|---|
@@ -8,6 +8,7 @@ A style gives the look of a site. The key `style` of the site file names a built
 | `manual` | A technical reference manual of the 1950s: typewriter text (Courier Prime), headings in a grotesque (Libre Franklin), numbered sections, tables ruled like a form, the labels "Table N." and "Figure N.", and notes in the margin. |
 | `swiss` | The International Typographic Style: one grotesque (Inter), heavy black rules, numbered groups in the menu, hanging headings of level 3, and one red accent. |
 | `book` | A calm page for long reading: a serif (Source Serif 4) on ivory paper, one narrow column, and headings in small capitals. |
+| `beetlebug` | The look of the docs sites of ztcl and ztk: the header of the beetlebug site kit with the menu of the projects, warm paper and ink blue, Inter and IBM Plex Mono, and numbered sections. |
 
 Each built-in style has a light and a dark theme that follow the system. The fonts of a style are in its folder `fonts/`, with their licenses (SIL Open Font License 1.1).
 
@@ -34,6 +35,8 @@ Each font is under the SIL Open Font License 1.1. A style has a subset of each f
 | `manual` | Libre Franklin, copyright 2020 The Libre Franklin Project Authors | [github.com/googlefonts/Libre-Franklin](https://github.com/googlefonts/Libre-Franklin) |
 | `swiss` | Inter, copyright 2020 The Inter Project Authors | [github.com/rsms/inter](https://github.com/rsms/inter) |
 | `book` | Source Serif 4, copyright 2014 The Source Serif 4 Project Authors | [github.com/adobe-fonts/source-serif](https://github.com/adobe-fonts/source-serif) |
+| `beetlebug` | Inter, copyright 2020 The Inter Project Authors | [github.com/rsms/inter](https://github.com/rsms/inter) |
+| `beetlebug` | IBM Plex Mono, copyright 2017 IBM Corp. | [github.com/IBM/plex](https://github.com/IBM/plex) |
 
 ## The page
 
