@@ -33,6 +33,8 @@ jobs:
         run: tests/examples.sh
       - name: Check the help form of the program
         run: tests/help.sh
+      - name: Check tools/repo-check.tcl on a copy of templates/repo
+        run: tests/repo-check.sh
       - name: Check the results of fixed queries of the search
         run: node tests/search.test.mjs
       # The first results of the queries of tests/quality/ on the live
