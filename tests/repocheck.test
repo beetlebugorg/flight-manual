@@ -1,0 +1,55 @@
+# The compare of a repository with the shared file set
+# (lib/repocheck.tcl), on dicts of paths and their text.
+source [file join [file dirname [info script]] .. lib repocheck.tcl]
+
+# A small template: one Markdown file with two shared parts, one YAML
+# file, a changelog, and settings.md.
+proc repoTemplate {} {
+    dict create \
+        A.md "# A\n\n<!-- shared: start -->\nA change to {NAME} starts in a Discussion.\nSee https://github.com/{REPO}.\n<!-- shared: end -->\n\nOwn text.\n\n<!-- shared: start -->\nThe license is {LICENSE}.\n<!-- shared: end -->\n" \
+        .github/f.yml "body:\n# shared: start\n  - url: https://github.com/{REPO}/discussions\n# shared: end\n" \
+        CHANGELOG.md "# Changelog\n\n## Unreleased\n" \
+        settings.md "| Wiki | off | `hasWikiEnabled: false` |\n| Description | form | `description` |\n"
+}
+
+test repocheck-1 {a copy of the template, and a copy with the names filled in, have no problem} -body {
+    set t [repoTemplate]
+    set filled [dict map {k v} [dict remove $t settings.md] {
+        string map {{{NAME}} ztcl {{REPO}} beetlebugorg/ztcl {{LICENSE}} BSD-2-Clause} $v
+    }]
+    dict set filled A.md [string map {"Own text." "Text of ztcl, of any length.\n\nMore."} [dict get $filled A.md]]
+    list [fm::repocheck::check $t [dict remove $t settings.md]] [fm::repocheck::check $t $filled]
+} -result {{} {}}
+
+test repocheck-2 {a changed shared line, a missing file, and a bad heading give three lines} -body {
+    set r [dict remove [repoTemplate] settings.md .github/f.yml]
+    dict set r A.md [string map {"The license is" "The license was"} [dict get $r A.md]]
+    dict append r CHANGELOG.md "\n## v1.0.0\n\n## v1.0.1 (2026-12-09)\n"
+    join [fm::repocheck::check [repoTemplate] $r] \n
+} -result {.github/f.yml: the file is missing
+A.md:11: the shared text differs from the template, which has "The license is {LICENSE}."
+CHANGELOG.md:5: the heading "## v1.0.0" must have the form "## vX.Y.Z (YYYY-MM-DD)"}
+
+test repocheck-3 {a placeholder has one value in each file} -body {
+    set r [dict remove [repoTemplate] settings.md]
+    dict set r .github/f.yml "body:\n# shared: start\n  - url: https://github.com/o/ztk/discussions\n# shared: end\n"
+    dict set r A.md [string map {{{NAME}} ztcl {{REPO}} o/ztcl} [dict get $r A.md]]
+    fm::repocheck::check [repoTemplate] $r
+} -result {{A.md:5: the shared text differs from the template, which has "See https://github.com/o/ztk."}}
+
+test repocheck-4 {the parts: a marker is a line with only a comment, and a missing part is a problem} -body {
+    list [fm::repocheck::parts "a\nthe lines `shared: start` and `shared: end`\n<!-- shared: start -->\nb\n<!-- shared: end -->\n"] \
+        [fm::repocheck::check [dict create A.md "<!-- shared: start -->\nx\n<!-- shared: end -->\n"] [dict create A.md "x\n"]] \
+        [fm::repocheck::check [dict create A.md "<!-- shared: start -->\nx\ny\n<!-- shared: end -->\n"] [dict create A.md "<!-- shared: start -->\nx\n<!-- shared: end -->\n"]]
+} -result {{{4 b}} {{A.md: has 0 shared parts, and the template has 1}} {{A.md:3: the shared part ends here, and the template has "y"}}}
+
+test repocheck-5 {the changelog: the title, then Unreleased, then dated versions} -body {
+    list [fm::repocheck::changelog "# Changelog\n\n## Unreleased\n\n## v1.0.0-beta.16 (2026-12-09)\n\n### Added\n\n```\n## not a heading\n```\n"] \
+        [fm::repocheck::changelog "# Changes\n\n## v1.0.0\n"]
+} -result {{} {{CHANGELOG.md:1: the first line is "# Changes", and must be "# Changelog"} {CHANGELOG.md:3: the first section is "## v1.0.0", and must be "## Unreleased"}}}
+
+test repocheck-6 {the settings of settings.md and of gh repo view} -body {
+    set want [fm::repocheck::wanted [dict get [repoTemplate] settings.md]]
+    list $want [fm::repocheck::settings $want {hasWikiEnabled false description {ztcl: Tcl, compiled.}}] \
+        [fm::repocheck::settings $want {hasWikiEnabled true description {Tcl, compiled.}}]
+} -result {{hasWikiEnabled false description form} {} {{settings: hasWikiEnabled is true, and must be false} {settings: the description "Tcl, compiled." must start with "NAME: "}}}

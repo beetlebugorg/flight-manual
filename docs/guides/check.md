@@ -50,4 +50,52 @@ With `-strict`, a warning prints as an error, with no word `warning:`:
 flight-manual: docs/index.md:5: the heading h3 "Deep" skips a level after h1
 ```
 
+## Check the shared files of a repository
+
+Each repository of the projects keeps the shared file set of `templates/repo/` of Flight Manual: WRITING.md, CONTRIBUTING.md, DISCUSSIONS.md, SECURITY.md, CHANGELOG.md, README.md, the discussion forms, and the issue config. `tools/repo-check.tcl` compares a repository with that set:
+
+- Each file of the set is in the repository.
+- The text between the lines `shared: start` and `shared: end` is the text of the set. `{NAME}`, `{REPO}`, and `{LICENSE}` of the set match the name, the repository, and the license of the project, the same in each file.
+- `CHANGELOG.md` starts with `# Changelog` and `## Unreleased`, and each other section has the form `## vX.Y.Z (YYYY-MM-DD)`.
+- With `-github OWNER/REPO`, the settings of the repository are the settings of `templates/repo/settings.md`. The check runs `gh repo view`, with the token of `GH_TOKEN`.
+
+It prints one line for each problem, and exits 1 when it finds one. Run it from the top of Flight Manual, with the folder of the repository:
+
+```sh title="Shell"
+ztcl --allow file,channels,exec,package --tclsh tools/repo-check.tcl ../ztcl -github beetlebugorg/ztcl
+```
+
+Two lines of the output for ztcl before it had the markers of the set:
+
+```text title="Output"
+WRITING.md: has 0 shared parts, and the template has 1
+CHANGELOG.md:310: the heading "## v0.2.0-beta (2026-11-25) and earlier" must have the form "## vX.Y.Z (YYYY-MM-DD)"
+```
+
+A job of CI runs the check at a pinned commit of Flight Manual, as the docs workflow of jcode pins Flight Manual. A new commit of the set reaches a repository only when the repository moves its pin:
+
+```yaml title=".github/workflows/ci.yml"
+  repo:
+    name: Compare the repository with the shared file set
+    runs-on: ubuntu-latest
+    env:
+      # A commit of beetlebugorg/flight-manual.
+      FLIGHT_MANUAL_COMMIT: 0123456789abcdef0123456789abcdef01234567
+    steps:
+      - uses: actions/checkout@v5
+      # Put ztcl on the PATH here, as the docs workflow does.
+      - name: Fetch Flight Manual at the pinned commit
+        run: |
+          git init -q "$RUNNER_TEMP/fm"
+          cd "$RUNNER_TEMP/fm"
+          git fetch -q --depth 1 https://github.com/beetlebugorg/flight-manual "$FLIGHT_MANUAL_COMMIT"
+          git checkout -q FETCH_HEAD
+      - name: Compare the repository with templates/repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ztcl --allow file,channels,exec,package --tclsh "$RUNNER_TEMP/fm/tools/repo-check.tcl" . -github "$GITHUB_REPOSITORY"
+```
+
+`-template DIR` compares with another folder in place of `templates/repo/` of the same checkout.
+
 Next: [Deploy to GitHub Pages](deploy.md).
