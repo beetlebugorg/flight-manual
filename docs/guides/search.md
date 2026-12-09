@@ -141,7 +141,7 @@ search_also  {ztcl https://beetlebug.org/ztcl/ ztk https://beetlebug.org/ztk/}
 - After the first query, the panel fetches `search.json` of each other site, one time for each load of the page. The browser keeps the files in its cache.
 - The results of this site come first, as with no other site. Then each other site has a group, such as "In ztk", with 5 results at most. The last row of the group opens the search page of that site with the query.
 - Each site has its own engine: a copy of the procs of `fm::find` in the namespace `fm::find::site::NAME`, with the index of that site. The scores of two sites do not mix, so the groups stay apart, and an exact name of another site, such as `ztk::webview` on the ztcl site, is the first result of its group.
-- A result of another site links to its page on that site. Its pane shows its title, its line, and a link to the page. It has no snippet of the text of the page.
+- A result of another site links to its page on that site. When a query first shows a result of a site, the panel fetches `search.txt` of that site, one time. Then each result of that site shows a snippet of the text of its page with the match marked, as a result of this site does, and its pane shows the heading of the section of the match. Until the text arrives, or when its fetch fails, a result shows the line of its entry.
 - The search page has the same groups, with all their results.
 - The status line names the sites that the search searched, such as "12 results in this site and ztk".
 - The search needs no server: the sites are on one origin. A fetch that fails, such as on a local build or from another origin with no CORS, drops that site with no error.

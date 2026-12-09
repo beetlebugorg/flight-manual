@@ -15,7 +15,10 @@
 # `fm::panel::site`. Each site
 # has its own engine, a copy of fm::find (`fm::find::site`), and a group
 # "In NAME" after the groups of this site. A fetch that fails drops that
-# site with no error (`fm::panel::siteGone`).
+# site with no error (`fm::panel::siteGone`). When a query first shows
+# results of a site, the panel puts its name in data-fm-also-text, and
+# the loader gives the text of search.txt of that site to
+# `fm::panel::siteText`, for its snippets.
 #
 # The view. The panel has two parts: the list of the results at the
 # left, and the pane of the selected result at the right. On a narrow
@@ -151,6 +154,10 @@ namespace eval fm::panel {
     variable alsoEl ""
     variable alsoAsked 0
     variable sites {}
+    # The names of the sites whose text the panel asked for, in
+    # data-fm-also-text, and a key for each site whose text is loaded.
+    variable textAsked {}
+    variable siteTexts {}
     # The most results of another site in its group of the panel.
     variable siteCap 5
 }
@@ -386,9 +393,17 @@ proc fm::panel::kindLabel {r} {
 # and the text after it. The usage line of a command, else the snippet
 # of the text of the page, else the line of the entry.
 proc fm::panel::lineOf {r {width 90}} {
-    # A result of another site: the line of its entry. This panel has no
-    # text of the pages of that site.
-    if {[dict exists $r site]} { return [list "" "" [dict get $r line]] }
+    # A result of another site: the snippet of the engine of that site,
+    # when its text is loaded, else the line of its entry.
+    if {[dict exists $r site]} {
+        variable siteTexts
+        set name [dict get $r site]
+        set text [expr {[dict get $r of] eq [dict get [set ::fm::find::site::${name}::groupOf] text]}]
+        if {![dict exists $siteTexts $name] || (!$text && [dict get $r kind] in {command subcommand option})} {
+            return [list "" "" [dict get $r line]]
+        }
+        return [::fm::find::site::${name}::snippet $r $width]
+    }
     # A command that matches by the text of its page, not by its name,
     # shows the text of the match, not its usage line.
     set text [expr {[groupIn $r] eq [dict get $::fm::find::groupOf text]}]
@@ -1821,6 +1836,7 @@ proc fm::panel::alsoGroups {q capped} {
         if {[catch {${ns}::tidy [${ns}::find $q $limit]} rs]} { continue }
         set total [llength $rs]
         if {!$total} { continue }
+        askText $name
         if {$capped} { set rs [lrange $rs 0 $siteCap-1] }
         set rs [lmap r $rs {
             set a [dict get $r anchor]
@@ -1833,6 +1849,27 @@ proc fm::panel::alsoGroups {q capped} {
         lappend out [list "In $name" $rs $total $name $url]
     }
     return $out
+}
+
+# Asks the loader for the text of the pages of the site NAME, one time:
+# the names of data-fm-also-text are the sites with a result.
+proc fm::panel::askText {name} {
+    variable textAsked
+    variable alsoEl
+    if {$name in $textAsked} { return }
+    lappend textAsked $name
+    if {$alsoEl ne ""} { dom attr $alsoEl data-fm-also-text [join $textAsked " "] }
+}
+
+# The loader gives the text of search.txt of the site NAME: its engine
+# reads it, and the results of that site show snippets. A fetch that
+# failed gives no call: the results keep the lines of their entries.
+proc fm::panel::siteText {name data} {
+    variable siteTexts
+    if {![namespace exists ::fm::find::site::$name]} { return }
+    ::fm::find::site::${name}::text $data
+    dict set siteTexts $name 1
+    again
 }
 
 # The end of the status line: the sites that the search searched, such
@@ -1850,15 +1887,34 @@ proc fm::panel::searched {} {
     return " in [join [lrange $all 0 end-1] ", "], and [lindex $all end]"
 }
 
-# The pane of the result R of another site, in EL: the line of its entry
-# and a link to its page. The snippets of the text of that site are not
-# in this panel.
+# The pane of the result R of another site, in EL: with the text of that
+# site, the heading of the section of the match and a snippet with the
+# match marked; else the line of its entry. Then a link to its page.
 proc fm::panel::sitePreview {el r} {
-    set line [dict get $r line]
-    if {$line ne ""} {
+    variable siteTexts
+    variable sites
+    set name [dict get $r site]
+    if {[dict exists $siteTexts $name] && [dict get $r anchor] eq ""} {
+        set sec [::fm::find::site::${name}::section $r]
+        if {[dict size $sec]} {
+            set h [dom create a]
+            dom class $h add fm-section
+            dom attr $h href [dict get $sites $name][dict get $r page]#[dict get $sec anchor]
+            dom attr $h tabindex 0
+            dom text $h [dict get $sec heading]
+            dom append $el $h
+        }
+    }
+    lassign [lineOf $r 180] a b c
+    if {"$a$b$c" ne ""} {
         set p [dom create p]
-        dom class $p add [expr {[dict get $r kind] in {command subcommand option} ? "fm-usage" : "fm-snippet"}]
-        dom text $p $line
+        dom class $p add [expr {$b eq "" && [dict get $r kind] in {command subcommand option} ? "fm-usage" : "fm-snippet"}]
+        foreach {tag t} [list span $a mark $b span $c] {
+            if {$t eq ""} { continue }
+            set e [dom create $tag]
+            dom text $e $t
+            dom append $p $e
+        }
         dom append $el $p
     }
     set go [dom create a]

@@ -169,6 +169,26 @@ function start(first) {
     new MutationObserver((rs) => rs.forEach((r) => also(r.target)))
       .observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-fm-also-go"] });
     document.querySelectorAll("[data-fm-also-go]").forEach(also);
+    // The text of the pages of another site (its search.txt), for its
+    // snippets: panel.tcl puts the names of the sites with a result in
+    // data-fm-also-text. Each fetch runs one time, and a fetch that fails
+    // leaves the results of that site with the lines of their entries.
+    const textAsked = new Set();
+    const alsoText = (el) => {
+      const w = (el.dataset.also || "").trim().split(/\s+/);
+      const urls = new Map();
+      for (let i = 0; i + 1 < w.length; i += 2) urls.set(w[i], w[i + 1]);
+      for (const name of (el.dataset.fmAlsoText || "").split(/\s+/)) {
+        if (!urls.has(name) || textAsked.has(name)) continue;
+        textAsked.add(name);
+        fetch(new URL("search.txt", new URL(urls.get(name), location.href)))
+          .then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.status))))
+          .then((t) => run(`fm::panel::siteText ${word(name)} ${word(t)}`), () => {});
+      }
+    };
+    new MutationObserver((rs) => rs.forEach((r) => alsoText(r.target)))
+      .observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-fm-also-text"] });
+    document.querySelectorAll("[data-fm-also-text]").forEach(alsoText);
   })();
 }
 
