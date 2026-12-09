@@ -8,7 +8,7 @@ Flight Manual has five built-in styles. This page shows the same sample site in 
 | `manual` | A technical reference manual of the 1950s: typewriter text, headings in a grotesque, numbered sections, tables ruled like a form, labels "Table N." and "Figure N.", off-white paper with red ink, and notes in the margin. | `style manual` |
 | `swiss` | The International Typographic Style: one grotesque, heavy black rules, numbered groups in the menu, headings of level 3 that hang in a left column, and one red accent. | `style swiss` |
 | `book` | A calm page for long reading: a serif on ivory paper, one column of about 66 characters, headings in small capitals, and quiet columns for the menu and the table of contents. | `style book` |
-| `beetlebug` | The docs sites of ztcl and ztk: the header of the beetlebug site kit with the menu of the projects, warm paper and ink blue, Inter and IBM Plex Mono, and numbered sections. | `style beetlebug` |
+| `beetlebug` | The docs sites of ztcl and ztk: the header of the beetlebug site kit with the menu of the projects and a theme button, warm paper and ink blue, Inter and IBM Plex Mono, and numbered sections. | `style beetlebug` |
 
 Each style has a light and a dark theme that follow the system, the search field, the links of the headings, and rules for print. The build checks the contrast of each style. The fonts of `manual`, `swiss`, `book`, and `beetlebug` are files of the style, under the SIL Open Font License, so a page looks the same on each computer.
 

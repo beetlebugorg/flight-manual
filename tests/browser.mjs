@@ -67,6 +67,13 @@
 // After each key, the field must have the focus and the full text: no
 // key of a single letter has a binding on a page.
 //
+// With -theme PATH -theme-other OTHER, it opens BASE + PATH with no stored theme and
+// clicks the theme button (.bb-theme) of the site kit. The page must get
+// data-theme="light" and the key beetlebug-theme in localStorage, and
+// keep the theme after a load again. BASE + OTHER, a page of another
+// site on the same origin, must show the same theme. Two more clicks go
+// to Dark, then to Auto with no data-theme.
+//
 // It prints the time from the first key to the panel, and the bytes of
 // the first search, at the desktop size with no CPU throttling and with
 // a CPU 4 times slower. The script talks to Chromium with the
@@ -89,6 +96,8 @@ const opt = (name) => {
 };
 const word = opt("-search");
 const typing = opt("-typing");
+const themeAt = opt("-theme");
+const themeOther = opt("-theme-other");
 const shots = opt("-shots");
 const needPdf = args.includes("-pdf");
 if (needPdf) args.splice(args.indexOf("-pdf"), 1);
@@ -634,6 +643,29 @@ if (panel) {
     check(`panel ${v.name}: no console error and no failed request`, faults.length === 0, faults.join("; "));
   }
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+}
+
+if (themeAt !== null) {
+  await send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 900, deviceScaleFactor: 1, mobile: false });
+  await open(base + themeAt);
+  await js(`localStorage.removeItem("beetlebug-theme")`);
+  await open(base + themeAt);
+  const state = `[document.documentElement.dataset.theme || "auto", localStorage.getItem("beetlebug-theme"), document.querySelector(".bb-theme .tt-text")?.textContent]`;
+  check(`theme ${themeAt}: with no stored theme the button says Auto`, (await js(state)).join() === "auto,,Auto", (await js(state)).join());
+  await js(`document.querySelector(".bb-theme").click()`);
+  check(`theme ${themeAt}: a click gives Light, stored in beetlebug-theme`, (await js(state)).join() === "light,light,Light", (await js(state)).join());
+  await open(base + themeAt);
+  check(`theme ${themeAt}: the theme stays after a load again`, (await js(state)).join() === "light,light,Light", (await js(state)).join());
+  if (themeOther !== null) {
+    await open(base + themeOther);
+    const other = await js(`document.documentElement.dataset.theme`);
+    check(`theme ${themeAt}: ${themeOther || "/"}, a site on the same origin, has the same theme`, other === "light", other);
+    await open(base + themeAt);
+  }
+  await js(`document.querySelector(".bb-theme").click()`);
+  check(`theme ${themeAt}: a second click gives Dark`, (await js(state)).join() === "dark,dark,Dark", (await js(state)).join());
+  await js(`document.querySelector(".bb-theme").click()`);
+  check(`theme ${themeAt}: a third click gives Auto, with no data-theme and no stored value`, (await js(state)).join() === "auto,,Auto", (await js(state)).join());
 }
 
 if (typing) {
