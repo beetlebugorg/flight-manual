@@ -34,6 +34,7 @@ The paths of the keys `docs`, `assets`, and the pages are relative to the source
 | `pages` | The list of pages (below), or the name of a file that has the list. A value of one word that ends with `.fm` is a file. | each `.md` file of `docs`, in the order of their paths |
 | `style` | The look of the site: the name of a built-in style (`modern`, `manual`, `swiss`, or `book`), or a style folder ([Templates](templates.md)). A relative path is relative to the folder of the site file, and can start with `..`. An absolute path stays as it is. The option `-style` of the command line replaces it. | `modern` |
 | `search` | The kind of search. `json` (or `1`) is the search page `search/`, the index `search.json`, and the form of the slot `{{search}}`. `0` turns the search off. ([Search](search.md)) | `json` |
+| `notfound` | A Markdown file for the text of the page `404.html` at the top of the output, relative to the source folder. The file is not a page of the menu. ([The page not found](#the-page-not-found)) | a heading "Page not found" and a link to the start page |
 | `html` | Raw HTML of a page. `escape` writes it as text. `keep` writes it as HTML, also `<iframe>` and `<script>` (no tag filter of GitHub): use it only when each page comes from a person that you trust, because a `<script>` of a page then runs in the browser of each reader. | `escape` |
 | `repo` | The URL of the repository of the source folder, such as `https://github.com/NAME/REPO`. A link to a file of the source folder that is not part of the site goes to its page in the repository: `REPO/blob/BRANCH/PATH`, or `REPO/tree/BRANCH/PATH` for a folder. With no `repo`, such a link is an error. | none |
 | `branch` | The branch of the links of `repo`. | `main` |
@@ -114,6 +115,14 @@ Here `load.md` is page 1, `print.md` page 2, and `nozzle.md` page 3. The start p
 
 The order of the list is the order of the menu.
 
+## The page not found
+
+Each build writes `404.html` at the top of the output. GitHub Pages, and a server set up for it, show this page for each address that has no file. The page has the page template of the style, with the menu and the search field, and the text of the key `notfound`.
+
+The server shows the page at any path, such as `/guide/old/`, so a relative link of the page goes to the wrong place. Each link and asset of `404.html` is absolute: the value of `url` and the path, such as `https://example.com/basic/install/`. The page has `<meta name="robots" content="noindex">` and no canonical link. It is not in the menu, the search, the sitemap, or `llms.txt`.
+
+A page of the list with the path `404.html`, or a file of a plugin or of `assets` that goes to `404.html`, is an error.
+
 ## Examples
 
 Each key is in a site file of `examples/`, which CI builds with `-strict`:
@@ -121,6 +130,7 @@ Each key is in a site file of `examples/`, which CI builds with `-strict`:
 | Key | Example |
 |---|---|
 | `format`, `title`, `url`, `description` | each example |
+| `notfound` | [basic/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/basic/site.fm) |
 | `lang` | [style/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/style/site.fm) |
 | `docs` | the default `docs`: [plugin/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/plugin/site.fm) |
 | `pages` | [basic/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/basic/site.fm), [readme/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/readme/site.fm) |

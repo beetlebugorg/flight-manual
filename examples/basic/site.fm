@@ -7,6 +7,8 @@ assets  {docs/images images}
 # The command reference of the search, and the order of the kinds of its entries.
 reference {reference reference}
 kinds   {command guide}
+# The text of the page 404.html.
+notfound docs/404.md
 pages {
     group Start
     docs/index.md
