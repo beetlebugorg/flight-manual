@@ -1,5 +1,13 @@
 # Changes
 
+## v1.0.0-alpha.7
+
+The seventh alpha. The search panel shows the whole preview of a command again.
+
+- The search panel reads the variables of `fm::find` by their full names. In ztcl at Tcl 9.1, the preview of a command stopped after its usage line, with no description, example, or options.
+- The output of `web/panel.tcl`, such as the error of a preview, goes to the console of the browser.
+- A test finds a variable with a relative namespace name in `web/*.tcl`.
+
 ## v1.0.0-alpha.6
 
 The sixth alpha. The action reports the build in GitHub Actions.
