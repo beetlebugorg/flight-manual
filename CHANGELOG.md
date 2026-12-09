@@ -12,6 +12,7 @@
 - A group of the list of pages can be numbered: `group {Everyday tasks} numbered`. The pages of all numbered groups have one count, the menu shows the number before the label, and the pager says "Go to N" and the label.
 - Each build writes `404.html` at the top of the output, with the page template, the menu, and the search field. Each of its links and assets has an absolute URL from the key `url`. The key `notfound` gives a Markdown file for its text.
 - The built-in style `beetlebug` has the look of the docs sites of ztcl and ztk: the header of the beetlebug site kit, the page of ztcl, and the fonts Inter and IBM Plex Mono (SIL Open Font License 1.1). A number of a numbered group is in a column before the label of the menu.
+- The style `beetlebug` has the theme button of the site kit: Auto, Light, or Dark, stored in `localStorage` under the key `beetlebug-theme`, the key of each beetlebug site. A script in the head sets the theme before the first paint.
 
 ## v1.0.0-alpha.7 (2026-12-09)
 

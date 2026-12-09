@@ -55,10 +55,12 @@ node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" \
 # The keys of a page: a request typed in the box "Make a widget" and in
 # the search field keeps the focus and each key.
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -typing guides/make-widget/
+# The theme button of the style beetlebug: the choice stays after a load,
+# and the docs site on the same origin, with the same key, has it too.
+node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -theme gallery/beetlebug/ -theme-other install/
 bar=""
 # The style beetlebug has the header of the site kit with no links of
-# the site and no theme button yet (issues 58 and 59), so it gets only
-# the other checks.
+# the site yet (issue 58), so it gets only the other checks.
 for s in kit2 geo $(for s in $styles; do [ "$s" = "$own" ] || echo "panel/$s"; done) $(for s in $styles; do echo "gallery/$s"; done); do
     case "$s" in */beetlebug) continue ;; esac
     bar="$bar -bar http://127.0.0.1:$port/$s/"
