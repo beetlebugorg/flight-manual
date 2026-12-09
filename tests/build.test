@@ -622,3 +622,19 @@ test build-repo-1 {the slot repo is the GitHub mark as a link to a repository on
     list [regexp {^<a class="repo" href="https://github.com/beetlebugorg/flight-manual" aria-label="GitHub" title="[^"]+"><svg [^>]*aria-hidden="true">} $a] \
         [fm::build::repolink https://example.com/tally/source] [fm::build::repolink https://github.com/beetlebugorg] [fm::build::repolink ""]
 } -result {1 {} {} {}}
+
+test build-search-also {the key search_also writes data-also on the form of the slot search and on #fm-page of the search page} -body {
+    set p {
+        proc files {} {
+            set s [fm::searchparts ../]
+            list app/index.html "<header>[dict get $s form]</header>"
+        }
+    }
+    fake::site [list docs/index.md "# Pad\n" p.tcl $p fm:web/panel.js x fm:web/panel.tcl x fm:web/find.tcl x \
+        fm:web/panel.css x fm:web/ztcl/ztcl.mjs x fm:web/ztcl/ztcl-host.wasm x]
+    set r [fake::build "$site\nplugins p.tcl\npanel 1\nmeaning 0\nsearch_also {ztcl https://beetlebug.org/ztcl/ ztk /ztk}"]
+    set n [fake::build "$site\nplugins p.tcl\npanel 1\nmeaning 0"]
+    list [regexp -all -inline {<form class="search fm-search"[^>]*>} [fake::out $r app/index.html]] \
+        [regexp -all -inline {<div id="fm-page"[^>]*>} [fake::out $r search/index.html]] \
+        [regexp -all -inline {data-also} [fake::out $n app/index.html][fake::out $n search/index.html]]
+} -result {{{<form class="search fm-search" role="search" data-also="ztcl https://beetlebug.org/ztcl/ ztk /ztk/" action="../search/" method="get">}} {{<div id="fm-page" class="fm-page" data-also="ztcl https://beetlebug.org/ztcl/ ztk /ztk/">}} {}}

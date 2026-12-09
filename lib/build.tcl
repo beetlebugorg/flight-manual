@@ -375,12 +375,21 @@ proc fm::build::anchors {body} {
 # The form of the search in the header of each page, for the slot
 # {{search}}. It sends the query to the search page. With the panel, the
 # form has the key hint, and a button after it opens the field on a
-# narrow screen.
-proc fm::build::searchform {root {panel 0}} {
+# narrow screen. ALSO is the attribute data-also of the other sites of
+# the search (`alsoattr`).
+proc fm::build::searchform {root {panel 0} {also ""}} {
     if {$panel} {
-        return "<form class=\"search fm-search\" role=\"search\" action=\"${root}search/\" method=\"get\"><label class=\"visually-hidden\" for=\"site-q\">Search the pages</label><input id=\"site-q\" type=\"search\" name=\"q\" placeholder=\"Search\" autocomplete=\"off\" spellcheck=\"false\"><kbd class=\"fm-hint\" aria-hidden=\"true\">/</kbd></form><button class=\"fm-find\" type=\"button\" aria-label=\"Search\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-4-4\"/></svg></button>"
+        return "<form class=\"search fm-search\" role=\"search\"$also action=\"${root}search/\" method=\"get\"><label class=\"visually-hidden\" for=\"site-q\">Search the pages</label><input id=\"site-q\" type=\"search\" name=\"q\" placeholder=\"Search\" autocomplete=\"off\" spellcheck=\"false\"><kbd class=\"fm-hint\" aria-hidden=\"true\">/</kbd></form><button class=\"fm-find\" type=\"button\" aria-label=\"Search\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-4-4\"/></svg></button>"
     }
     return "<form class=\"search\" role=\"search\" action=\"${root}search/\" method=\"get\"><label class=\"visually-hidden\" for=\"site-q\">Search the pages</label><input id=\"site-q\" type=\"search\" name=\"q\" placeholder=\"Search\"></form>"
+}
+
+# The attribute data-also of the search of the site: the names and the
+# URLs of the key search_also, as words with a space between them, for
+# web/panel.js and web/panel.tcl. Gives "" with no other site.
+proc fm::build::alsoattr {site} {
+    if {![dict exists $site search_also] || ![llength [dict get $site search_also]]} { return "" }
+    return " data-also=\"[esc [join [dict get $site search_also] " "]]\""
 }
 
 # The lines of the <head> of a page for the panel of the search field:
@@ -429,7 +438,7 @@ proc fm::build::searchparts {root} {
         append head [fm::build::preloadlink ${root}search.json 1]
     }
     append head [fm::build::panelhead $site $root]
-    dict create form [fm::build::searchform $root [dict get $site panel]] head $head
+    dict create form [fm::build::searchform $root [dict get $site panel] [fm::build::alsoattr $site]] head $head
 }
 
 # The preload links of a page, for the site key preload and, with a
@@ -601,8 +610,9 @@ proc fm::build::meaning {site done index io} {
 # page has the place of each part before the script runs, so the first
 # paint does not move: the status line, the line "Did you mean", the
 # answer card of a question, the strip of an extension, and the columns
-# of the list and the pane.
-proc fm::build::searchpage {page {panel 0}} {
+# of the list and the pane. ALSO is the attribute data-also of #fm-page
+# (`alsoattr`).
+proc fm::build::searchpage {page {panel 0} {also ""}} {
     set root [fm::url::rel $page ""]
     set form "<h1 id=\"search\">Search</h1>
 <form class=\"search-page\" role=\"search\" action=\"./\" method=\"get\">
@@ -618,7 +628,7 @@ proc fm::build::searchpage {page {panel 0}} {
 "
     }
     return "$form<div class=\"fm-page-bar\"><p id=\"search-status\" role=\"status\"></p><p class=\"fm-page-keys\" aria-hidden=\"true\"><kbd>↑↓</kbd> move <kbd>→</kbd> preview <kbd>Enter</kbd> open <kbd>Esc</kbd> clear</p></div>
-<div id=\"fm-page\" class=\"fm-page\">
+<div id=\"fm-page\" class=\"fm-page\"$also>
 <p id=\"fm-did\" class=\"fm-did fm-hidden\"></p>
 <section id=\"fm-answer\" class=\"fm-answer fm-hidden\" aria-label=\"Answer\"></section>
 <div id=\"fm-strip\" class=\"fm-strip fm-hidden\"></div>
@@ -667,7 +677,7 @@ proc fm::build::document {site tpl p nav pager script} {
     set stitle [dict get $site title]
     set title [dict get $p title]
     set full [expr {$title eq $stitle ? [esc $title] : "[esc $title] · [esc $stitle]"}]
-    set search [expr {[dict get $site search] ? [searchform $root [dict get $site panel]] : ""}]
+    set search [expr {[dict get $site search] ? [searchform $root [dict get $site panel] [alsoattr $site]] : ""}]
     set logo [dict get $tpl logo]
     if {$logo ne ""} { set logo "<img class=\"mark\" src=\"$root$logo\" alt=\"\">" }
     set bookpdf ""
@@ -1274,7 +1284,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     }
     if {[dict get $site search] && [llength $done]} {
         set p [dict create page search/ title Search description "Search the pages of [esc $stitle]." toc ""]
-        dict set p body [searchpage search/ [dict get $site panel]]
+        dict set p body [searchpage search/ [dict get $site panel] [alsoattr $site]]
         if {[dict get $site panel]} { dict set p class fm-searchpage }
         # With the panel, web/panel.tcl fills the search page too.
         set script [expr {[dict get $site panel] eq "1" ? "" : "<script type=\"module\" src=\"../assets/search.js\"></script>\n"}]

@@ -50,6 +50,7 @@ namespace eval fm::sitefile {
         preload     {}
         pdf         {}
         meaning     {}
+        search_also {}
     }
 }
 
@@ -241,6 +242,27 @@ proc fm::sitefile::parse {text {where site.fm}} {
         if {[dict exists $v file] && ![regexp {^[A-Za-z0-9._-]+\.pdf$} [dict get $v file]]} {
             fail $where $l "the file of pdf is a name that ends with .pdf, with no folder"
         }
+    }
+    # The other sites of the search: pairs of a name and the URL of the
+    # top of the site, from the root of the host or with its origin. The
+    # URL gets a "/" at the end.
+    if {[dict exists $site search_also]} {
+        set v [dict get $site search_also]
+        set l [dict get $lines search_also]
+        if {[catch {llength $v} n] || $n % 2} { fail $where $l "search_also is pairs of a name and a URL" }
+        if {!([dict exists $site panel] && [dict get $site panel])} { fail $where $l "search_also needs the panel: add panel 1" }
+        set fixed {}
+        foreach {name url} $v {
+            if {![regexp {^[A-Za-z0-9._-]+$} $name]} {
+                fail $where $l "the name of a site of search_also is letters, digits, \".\", \"_\", and \"-\": $name"
+            }
+            if {![regexp {^(https?://[^/\s"<>]+)?/[^\s"<>]*$} $url]} {
+                fail $where $l "the URL of a site of search_also starts with https://, http://, or /: $url"
+            }
+            if {![string match */ $url]} { append url / }
+            lappend fixed $name $url
+        }
+        dict set site search_also $fixed
     }
     dict for {key value} $defaults {
         if {![dict exists $site $key]} { dict set site $key $value }

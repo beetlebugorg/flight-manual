@@ -109,3 +109,15 @@ test sitefile-12 {the key reference: a folder and the folder of its pages, no mo
     list [dict get [fm::sitefile::parse "format 1\ntitle T\nurl https://a.b/\nreference {docs/reference ref}\nkinds {command heading}\n"] reference] \
         [catch {fm::sitefile::parse "format 1\ntitle T\nurl https://a.b/\nreference {a b c}\n"} msg] $msg
 } -result {{docs/reference ref} 1 {site.fm:4: reference is a folder and the folder of its pages}}
+
+test sitefile-search-also {the key search_also: pairs of a name and a URL, with the panel, and a "/" at the end of the URL} -body {
+    set base "format 1\ntitle a\nurl https://a.b/\npanel 1"
+    set r [list [dict get [fm::sitefile::parse $base] search_also]]
+    lappend r [dict get [fm::sitefile::parse "$base\nsearch_also {ztcl https://beetlebug.org/ztcl ztk /ztk/}"] search_also]
+    foreach extra {"search_also {ztcl}" "search_also {{a b} /x/}" "search_also {ztcl ../ztcl/}" "search_also {ztcl https://x.y}"} {
+        catch {fm::sitefile::parse "$base\n$extra"} x
+        lappend r $x
+    }
+    catch {fm::sitefile::parse "format 1\ntitle a\nurl https://a.b/\nsearch_also {ztk /ztk/}"} x
+    lappend r $x
+} -result {{} {ztcl https://beetlebug.org/ztcl/ ztk /ztk/} {site.fm:5: search_also is pairs of a name and a URL} {site.fm:5: the name of a site of search_also is letters, digits, ".", "_", and "-": a b} {site.fm:5: the URL of a site of search_also starts with https://, http://, or /: ../ztcl/} {site.fm:5: the URL of a site of search_also starts with https://, http://, or /: https://x.y} {site.fm:4: search_also needs the panel: add panel 1}}
