@@ -97,6 +97,21 @@ FILE ?PATH? ?LABEL?
 
 A word with spaces goes in quotes or braces, as in Tcl. The line `group NAME` starts a group of the menu, and each page after it is in the group. A file or a page path can be in the list one time.
 
+The line `group NAME numbered` starts a group of numbered pages, as in a gamebook. The pages of all numbered groups have one count from 1, in the order of the list. The menu shows the number before the label of each such page, in a `<span class="num">`. The link of the pager to such a page says "Go to N" and its label, in place of "Previous" or "Next":
+
+```title="site.fm"
+pages {
+    docs/index.md
+    group {Everyday tasks} numbered
+    docs/load.md
+    docs/print.md
+    group Repairs numbered
+    docs/nozzle.md
+}
+```
+
+Here `load.md` is page 1, `print.md` page 2, and `nozzle.md` page 3. The start page has no number.
+
 The order of the list is the order of the menu.
 
 ## Examples

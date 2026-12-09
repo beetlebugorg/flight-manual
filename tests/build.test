@@ -638,3 +638,27 @@ test build-search-also {the key search_also writes data-also on the form of the 
         [regexp -all -inline {<div id="fm-page"[^>]*>} [fake::out $r search/index.html]] \
         [regexp -all -inline {data-also} [fake::out $n app/index.html][fake::out $n search/index.html]]
 } -result {{{<form class="search fm-search" role="search" data-also="ztcl https://beetlebug.org/ztcl/ ztk /ztk/" action="../search/" method="get">}} {{<div id="fm-page" class="fm-page" data-also="ztcl https://beetlebug.org/ztcl/ ztk /ztk/">}} {}}
+
+test build-numbered-1 {two numbered groups: the menu has the number before the label, and the pager says Go to N} -body {
+    fake::site {
+        docs/a.md "# Start\n"
+        docs/b.md "# The hangar\n"
+        docs/c.md "# The runway\n"
+        docs/d.md "# The tower\n"
+    }
+    set r [fake::build "$site\npages {\ndocs/a.md\ngroup Ground numbered\ndocs/b.md\ndocs/c.md\ngroup Air numbered\ndocs/d.md\n}\nstyle look"]
+    set c [dict get [dict get $r write] c/index.html]
+    list [regexp -all -inline {<li><a [^>]*>[^\n]*</a></li>} $c] [regexp -inline {<nav class="pager".*?</nav>} $c] \
+        [regexp -inline {<nav class="pager".*?</nav>} [dict get [dict get $r write] b/index.html]]
+} -setup {
+    set site "format 1\ntitle Pad\nurl https://a.b/pad/\n"
+    dict set fake::modern look/page.html {<a href="#m">s</a><nav aria-label="P">{{nav}}</nav><main id="m">{{pager}}|{{content}}</main>}
+} -cleanup {
+    dict unset fake::modern look/page.html
+} -result {{{<li><a href="../a/">Start</a></li>} {<li><a href="../b/"><span class="num">1</span> The hangar</a></li>} {<li><a href="./" aria-current="page"><span class="num">2</span> The runway</a></li>} {<li><a href="../d/"><span class="num">3</span> The tower</a></li>}} {{<nav class="pager" aria-label="Previous and next page">
+<a class="prev" rel="prev" href="../b/"><span>Go to 1</span> The hangar</a>
+<a class="next" rel="next" href="../d/"><span>Go to 3</span> The tower</a>
+</nav>}} {{<nav class="pager" aria-label="Previous and next page">
+<a class="prev" rel="prev" href="../a/"><span>Previous</span> Start</a>
+<a class="next" rel="next" href="../c/"><span>Go to 2</span> The runway</a>
+</nav>}}}

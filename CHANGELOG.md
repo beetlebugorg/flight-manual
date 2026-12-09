@@ -9,6 +9,7 @@
 - The README has the sections of the other projects: a bold line, the Docs link, Install, Example, Documentation, Status, Contributing, Contact, and License. Each version section of this changelog has its date, and the release reads `## vVERSION (YYYY-MM-DD)`.
 - `templates/repo/` has the shared file set of a project: WRITING.md, CONTRIBUTING.md, DISCUSSIONS.md, SECURITY.md, CHANGELOG.md, README.md, the three discussion forms, the issue config, and `settings.md` with the repository settings. The shared text of each file is between the lines `shared: start` and `shared: end`, with `{NAME}`, `{REPO}`, and `{LICENSE}` for the project.
 - `tools/repo-check.tcl ROOT` compares a repository with `templates/repo/`: the files, the shared text, the headings of the changelog, and with `-github OWNER/REPO` the settings. [Check a site](https://beetlebug.org/flight-manual/guides/check/) has the job of CI for a repository.
+- A group of the list of pages can be numbered: `group {Everyday tasks} numbered`. The pages of all numbered groups have one count, the menu shows the number before the label, and the pager says "Go to N" and the label.
 
 ## v1.0.0-alpha.7 (2026-12-09)
 
