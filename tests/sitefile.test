@@ -128,3 +128,14 @@ test sitefile-numbered-1 {the pages of numbered groups have one count, and a gro
         list [dict get $p src] [expr {[dict exists $p number] ? [dict get $p number] : "-"}]
     }
 } -result {{docs/a.md -} {docs/b.md 1} {docs/c.md 2} {docs/d.md -} {docs/e.md 3}}
+
+test sitefile-links {the key links: pairs of a text and a target with no space, and the key license} -body {
+    set base "format 1\ntitle a\nurl https://a.b/\nlicense BSD-2-Clause"
+    set r [list [dict get [fm::sitefile::parse $base] links] [dict get [fm::sitefile::parse $base] license]]
+    lappend r [dict get [fm::sitefile::parse "$base\nlinks {Docs docs/index.md {Source code} https://x.y/z}"] links]
+    foreach extra {"links {Docs}" "links {{} docs/a.md}" "links {Docs {docs/a b.md}}"} {
+        catch {fm::sitefile::parse "$base\n$extra"} x
+        lappend r $x
+    }
+    set r
+} -result {{} BSD-2-Clause {Docs docs/index.md {Source code} https://x.y/z} {site.fm:5: links is a list of pairs: a text and a page file or a URL} {site.fm:5: a link of links has a text and a page file or a URL with no space: "" "docs/a.md"} {site.fm:5: a link of links has a text and a page file or a URL with no space: "Docs" "docs/a b.md"}}

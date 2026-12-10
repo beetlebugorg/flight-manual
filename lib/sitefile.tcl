@@ -55,6 +55,8 @@ namespace eval fm::sitefile {
         meaning     {}
         search_also {}
         notfound    {}
+        links       {}
+        license     {}
     }
 }
 
@@ -140,6 +142,20 @@ proc fm::sitefile::parse {text {where site.fm}} {
     }
     if {[dict exists $site repo] && ![regexp {^https?://} [dict get $site repo]]} {
         fail $where [dict get $lines repo] "repo must start with http:// or https://"
+    }
+    # The links of the top bar and the footer: pairs of a text and a
+    # target, a page file or a URL. The build checks that a page file is
+    # a page of the site.
+    if {[dict exists $site links]} {
+        set v [dict get $site links]
+        if {[catch {llength $v} n] || $n % 2} {
+            fail $where [dict get $lines links] "links is a list of pairs: a text and a page file or a URL"
+        }
+        foreach {text to} $v {
+            if {[string trim $text] eq "" || [string trim $to] eq "" || [regexp {\s} $to]} {
+                fail $where [dict get $lines links] "a link of links has a text and a page file or a URL with no space: \"$text\" \"$to\""
+            }
+        }
     }
     # The logo and the icons: files of the site of a known kind.
     if {[dict exists $site logo] && [dict get $site logo] ne ""} {

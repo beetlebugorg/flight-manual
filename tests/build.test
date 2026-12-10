@@ -698,3 +698,45 @@ test build-404-3 {a missing file of notfound, and a page at 404.html, are errors
 } -setup {
     set site "format 1\ntitle Pad\nurl https://a.b/pad/\n"
 } -result {{error: site.fm: the file docs/nope.md of notfound does not exist} {error: site.fm: two files go to 404.html: the page not found and a page or a file of the site}}
+
+# The style beetlebug of the program, from styles/ of the repository.
+proc beetlebug {} {
+    set dir [file join [file dirname [info script]] .. styles beetlebug]
+    set files {}
+    foreach f {page.html head.html site.css} {
+        set fd [open [file join $dir $f]]
+        fconfigure $fd -encoding utf-8
+        dict set files fm:styles/beetlebug/$f [read $fd]
+        close $fd
+    }
+    return $files
+}
+
+test build-links-1 {the style beetlebug shows the key links in the top bar, the menu, and the footer, with the current page marked, and the key license in the footer} -body {
+    fake::site [dict merge [beetlebug] {
+        docs/index.md "# Pad\n"
+        docs/guide/fuel.md "# Fuel\n"
+    }]
+    set r [fake::build "$site\nlinks {Start docs/index.md Fuel docs/guide/fuel.md Source https://x.y/pad}"]
+    set html [fake::out $r guide/fuel/index.html]
+    regexp {<nav class="bb-links" aria-label="Site">(.*?)</nav>} $html -> bar
+    regexp {<nav class="side-links" aria-label="Site links">(.*?)</nav>} $html -> side
+    regexp {<footer.*?</footer>} $html foot
+    regexp {<span>([^<]*)</span><span class="right">} $foot -> left
+    set nf [fake::out $r 404.html]
+    regexp {<nav class="bb-links" aria-label="Site">(.*?)</nav>} $nf -> nfbar
+    list $bar [expr {$side eq $bar}] [string match "*<a href=\"../../\">Home</a>$bar</span>*" $foot] $left $nfbar
+} -setup {
+    set site "format 1\ntitle Pad\nurl https://a.b/pad/\nstyle beetlebug\nlicense MIT\npages {\ndocs/index.md\ndocs/guide/fuel.md\n}"
+} -result {{<a href="../../">Start</a><a href="./" aria-current="page">Fuel</a><a href="https://x.y/pad">Source</a>} 1 1 {Pad · MIT} {<a href="https://a.b/pad/">Start</a><a href="https://a.b/pad/guide/fuel/">Fuel</a><a href="https://x.y/pad">Source</a>}}
+
+test build-links-2 {with no key links and no key license, the slots are empty} -body {
+    fake::site [dict merge [beetlebug] { docs/index.md "# Pad\n" }]
+    set html [fake::out [fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nstyle beetlebug"] index.html]
+    list [regexp {<nav class="bb-links" aria-label="Site"></nav>} $html] [regexp {<span>Pad</span><span class="right"><a href="">Home</a></span>} $html]
+} -result {1 1}
+
+test build-links-3 {a target of links that is not a page of the site is an error} -body {
+    fake::site { docs/index.md "# Pad\n" docs/notes.txt "notes" }
+    fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nlinks {Notes docs/notes.txt}"
+} -result {error: site.fm: the target docs/notes.txt of links is not a page file of the site or a URL}

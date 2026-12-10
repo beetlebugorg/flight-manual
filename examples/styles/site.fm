@@ -6,7 +6,15 @@ format  1
 title   Tally
 url     https://example.com/tally/
 description {Tally counts the lines, the words, and the records of text files.}
-repo    https://example.com/tally/source
+repo    https://github.com/example/tally
+license MIT
+# The links of the top bar and the footer of a style with the slot
+# {{links}}, such as beetlebug: a text and a page file or a URL.
+links {
+    Start     docs/README.md
+    Guide     docs/guide/count.md
+    Reference docs/reference/commands.md
+}
 assets  {docs/images images}
 groups  {Guides Reference}
 pages {

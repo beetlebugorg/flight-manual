@@ -1279,6 +1279,15 @@ button#run:hover { background: var(--safe-strong); }
    local blocks of style/kit/bb.css of Flight Manual have the same rules. */
 :root { --bb-search-w: clamp(200px, 100vw - 760px, 440px); }
 .bb-wrap { grid-template-columns: minmax(0, 1fr) var(--bb-search-w) minmax(0, 1fr); }
+/* The links of the key links. A site with none has no sub-bar. On a
+   phone the sub-bar is hidden, and the links are at the top of the menu
+   that the button Contents opens. */
+.bb-links:empty, .side-links { display: none; }
+@media (max-width: 720px) {
+  .side-links:not(:empty) { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 16px; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+  .side-links a { padding: 6px 0; color: var(--text-2); font-weight: 600; text-decoration: none; }
+  .side-links a[aria-current] { color: var(--text); box-shadow: inset 0 -2px var(--text); }
+}
 /* A page of a numbered group (group NAME numbered) has its number before
    its label in the menu. */
 .sidebar nav a .num { display: inline-block; min-width: 1.6em; color: var(--text-3); font-variant-numeric: tabular-nums; }
