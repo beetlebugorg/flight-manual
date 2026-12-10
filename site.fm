@@ -6,18 +6,24 @@
 # The second command builds the sample site of examples/styles in each
 # built-in style, for the page docs/guides/gallery.md. The pages of docs/
 # come from this repository, so html is keep: the gallery has a frame and
-# a script. The style folder style/ has the header of the beetlebug site
-# kit (style/kit/) over the body of the built-in style manual: the key
-# assets copies the style sheet and the fonts of manual to assets/manual/.
+# a script. The site has the built-in style beetlebug, as the other sites
+# of the beetlebug projects. The PDF has the look of fm::pdf, since the
+# style has no pdf.style.
 format  1
 title   {Flight Manual}
 url     https://beetlebug.org/flight-manual/
 description {Flight Manual makes a docs site from one folder of Markdown files.}
 summary {Flight Manual makes a docs site from one folder of Markdown files and a site file. It is a program of ztcl, and it reads Markdown with ztcl::markdown.}
 repo    https://github.com/beetlebugorg/flight-manual
-style   style
+style   beetlebug
+license MIT
+links {
+    Start     docs/first-site.md
+    Guides    docs/guides/write.md
+    Reference docs/reference/commands.md
+}
 html    keep
-assets  {docs/images images brand/social.png "" styles/manual/site.css assets/manual styles/manual/fonts assets/manual/fonts}
+assets  {docs/images images brand/social.png ""}
 logo    brand/mark.svg
 icons   {brand/favicon.svg brand/favicon-32.png brand/apple-touch-icon.png}
 image   social.png
