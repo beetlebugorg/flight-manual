@@ -7,8 +7,7 @@
 # built-in style, for the page docs/guides/gallery.md. The pages of docs/
 # come from this repository, so html is keep: the gallery has a frame and
 # a script. The site has the built-in style beetlebug, as the other sites
-# of the beetlebug projects. The PDF has the look of fm::pdf, since the
-# style has no pdf.style.
+# of the beetlebug projects, and the PDF has the look of its pdf.style.
 format  1
 title   {Flight Manual}
 url     https://beetlebug.org/flight-manual/

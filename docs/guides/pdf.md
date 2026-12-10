@@ -31,7 +31,7 @@ The book has the pages of the menu, in the order of the menu:
 - a part for each group of the menu, with the name of the group;
 - a chapter for each page, with its headings numbered.
 
-![Ten pages of the book of this site: the title page, the copyright page, the contents, a part, four chapters, a page of a table, and a chapter of tables](../images/pdf-book.png)
+![Ten pages of the book of this site in the style beetlebug: the title page, the copyright page, the contents, a part, four chapters, a page with a picture, and a page of notes](../images/pdf-book.png)
 
 The front matter and the contents have roman page numbers. Each part and each chapter opens on a right-hand page, the pages have running heads, and the inner margin is wider than the outer one. The default page is 6 by 9 inches, the size of a trade book.
 
@@ -45,6 +45,7 @@ The PDF has the look of the style of the site. Each built-in style has its own l
 | `manual` | Typewritten text (Courier Prime) and headings in bold capitals of a grotesque (Libre Franklin), the chapter titles too, each with its section number and a red rule above it. Each table is ruled like a form, with the label "Table N.M". Each code block has a frame. The folios are "Page 3-2": the section, then the page in it. |
 | `swiss` | Inter for the text and the headings, the section number before each heading, a red rule above each heading of level 2, and the label "Table N.M". |
 | `book` | Source Serif 4 for the text and the headings, with the section numbers in the margin in dark red. |
+| `beetlebug` | Inter for the text and the headings, and IBM Plex Mono for the code, in the Ember colors of its web pages: the section numbers before the headings and the links in rust, each code block in a frame with a bar on the left, and each note in a beige box with a rust bar. |
 
 A style folder of your own has the file `pdf.style` for the look of its PDF. With no such file, the PDF has the default look: IBM Plex, in gray and black. The fonts of Flight Manual are in `fonts/`, under the SIL Open Font License 1.1.
 
