@@ -24,7 +24,10 @@ namespace eval fm::host {
     # The files and the folders that the last build read: a dict of host
     # paths and "file" or "dir", for -watch.
     variable deps {}
+    # The child interpreters of the plugins of the last build.
+    variable plugs {}
 }
+namespace eval fm::host::plugcmd {}
 set fm::host::here $here
 
 proc fm::host::path {p} {
@@ -119,7 +122,9 @@ proc fm::host::plugpath {p} {
 # key allow, it has fm::read, fm::files, and fm::kind, for the files of
 # the source folder. Each plugin has fm::searchparts and fm::repolink.
 proc fm::host::plugin {name text allow} {
+    variable plugs
     set c [interp create -safe]
+    lappend plugs $c
     $c eval {namespace eval fm {}}
     interp alias $c fm::searchparts {} fm::build::searchparts
     interp alias $c fm::repolink {} fm::build::siterepo
@@ -131,7 +136,19 @@ proc fm::host::plugin {name text allow} {
     if {[catch {$c eval $text} msg]} {
         return -code error -errorcode {FM PLUGIN} "[string range $name 5 end]: $msg"
     }
-    return [list interp eval $c]
+    return [list fm::host::plugeval $c]
+}
+
+# Runs the SCRIPT of lib/plugin.tcl in the plugin C. The script is a list:
+# a command and its words. An alias to the command runs it with the words
+# as they are: `interp eval` of the list makes it a text that the child
+# reads again, and in ztcl that costs about 3 µs for each KB of the words,
+# such as the HTML of a page.
+proc fm::host::plugeval {c script} {
+    set cmd [lindex $script 0]
+    set a ::fm::host::plugcmd::${c}__$cmd
+    if {[info commands $a] eq ""} { interp alias {} $a $c $cmd }
+    tailcall $a {*}[lrange $script 1 end]
 }
 proc fm::host::plugread {p} { read [plugpath $p] }
 proc fm::host::plugfiles {p} { files [plugpath $p] }
@@ -176,7 +193,11 @@ proc fm::host::make {site root strict {pdf 1}} {
     variable base
     variable sitedir
     variable deps
+    variable plugs
     set deps {}
+    # The plugins of the last build go: this build loads them again.
+    foreach c $plugs { interp delete $c }
+    set plugs {}
     set sitedir [file dirname $site]
     set base [expr {$root eq "" ? $sitedir : $root}]
     dep $site file
