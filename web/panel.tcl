@@ -137,6 +137,10 @@ namespace eval fm::panel {
     # code to run, such as the code and a pack of each widget that the
     # code did not show, or "" for the code as it is.
     variable runWrap ""
+    # A proc that gets a result and the name of a programming language,
+    # and gives the data of the result in that language, or "" when it
+    # has none. With "", the panel uses the langs of the entry.
+    variable langData ""
     # 1: the panel runs in ztk.wasm, and the loader draws live windows.
     # The loader sets it before it runs this file and the extensions.
     variable live
@@ -858,8 +862,12 @@ proc fm::panel::pane {{s ""}} {
 proc fm::panel::runBox {body r} {
     variable runGen
     # The data of a command is its examples, with "\n---\n" between
-    # them, each the code and " => " with its result.
-    set ex [lindex [split [string map [list "\n---\n" \x1f] [dict get $r data]] \x1f] 0]
+    # them, each the code and " => " with its result. In another
+    # language than the one of the data, the box shows the code of that
+    # language and its result, and runs nothing.
+    lassign [dataOf $r] data other note
+    if {$other ne ""} { return [langBox $body $r $data $other] }
+    set ex [lindex [split [string map [list "\n---\n" \x1f] $data] \x1f] 0]
     set at [string last " => " $ex]
     if {$at < 0} {
         lassign [list $ex ""] code want
@@ -891,6 +899,12 @@ proc fm::panel::runBox {body r} {
     variable runArea
     variable runWindow
     set parts [list $bar $ta $out]
+    if {$note ne ""} {
+        set n [dom create p]
+        dom class $n add fm-lang-note
+        dom text $n $note
+        set parts [linsert $parts 1 $n]
+    }
     if {$live} {
         # The live window of the run, between the field and the output.
         set runArea [dom create div]
@@ -904,6 +918,26 @@ proc fm::panel::runBox {body r} {
     dom on $b click [list fm::panel::runNow $g $ta $out]
     dom on $ta keydown [list fm::panel::runKey %key %mods $g $ta $out] -prevent {Ctrl+Enter Meta+Enter}
     after 600 [list fm::panel::runNow $g $ta $out 1]
+}
+
+# The box of the pane of the search page for the result R in the
+# programming language LANG, in BODY: the code of the first example of
+# DATA in that language, and its result. The panel runs only the
+# language of the data, so the box has no button Run.
+proc fm::panel::langBox {body r data lang} {
+    set ex [lindex [split [string map [list "\n---\n" \x1f] $data] \x1f] 0]
+    regexp {^(.*?)(?: => (.*))?$} $ex -> code want
+    set box [dom create div]
+    dom class $box add fm-run
+    dom class $box add fm-run-lang
+    set bar [dom create div]
+    dom class $bar add fm-run-bar
+    set label [dom create span]
+    dom text $label "$lang: the example of [dict get $r title]"
+    dom append $bar $label
+    dom append $box $bar
+    codeBlock $box $code 0 [expr {$want eq "" ? "" : "Gives: $want"}]
+    dom append $body $box
 }
 
 proc fm::panel::runKey {key mods g ta out} {
@@ -1020,6 +1054,19 @@ proc fm::panel::partPreview {box r {asker ""}} {
     dom class $part add fm-part
     dom html $part [string map [list @ROOT@ $root] $html]
     dom append $box $part
+    # The example of a command in the language of the page: the part of
+    # its page has no code. The box "Run it here" of the search page has
+    # it already.
+    variable page
+    variable runHere
+    if {!($page && $runHere) && [dict get $r kind] in {command subcommand} && [dict get $r anchor] eq ""} {
+        lassign [dataOf $r] x other note
+        if {$note ne ""} { langNote $box $note }
+        set x [lindex [split [string map [list "\n---\n" \x1f] $x] \x1f] 0]
+        if {$x ne "" && [regexp {^(.*?)(?: => (.*))?$} $x -> code out]} {
+            codeBlock $box $code [expr {$other eq ""}] $out
+        }
+    }
     set go [dom create a]
     dom class $go add fm-go
     dom attr $go href [href $link]
@@ -1080,6 +1127,49 @@ proc fm::panel::codeBlock {el text {term 0} {out ""}} {
     dom append $el $box
 }
 
+# The programming language of the page: the attribute data-lang of
+# <body>, which a menu of the site sets, such as the menu Language of
+# ztcl. "" when the page has none.
+proc fm::panel::lang {} {
+    if {[catch {dom attr [dom query body] data-lang} l]} { return "" }
+    return $l
+}
+
+# The data of the result R in the language of the page, as a list of the
+# data, the language when it is not the one of the data of the index,
+# and a note. The data of the entry is the default: in the language of
+# the index (the key lang), or when the page names no language. A
+# language that the entry has (its langs) gives its data. Another
+# language gives the data of the entry, and a note that says that the
+# entry has no code in that language. With `langData`, its proc gives
+# the data in a language in place of the langs of the entry: the panel never shows the code of
+# one language in the place of another with no word.
+proc fm::panel::dataOf {r} {
+    set data [dict get $r data]
+    set l [lang]
+    set own $::fm::find::lang
+    if {$data eq "" || $l eq "" || $own eq "" || $l eq $own || [dict exists $r site] || [dict get $r entry] < 0} {
+        return [list $data "" ""]
+    }
+    variable langData
+    if {$langData ne ""} {
+        set x [{*}$langData $r $l]
+    } else {
+        set langs [lindex $::fm::find::entries [dict get $r entry] 7]
+        set x [expr {[dict exists $langs $l] ? [dict get $langs $l] : ""}]
+    }
+    if {$x ne ""} { return [list $x $l ""] }
+    return [list $data "" "[dict get $r title] has no example in $l. This is the $own code."]
+}
+
+# A note of the language in EL.
+proc fm::panel::langNote {el note} {
+    set n [dom create p]
+    dom class $n add fm-lang-note
+    dom text $n $note
+    dom append $el $n
+}
+
 # The default preview of a command: the usage line, and the example of
 # the data of the entry ("CODE => RESULT") as a terminal.
 proc fm::panel::commandPreview {el r query} {
@@ -1088,10 +1178,11 @@ proc fm::panel::commandPreview {el r query} {
     dom text $u [dict get $r line]
     dom append $el $u
     describe $el $r
-    set x [dict get $r data]
+    lassign [dataOf $r] x other note
+    if {$note ne ""} { langNote $el $note }
     if {$x ne ""} {
         regexp {^(.*?)(?: => (.*))?$} $x -> code out
-        codeBlock $el $code 1 $out
+        codeBlock $el $code [expr {$other eq ""}] $out
     }
     related $el $r
 }

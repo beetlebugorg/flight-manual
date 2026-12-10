@@ -30,10 +30,16 @@
 #   synonyms a map of a word to other words that a query of it also
 #           finds: the key `synonyms` of the site file and the hook
 #           `search` of a plugin
+#   lang    the programming language of the data of the entries, such
+#           as "Tcl", when the hook `search` gives it with the key `lang`
 #
 # The sixth item of an entry, when it has one, is its data: a text that
 # the site gives with the page key `data` or with the hook `search`, for
-# a hook of the panel (web/find.tcl). search.txt has the plain text of
+# a hook of the panel (web/find.tcl). The seventh item, when it has one,
+# is the data in other programming languages: an object of each name of
+# a language, such as "C", and its data, from the key `langs` of an
+# entry of the hook `search`. The panel shows the data of the language
+# of the page (data-lang of <body>). search.txt has the plain text of
 # each page on one line, in the order of `pages`, for the snippets of
 # the panel.
 #
@@ -82,6 +88,12 @@ proc fm::search::entry {kinds kind page anchor title line {data ""}} {
 proc fm::search::ejson {kinds e} {
     set k [lsearch -exact $kinds [dict get $e kind]]
     set data [expr {[dict exists $e data] && [dict get $e data] ne "" ? ",[str [dict get $e data]]" : ""}]
+    if {[dict exists $e langs] && [dict size [dict get $e langs]]} {
+        if {$data eq ""} { set data {,""} }
+        set ls {}
+        dict for {l x} [dict get $e langs] { lappend ls "[str $l]:[str $x]" }
+        append data ",{[join $ls ,]}"
+    }
     return "\[$k,[str [dict get $e page]],[str [dict get $e anchor]],[str [dict get $e title]],[str [dict get $e line]]$data\]"
 }
 
@@ -273,9 +285,12 @@ proc fm::search::index {pages {order {}} {refs {}} {korder {}} {synonyms {}} {ho
             lappend entries [entry $kinds subcommand [dict get $s page] "" [dict get $s name] [expr {[dict get $s synopsis] ne "" ? [dict get $s synopsis] : [dict get $s summary]}]]
         }
     }
-    # The hook of the plugins: more entries, kinds, and synonyms.
+    # The hook of the plugins: more entries, kinds, synonyms, and the
+    # language of the data.
+    set lang ""
     if {$hook ne ""} {
         set d [{*}$hook [dict create entries $entries kinds $kinds synonyms $synonyms]]
+        if {[dict exists $d lang]} { set lang [dict get $d lang] }
         set entries [dict get $d entries]
         set kinds [dict get $d kinds]
         set synonyms [dict get $d synonyms]
@@ -299,7 +314,7 @@ proc fm::search::index {pages {order {}} {refs {}} {korder {}} {synonyms {}} {ho
     set el [lmap e $entries { ejson $kinds $e }]
     set gl [lmap g $gnames { str $g }]
     set kl [lmap k $kinds { str $k }]
-    return "{\"v\":3,[expr {$panes ? "\"panes\":1," : ""}]\n\"kinds\":\[[join $kl ,]\],\n\"entries\":\[[join $el ,\n]\],\n\"groups\":\[[join $gl ,]\],\n\"pages\":\[[join $plist ,\n]\],\n\"heads\":\[[join $heads ,\n]\],\n\"common\":\[[join $common ,]\],\n\"words\":{[join $out ,\n]},\n\"lens\":\[[join $lens ,]\],\n\"stems\":{[join $sl ,\n]},\n\"synonyms\":{[join $yl ,\n]}}\n"
+    return "{\"v\":3,[expr {$panes ? "\"panes\":1," : ""}][expr {$lang ne "" ? "\"lang\":[str $lang]," : ""}]\n\"kinds\":\[[join $kl ,]\],\n\"entries\":\[[join $el ,\n]\],\n\"groups\":\[[join $gl ,]\],\n\"pages\":\[[join $plist ,\n]\],\n\"heads\":\[[join $heads ,\n]\],\n\"common\":\[[join $common ,]\],\n\"words\":{[join $out ,\n]},\n\"lens\":\[[join $lens ,]\],\n\"stems\":{[join $sl ,\n]},\n\"synonyms\":{[join $yl ,\n]}}\n"
 }
 
 # The panes of the panel: a small part of each page, as the page shows
