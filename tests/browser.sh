@@ -60,6 +60,9 @@ node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -typing guides/make-
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -theme gallery/beetlebug/ -theme-other install/
 # The links of the key links of the style beetlebug at 1280 and 360 px.
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -links gallery/beetlebug/guide/count/
+# The project menu of the site kit in a small window: the style beetlebug
+# of the docs site, and the copy style/kit/ in kit2/.
+node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -menu install/ -menu kit2/
 bar=""
 for s in kit2 geo $(for s in $styles; do [ "$s" = "$own" ] || echo "panel/$s"; done) $(for s in $styles; do echo "gallery/$s"; done); do
     bar="$bar -bar http://127.0.0.1:$port/$s/"
