@@ -27,11 +27,15 @@ test cli-3 {each bad command line is an error} -body {
 
 test cli-4 {build reads the site file of -site, or site.fm, and the sources of -root} -body {
     list [fm::cli::parse {build out}] [fm::cli::parse {build -site docs/site.fm -root ../src out}]
-} -result {{do build site site.fm root {} style {} strict 0 watch 0 out out} {do build site docs/site.fm root ../src style {} strict 0 watch 0 out out}}
+} -result {{do build site site.fm root {} style {} strict 0 watch 0 time 0 out out} {do build site docs/site.fm root ../src style {} strict 0 watch 0 time 0 out out}}
 
 test cli-5 {build -strict} -body {
     fm::cli::parse {build -strict -site s.fm out}
-} -result {do build site s.fm root {} style {} strict 1 watch 0 out out}
+} -result {do build site s.fm root {} style {} strict 1 watch 0 time 0 out out}
+
+test cli-12 {build -time} -body {
+    list [dict get [fm::cli::parse {build -time out}] time] [dict get [fm::cli::parse {build -strict -time -watch out}] time]
+} -result {1 1}
 
 test cli-8 {-style replaces the key style of the site file} -body {
     list [dict get [fm::cli::parse {build -style manual out}] style] \
@@ -44,7 +48,7 @@ test cli-6 {serve: the site, the root, the port, and -no-watch} -body {
     list [fm::cli::parse serve] [fm::cli::parse {serve -site d/s.fm -root .. -port 0 -no-watch}] \
         [dict get [fm::cli::parse {serve -port 70000}] text] [dict get [fm::cli::parse {serve out}] text] \
         [fm::cli::parse {build -watch out}]
-} -result {{do serve site site.fm root {} style {} port 8000 watch 1} {do serve site d/s.fm root .. style {} port 0 watch 0} {serve: the port must be a number from 0 to 65535} {usage: flight-manual serve ?-site FILE? ?-root DIR? ?-style STYLE? ?-port N? ?-no-watch?} {do build site site.fm root {} style {} strict 0 watch 1 out out}}
+} -result {{do serve site site.fm root {} style {} port 8000 watch 1} {do serve site d/s.fm root .. style {} port 0 watch 0} {serve: the port must be a number from 0 to 65535} {usage: flight-manual serve ?-site FILE? ?-root DIR? ?-style STYLE? ?-port N? ?-no-watch?} {do build site site.fm root {} style {} strict 0 watch 1 time 0 out out}}
 
 test cli-7 {search: the mode, the count, the weight, the folder, and the query} -body {
     list [fm::cli::parse {search _site "sort a list"}] [fm::cli::parse {search -meaning -k 3 -weight 0.5 _site lsrch}] \
@@ -56,14 +60,14 @@ test cli-9 {--help and -h of each command give its usage line and its text} -bod
         set r [fm::cli::parse $argv]
         list [dict get $r do] [lindex [split [dict get $r text] \n] 0]
     }
-} -result {{help {usage: flight-manual COMMAND ?arguments?}} {help {usage: flight-manual COMMAND ?arguments?}} {help {usage: flight-manual build ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict? ?-watch? OUT}} {help {usage: flight-manual serve ?-site FILE? ?-root DIR? ?-style STYLE? ?-port N? ?-no-watch?}} {help {usage: flight-manual check ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict?}} {help {usage: flight-manual search ?-meaning|-keyword|-complete? ?-k N? ?-weight W? OUT QUERY}}}
+} -result {{help {usage: flight-manual COMMAND ?arguments?}} {help {usage: flight-manual COMMAND ?arguments?}} {help {usage: flight-manual build ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict? ?-watch? ?-time? OUT}} {help {usage: flight-manual serve ?-site FILE? ?-root DIR? ?-style STYLE? ?-port N? ?-no-watch?}} {help {usage: flight-manual check ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict?}} {help {usage: flight-manual search ?-meaning|-keyword|-complete? ?-k N? ?-weight W? OUT QUERY}}}
 
 test cli-10 {an unknown flag is an error with the usage after it} -body {
     lmap argv {--nosuchflag {build --nosuchflag out} {serve -x} {check -watch} {search -x out q}} {
         set r [fm::cli::parse $argv]
         list [dict get $r do] [dict get $r text] [lindex [split [dict get $r usage] \n] 0]
     }
-} -result {{error {unknown flag --nosuchflag} {usage: flight-manual COMMAND ?arguments?}} {error {build: unknown flag --nosuchflag} {usage: flight-manual build ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict? ?-watch? OUT}} {error {serve: unknown flag -x} {usage: flight-manual serve ?-site FILE? ?-root DIR? ?-style STYLE? ?-port N? ?-no-watch?}} {error {check: unknown flag -watch} {usage: flight-manual check ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict?}} {error {search: unknown flag -x} {usage: flight-manual search ?-meaning|-keyword|-complete? ?-k N? ?-weight W? OUT QUERY}}}
+} -result {{error {unknown flag --nosuchflag} {usage: flight-manual COMMAND ?arguments?}} {error {build: unknown flag --nosuchflag} {usage: flight-manual build ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict? ?-watch? ?-time? OUT}} {error {serve: unknown flag -x} {usage: flight-manual serve ?-site FILE? ?-root DIR? ?-style STYLE? ?-port N? ?-no-watch?}} {error {check: unknown flag -watch} {usage: flight-manual check ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict?}} {error {search: unknown flag -x} {usage: flight-manual search ?-meaning|-keyword|-complete? ?-k N? ?-weight W? OUT QUERY}}}
 
 test cli-11 {the help text marks each optional part with ?...? and has no [...]} -body {
     regexp {\[|\]} [fm::cli::usage]

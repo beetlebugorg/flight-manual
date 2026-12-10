@@ -13,6 +13,34 @@ test build-1 {each Markdown file of docs/ is a page when the site file has no li
     list [dict keys [dict get $r write]] [dict get $r copy] [lmap p [dict get $r pages] { dict get $p page }]
 } -result {{guide/fuel/index.html index.html search/index.html search.json search.txt 404.html sitemap.xml assets/site.css} {fm:web/search.js assets/search.js} {guide/fuel/ {} search/}}
 
+test build-time-1 {with timing 1, the build times each phase and each page, and the report has the slowest pages} -body {
+    fake::site {
+        docs/index.md "# Pad\n\nThe launch pad.\n"
+        docs/guide/fuel.md "# Fuel\n\nThe fuel.\n"
+    }
+    # A clock that goes 1 ms on at each read.
+    proc ::fake::clock {} { incr ::fake::now 1000 }
+    set fm::build::clock ::fake::clock
+    set fm::build::timing 1
+    fake::build $site
+    set report [fm::build::timereport 1000000 1]
+    set lines [split $report \n]
+    list [lsort [dict keys $fm::build::times]] [lsort [dict keys $fm::build::pagetimes]] \
+        [lindex $lines 0] [lindex $lines end-2] [lindex $lines end-1] \
+        [regexp {^ +[0-9.]+ s  /(guide/fuel/)?$} [lindex $lines end]]
+} -cleanup {
+    set fm::build::timing 0
+    set fm::build::clock {clock microseconds}
+} -result {{checks markdown other plugins read search site templates} {{} guide/fuel/} {time of each phase:} {  all           1.00 s} {the 1 slowest pages (read, Markdown, checks, template):} 1}
+
+test build-time-2 {with timing 0, the build keeps no time} -body {
+    fake::site { docs/index.md "# Pad\n" }
+    set fm::build::times {}
+    set fm::build::pagetimes {}
+    fake::build $site
+    list $fm::build::times $fm::build::pagetimes
+} -result {{} {}}
+
 test build-2 {a page has lang, its title, the meta description, the canonical link, and the style sheet} -body {
     fake::site { docs/guide/fuel.md "# Fuel & oxygen\n\nThe *fuel* of the \"pad\".\n" }
     set html [fake::out [fake::build $site] guide/fuel/index.html]

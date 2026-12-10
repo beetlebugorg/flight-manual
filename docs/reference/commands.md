@@ -5,7 +5,7 @@ The program `flight-manual` has these commands.
 ## build
 
 ```sh title="Shell"
-flight-manual build ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict? ?-watch? OUT
+flight-manual build ?-site FILE? ?-root DIR? ?-style STYLE? ?-strict? ?-watch? ?-time? OUT
 ```
 
 Builds the site of the site file `FILE` into the folder `OUT`. With no `-site`, the site file is `site.fm` in the current folder. `-root` names the source folder: the folder of the pages and the assets. The default is the folder of the site file. [The site file](site-file.md) says which path is relative to which folder. `-style` replaces the key `style` of the site file: the name of a built-in style or a style folder, such as `-style swiss` ([The style gallery](../guides/gallery.md)).
@@ -66,6 +66,48 @@ $ flight-manual build -watch _site
 built 29 pages into _site
 watching the files of the site: stop with Ctrl-C
 built 29 pages into _site in 130 ms
+```
+
+### build -time
+
+With `-time`, the build prints the seconds of each phase after its summary line, and the pages that took the most time. The clock is a capability of ztcl, so a run with `ztcl --tclsh main.tcl` needs `--allow clock`. The program `flight-manual` has it. The phases:
+
+| Phase | What it times |
+|---|---|
+| `site` | The site file, the list of pages, the files of the style, and the assets. |
+| `plugins` | The plugins: their load, and the hooks `pages` and `files`. |
+| `read` | The read of each page file. |
+| `markdown` | The Markdown of each page, with the hooks `source` and `html`. |
+| `checks` | The checks of each page and of its links. |
+| `pdf` | The book and the PDF of each page, with the key `pdf`. |
+| `templates` | The page template for each page, and the search page. |
+| `search` | `search.json`, `search.txt`, and the panes of the search panel. |
+| `meaning` | `meaning.json`: the training of the model, or its cache. |
+| `other` | The 404 page, `sitemap.xml`, `llms.txt`, and the style sheets. |
+| `write` | The write of the files into `OUT`. |
+
+The time of a page is its read, its Markdown, its checks, and its template. With `-watch`, each build prints the times, with no `write`.
+
+```console title="Shell"
+$ flight-manual build -time _site
+built 30 pages into _site
+time of each phase:
+  site          0.01 s
+  plugins       0.00 s
+  read          0.02 s
+  markdown      0.03 s
+  checks        0.02 s
+  pdf           1.28 s
+  templates     0.02 s
+  search        0.14 s
+  meaning       0.72 s
+  other         0.00 s
+  write         0.30 s
+  all           2.54 s
+the 10 slowest pages (read, Markdown, checks, template):
+    0.014 s  /reference/site-file/
+    0.014 s  /guides/search/
+...
 ```
 
 ## serve
