@@ -7,8 +7,10 @@
 #   {*}$io plugin NAME TEXT ALLOW
 #
 # gives a command prefix that runs a script in the context of the plugin.
-# main.tcl makes a safe child interpreter for it, with the aliases of the
-# capabilities in ALLOW, and runs TEXT in it. A test gives a namespace.
+# The script is always a list: a command and its words. main.tcl makes a
+# safe child interpreter for it, with the aliases of the capabilities in
+# ALLOW, runs TEXT in it, and calls the command through an alias. A test
+# gives a namespace.
 #
 # A plugin defines a proc for each hook that it uses. `call` runs the
 # hook of each plugin, in the order of the key plugins:
