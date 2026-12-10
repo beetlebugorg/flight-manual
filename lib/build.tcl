@@ -42,6 +42,67 @@ namespace eval fm::build {
     variable st
     # The PDFs of the run: a hash of the inputs of each, and its result.
     variable pdfcache {}
+    # The times of build -time. With timing 1, lap adds the microseconds
+    # since the last lap to a phase of times, and each page adds its own
+    # time to pagetimes. `clock` is the command that gives the time in
+    # microseconds.
+    variable timing 0
+    variable clock {clock microseconds}
+    variable times {}
+    variable pagetimes {}
+    variable lapt 0
+    variable pt0 0
+}
+
+# Ends the part of the phase PHASE of the build, with timing 1.
+proc fm::build::lap {phase} {
+    variable timing
+    if {!$timing} { return }
+    variable times
+    variable lapt
+    variable clock
+    set now [{*}$clock]
+    dict incr times $phase [expr {$now - $lapt}]
+    set lapt $now
+}
+
+# Starts the time of a page, with timing 1.
+proc fm::build::pagestart {} {
+    variable timing
+    if {!$timing} { return }
+    variable clock
+    variable pt0 [{*}$clock]
+}
+
+# Adds the time since pagestart to the page PAGE, with timing 1.
+proc fm::build::pagetime {page} {
+    variable timing
+    if {!$timing} { return }
+    variable pagetimes
+    variable pt0
+    variable clock
+    dict incr pagetimes $page [expr {[{*}$clock] - $pt0}]
+}
+
+# The report of build -time: the seconds of each phase, of all the
+# build, and of the N slowest pages. ALL is the microseconds of the build.
+proc fm::build::timereport {all {n 10}} {
+    variable times
+    variable pagetimes
+    set lines [list "time of each phase:"]
+    foreach phase {site plugins read markdown checks pdf templates search meaning other write} {
+        if {![dict exists $times $phase]} { continue }
+        lappend lines [format "  %-10s %7.2f s" $phase [expr {[dict get $times $phase] / 1e6}]]
+    }
+    lappend lines [format "  %-10s %7.2f s" all [expr {$all / 1e6}]]
+    set slow [lrange [lsort -stride 2 -index 1 -integer -decreasing $pagetimes] 0 [expr {2 * $n - 1}]]
+    if {[llength $slow]} {
+        lappend lines "the [expr {[llength $slow] / 2}] slowest pages (read, Markdown, checks, template):"
+        foreach {page us} $slow {
+            lappend lines [format "  %7.3f s  /%s" [expr {$us / 1e6}] $page]
+        }
+    }
+    return [join $lines \n]
 }
 
 proc fm::build::esc {text} {
@@ -1152,6 +1213,13 @@ proc fm::build::references {site io} {
 proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     variable st
     variable force
+    variable timing
+    if {$timing} {
+        variable clock
+        variable times {}
+        variable pagetimes {}
+        variable lapt [{*}$clock]
+    }
     set site [dict merge [fm::sitefile::parse $text $where] $force]
     set url [dict get $site url]
     set list [pages $site $io]
@@ -1167,6 +1235,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
             return -code error -errorcode {FM SITE} "$where: the plugin [regsub {^site:} $n ""] does not exist"
         }
     }
+    lap site
     fm::plugin::load $names $io [dict get $site allow]
     # The extensions of the panel of the search (the hook searchext).
     set sext [dict create script "" tcl {} data {} copy {}]
@@ -1186,6 +1255,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     set list [lmap p [fm::plugin::call pages $list] {
         dict merge {src "" page "" group "" label ""} $p
     }]
+    lap plugins
     if {![llength $list]} {
         return -code error -errorcode {FM SITE} "$where: the site has no pages"
     }
@@ -1272,6 +1342,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     }
     set redirects [redirects $site $where]
     set more {}
+    lap site
     if {[catch {fm::plugin::call files} files]} {
         fault $files
         set files {}
@@ -1284,6 +1355,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         dict set st outputs $name plugin
         lappend more $name $text
     }
+    lap plugins
 
     lassign [template $style page.html $io] pwhere ptext
     lassign [template $style head.html $io] hwhere htext
@@ -1293,7 +1365,9 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     set write {}
     set log {}
     set stitle [dict get $site title]
+    lap site
     foreach p $list {
+        pagestart
         set src [dict get $p src]
         set page [dict get $p page]
         dict set st src [expr {$src eq "" ? $page : $src}]
@@ -1320,7 +1394,9 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
                 continue
             }
             if {[catch {
-                set md [fm::plugin::call source $p [{*}$io read $src]]
+                set md [{*}$io read $src]
+                lap read
+                set md [fm::plugin::call source $p $md]
                 # With html keep, the tag filter of GFM is off too, so that an
                 # <iframe> or a <script> of the page stays.
                 set gfm [expr {[dict get $site html] eq "keep" ? {table tasklist strike autolink} : 1}]
@@ -1332,6 +1408,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
                 fault "$src: $body"
                 continue
             }
+            lap markdown
             dict set p md $md
             foreach m [fm::checks::headings [dict get $st levels] [fm::checks::headingLines $md]] {
                 lassign $m line msg
@@ -1364,6 +1441,8 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         dict set p body $body
         dict set p toc [toc [dict get $st toc]]
         lappend done $p
+        lap checks
+        pagetime [dict get $p page]
     }
     if {![info exists done]} { set done {} }
 
@@ -1395,6 +1474,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     foreach p $done {
         if {![dict exists $p menu] || [dict get $p menu]} { lappend menu $p }
     }
+    lap checks
     # The PDF output: the book of the menu and a PDF of each page of it.
     set pdfs [dict exists [dict get $site lines] pdf]
     set binary {}
@@ -1411,7 +1491,9 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
             lassign [pdfs $o $menu $io] binary pdfpages
         }
     }
+    if {$pdfs} { lap pdf }
     foreach p $done {
+        pagestart
         if {$pdfs && [dict exists $pdfpages [dict get $p page]]} {
             dict set p body [pdfhead [dict get $p body] [dict get $p page] [dict get $pdfpages [dict get $p page]] [dict get $o file]]
         }
@@ -1435,6 +1517,8 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
             break
         }
         lappend write [fm::url::outfile [dict get $p page]] $html
+        lap templates
+        pagetime [dict get $p page]
     }
     if {[dict get $site search] && [llength $done]} {
         set p [dict create page search/ title Search description "Search the pages of [esc $stitle]." toc ""]
@@ -1450,6 +1534,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
             set html ""
         }
         if {$html ne ""} { lappend write search/index.html $html }
+        lap templates
         set hook [expr {[fm::plugin::has search] ? {fm::plugin::call search} : ""}]
         if {[catch {fm::search::index $done [dict get $site groups] [references $site $io] [dict get $site kinds] [dict get $site synonyms] $hook [dict get $site panel]} index]} {
             fault $index
@@ -1457,10 +1542,12 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         }
         lappend write search.json $index search.txt [fm::search::plain $done]
         if {[dict get $site panel]} { lappend write {*}[fm::search::panes $done] }
+        lap search
         if {$index ne "" && [meaningon $site]} {
             lassign [meaning $site $done $index $io] mjson line
             lappend write meaning.json $mjson
             lappend log $line
+            lap meaning
         }
         if {[dict get $site panel]} {
             set sext [dict get $st sext]
@@ -1514,6 +1601,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     if {![llength $styled]} { lappend write assets/anchor.css $anchor }
     lappend write {*}$redirects {*}$more
 
+    lap other
     set warnings [lsort -unique [dict get $st warnings]]
     set errors [dict get $st errors]
     if {$strict} { lappend errors {*}$warnings }

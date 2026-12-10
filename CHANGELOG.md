@@ -17,6 +17,7 @@
 - The style `beetlebug` has a `pdf.style`: Inter for the text and the headings, IBM Plex Mono for the code, and the Ember colors of its web pages. The book of this site is in it, and the picture of the book on the page "Make a PDF book" is new.
 - The project menu of the style `beetlebug` and of `style/kit/` ends above the bottom of the part of the window that shows, also on a phone whose browser bars come and go (`100dvh`), and scrolls inside.
 - The key `redirects` of the site file keeps the old links of a site that moved: for each pair of an old path and a page file or a URL, the build writes a page at the old path that sends the reader to the new page. The new example `redirects` has four.
+- `flight-manual build -time` prints the seconds of each phase of the build (the site file, the plugins, the read, the Markdown, the checks, the PDFs, the templates, the search, the meaning model, and the write) and the 10 slowest pages. A run with `ztcl --tclsh main.tcl` needs `--allow clock`.
 
 ## v1.0.0-alpha.7 (2026-12-09)
 

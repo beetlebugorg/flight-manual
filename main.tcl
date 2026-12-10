@@ -200,6 +200,7 @@ proc fm::host::summary {r where {ms ""}} {
 proc fm::host::build {site out root strict} {
     set r [make $site $root $strict]
     write $r $out
+    fm::build::lap write
     return [join [concat [dict get $r log] [list [summary $r " into $out"]]] \n]
 }
 
@@ -491,6 +492,12 @@ switch -- [dict get $r do] {
             exit 2
         }
         set out [dict get $r out]
+        # -time reads the clock: ztcl gives it with --allow clock.
+        set fm::build::timing [dict get $r time]
+        if {$fm::build::timing && [catch {clock microseconds} t0]} {
+            puts stderr "flight-manual: build -time needs the clock: run ztcl with --allow clock"
+            exit 2
+        }
         set ok [expr {![catch {fm::host::build $site $out [dict get $r root] [dict get $r strict]} msg opts]}]
         if {!$ok} {
             if {[lindex [dict get $opts -errorcode] 0] ne "FM"} {
@@ -500,6 +507,7 @@ switch -- [dict get $r do] {
             if {![dict get $r watch]} { exit 1 }
         } else {
             puts $msg
+            if {[dict get $r time]} { puts [fm::build::timereport [expr {[clock microseconds] - $t0}]] }
         }
         if {[dict get $r watch]} {
             puts "watching the files of the site: stop with Ctrl-C"
@@ -511,6 +519,7 @@ switch -- [dict get $r do] {
                     fm::host::write $r $out
                     foreach line [dict get $r log] { puts $line }
                     puts [fm::host::summary $r " into $out" $ms]
+                    if {$fm::build::timing} { puts [fm::build::timereport [expr {$ms * 1000}]] }
                     fm::host::pdfs::start [dict get $r pdfjobs] [list apply {{out files notes ms} {
                         fm::host::write [dict create write {} copy {} binary $files warnings [fm::host::pdfs::warnings $notes]] $out
                         puts "set [expr {[llength $files] / 2}] PDFs into $out in $ms ms"
