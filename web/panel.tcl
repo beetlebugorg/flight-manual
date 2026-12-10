@@ -1403,6 +1403,7 @@ proc fm::panel::fieldKey {key mods} {
 # back to the element that had it before the field.
 proc fm::panel::closePanel {} {
     variable back
+    variable field
     expand 0
     dom class [formOf $field] remove fm-open
     set to [expr {$back ne "" ? $back : [dom query body]}]
