@@ -1506,7 +1506,9 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     foreach {f out} $styled {
         set i [lsearch -exact $copy $f]
         set copy [lreplace $copy $i [expr {$i + 1}]]
-        lappend write $out "[{*}$io read $f]\n$anchor"
+        # The generic rules go first, so that the rules of the style win
+        # over them (#207).
+        lappend write $out "$anchor\n[{*}$io read $f]"
     }
     # A style with no style sheet at its top has the rules in a file of its own.
     if {![llength $styled]} { lappend write assets/anchor.css $anchor }
