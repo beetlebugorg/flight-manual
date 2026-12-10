@@ -567,6 +567,10 @@ if (panel) {
     await key("Escape", "Escape", 27);
     const closed = await until(`(() => { const f = document.getElementById("site-q"); return document.getElementById("fm-panel").classList.contains("fm-hidden") && f.getAttribute("aria-expanded") === "false" && f.value === ""; })()`);
     check(`panel ${v.name}: Escape clears the field and closes the panel`, closed === true, String(closed));
+    // A second Escape, in the empty field, gives the focus back.
+    await key("Escape", "Escape", 27);
+    const back = await until(`document.activeElement && document.activeElement.id !== "site-q"`);
+    check(`panel ${v.name}: a second Escape gives the focus back`, back === true, String(back));
     // A click outside the field and the panel closes the panel, and then
     // the field has no focus. A Tab out of the field closes it too.
     const isClosed = `(() => { const f = document.getElementById("site-q"); return document.getElementById("fm-panel").classList.contains("fm-hidden") && f.getAttribute("aria-expanded") === "false"; })()`;

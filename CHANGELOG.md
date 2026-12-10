@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A second Escape in the empty field of the panel gives the focus back to the element that had it before, as the docs say. It gave the error `can't read "field"` and kept the focus in the field. `tests/browser.mjs` checks it.
 - The search shows the code of the programming language of the page (ztcl#2050). The hook `search` gives the data of an entry in more languages with the key `langs`, and the language of `data` with the key `lang`. The panel reads `data-lang` of `<body>`: the pane and "Run it here" show the code of that language, and a note when an entry has no example in it. The pane of a command shows its example after the part of its page.
 - The search can also search other sites of Flight Manual. The key `search_also` of the site file names each site and its URL. After the first query, the panel fetches `search.json` of each site, and shows its results in a group "In NAME" after the groups of this site. The search page shows the same groups with all their results. A fetch that fails drops that site with no error.
 - A result of another site shows a snippet of the text of its page, with the match marked. The panel fetches `search.txt` of a site when a query first shows a result of that site.
