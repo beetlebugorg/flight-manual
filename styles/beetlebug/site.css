@@ -1288,6 +1288,10 @@ button#run:hover { background: var(--safe-strong); }
   .side-links a { padding: 6px 0; color: var(--text-2); font-weight: 600; text-decoration: none; }
   .side-links a[aria-current] { color: var(--text); box-shadow: inset 0 -2px var(--text); }
 }
+/* The project menu ends above the bottom of the part of the window that
+   shows, also on a phone whose browser bars come and go (100dvh), and
+   scrolls inside (issue 54). */
+.bb-menu { max-height: calc(100vh - 84px); max-height: calc(100dvh - 84px); }
 /* A page of a numbered group (group NAME numbered) has its number before
    its label in the menu. */
 .sidebar nav a .num { display: inline-block; min-width: 1.6em; color: var(--text-3); font-variant-numeric: tabular-nums; }

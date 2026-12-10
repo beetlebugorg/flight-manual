@@ -74,6 +74,12 @@
 // site on the same origin, must show the same theme. Two more clicks go
 // to Dark, then to Auto with no data-theme.
 //
+// With -menu PATH, it opens BASE + PATH in a window of 390 by 600 and
+// opens the project menu of the site kit (details.bb-switch). A menu of
+// fewer than 30 links gets copies of its links, so that it is taller
+// than the window. The menu must end above the bottom of the window,
+// scroll inside, and show its last link after a scroll.
+//
 // With -links PATH, it opens BASE + PATH at 1280 and at 360 px wide and
 // reads the links of the key links. At 1280 the links of the sub-bar
 // (.bb-links) show; at 360 the sub-bar is hidden, and after a click on
@@ -106,6 +112,8 @@ const typing = opt("-typing");
 const themeAt = opt("-theme");
 const themeOther = opt("-theme-other");
 const linksAt = opt("-links");
+const menus = [];
+for (let m; (m = opt("-menu")) !== null;) menus.push(m);
 const shots = opt("-shots");
 const needPdf = args.includes("-pdf");
 if (needPdf) args.splice(args.indexOf("-pdf"), 1);
@@ -652,6 +660,29 @@ if (panel) {
     check(`panel ${v.name}: no console error and no failed request`, faults.length === 0, faults.join("; "));
   }
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+}
+
+for (const at of menus) {
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 600, deviceScaleFactor: 1, mobile: true });
+  await open(base + at);
+  await pause(1000);
+  const r = await js(`(() => {
+    const d = document.querySelector("details.bb-switch"), menu = d && d.querySelector(".bb-menu");
+    if (!menu) return "no project menu";
+    d.open = true;
+    const links = [...menu.querySelectorAll("a")];
+    for (let i = 0; menu.querySelectorAll("a").length < 30; i++) menu.append(links[i % links.length].cloneNode(true));
+    const bad = [];
+    const m = menu.getBoundingClientRect();
+    if (m.bottom > innerHeight + 0.5) bad.push("the menu ends at " + Math.round(m.bottom) + " below the window " + innerHeight);
+    if (menu.scrollHeight <= menu.clientHeight) bad.push("the menu does not scroll");
+    const last = [...menu.querySelectorAll("a")].pop();
+    last.scrollIntoView({ block: "nearest" });
+    const l = last.getBoundingClientRect(), m2 = menu.getBoundingClientRect();
+    if (l.bottom > m2.bottom + 0.5 || l.bottom > innerHeight + 0.5 || l.top < 0) bad.push("the last link is out of view at " + Math.round(l.top) + "-" + Math.round(l.bottom));
+    return bad.join("; ");
+  })()`);
+  check(`menu ${at} 390x600: the project menu ends in the window and its last link scrolls into view`, r === "", r);
 }
 
 if (linksAt !== null) {
