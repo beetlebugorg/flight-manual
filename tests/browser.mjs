@@ -249,15 +249,16 @@ for (const page of pages) {
     })()`);
     check(`${at}: no part wider than the screen`, wide === "", wide);
     // The link to the PDF of the page: in the row of the title (under it
-    // on one line on a phone), the text PDF, and the page PDF exists and
-    // has the title of the page.
+    // on one line on a phone: the button of the style beetlebug is 30 px
+    // high), the text PDF, and the page PDF exists and has the title of
+    // the page.
     const pdf = await js(`(() => {
       const a = document.querySelector(".page-head .page-pdf");
       const h = document.querySelector(".page-head > h1");
       if (!a) return ${needPdf} && document.querySelector("main h1") && !location.pathname.endsWith("/search/") ? "no link" : "none";
       const r = a.getBoundingClientRect(), t = h.getBoundingClientRect();
       const phone = innerWidth < 600;
-      const row = phone ? (r.top >= t.bottom - 2 && r.top - t.bottom < 24 && r.height < 30)
+      const row = phone ? (r.top >= t.bottom - 2 && r.top - t.bottom < 24 && r.height <= 32)
                         : (r.top < t.bottom && r.bottom > t.top && r.left >= t.right - 1);
       const bad = [];
       if (!row) bad.push("not in the title row " + JSON.stringify([r.top, r.bottom, t.top, t.bottom]));
