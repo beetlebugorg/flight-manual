@@ -13,6 +13,7 @@
 - Each build writes `404.html` at the top of the output, with the page template, the menu, and the search field. Each of its links and assets has an absolute URL from the key `url`. The key `notfound` gives a Markdown file for its text.
 - The built-in style `beetlebug` has the look of the docs sites of ztcl and ztk: the header of the beetlebug site kit, the page of ztcl, and the fonts Inter and IBM Plex Mono (SIL Open Font License 1.1). A number of a numbered group is in a column before the label of the menu.
 - The style `beetlebug` has the theme button of the site kit: Auto, Light, or Dark, stored in `localStorage` under the key `beetlebug-theme`, the key of each beetlebug site. A script in the head sets the theme before the first paint.
+- The key `links` of the site file gives the links of the top bar and the footer, and the key `license` the name of the license, with the slots `{{links}}` and `{{license}}`. The style `beetlebug` shows the links in a bar under the header, at the top of the menu on a phone, and in the footer after Home, with `TITLE · LICENSE` at the left of the footer. The link to the page itself has `aria-current="page"`.
 
 ## v1.0.0-alpha.7 (2026-12-09)
 

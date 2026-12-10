@@ -74,6 +74,13 @@
 // site on the same origin, must show the same theme. Two more clicks go
 // to Dark, then to Auto with no data-theme.
 //
+// With -links PATH, it opens BASE + PATH at 1280 and at 360 px wide and
+// reads the links of the key links. At 1280 the links of the sub-bar
+// (.bb-links) show; at 360 the sub-bar is hidden, and after a click on
+// the button Contents the links at the top of the menu (.side-links)
+// show. At both widths the links of the footer show too. Each link has
+// a box inside the window, and one link has aria-current="page".
+//
 // It prints the time from the first key to the panel, and the bytes of
 // the first search, at the desktop size with no CPU throttling and with
 // a CPU 4 times slower. The script talks to Chromium with the
@@ -98,6 +105,7 @@ const word = opt("-search");
 const typing = opt("-typing");
 const themeAt = opt("-theme");
 const themeOther = opt("-theme-other");
+const linksAt = opt("-links");
 const shots = opt("-shots");
 const needPdf = args.includes("-pdf");
 if (needPdf) args.splice(args.indexOf("-pdf"), 1);
@@ -643,6 +651,32 @@ if (panel) {
     check(`panel ${v.name}: no console error and no failed request`, faults.length === 0, faults.join("; "));
   }
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+}
+
+if (linksAt !== null) {
+  for (const width of [1280, 360]) {
+    await send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 700 });
+    await open(base + linksAt);
+    if (width < 700) await js(`document.querySelector(".toc-button")?.click()`);
+    await pause(100);
+    const r = await js(`(() => {
+      const fit = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.left >= 0 && b.right <= innerWidth && getComputedStyle(e).visibility !== "hidden"; };
+      const bad = [];
+      const bar = [...document.querySelectorAll(".bb-links a")], side = [...document.querySelectorAll(".side-links a")];
+      const shown = ${width} < 700 ? side : bar, hidden = ${width} < 700 ? bar : side;
+      if (!shown.length) bad.push("no links");
+      for (const a of shown) if (!fit(a)) bad.push(a.textContent + " not in the window");
+      for (const a of hidden) if (a.getBoundingClientRect().width > 0) bad.push(a.textContent + " shows twice");
+      document.querySelector("footer").scrollIntoView();
+      const foot = [...document.querySelectorAll("footer .right a")];
+      if (foot.length !== bar.length + 1) bad.push("the footer has " + foot.length + " links");
+      for (const a of foot) if (!fit(a)) bad.push("footer " + a.textContent + " not in the window");
+      if (shown.filter((a) => a.getAttribute("aria-current") === "page").length !== 1) bad.push("no link with aria-current");
+      if (document.documentElement.scrollWidth > innerWidth) bad.push("horizontal scroll " + document.documentElement.scrollWidth);
+      return bad.join("; ");
+    })()`);
+    check(`links ${linksAt} ${width}: each link of the key links shows in the window`, r === "", r);
+  }
 }
 
 if (themeAt !== null) {

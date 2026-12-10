@@ -37,6 +37,8 @@ The paths of the keys `docs`, `assets`, and the pages are relative to the source
 | `notfound` | A Markdown file for the text of the page `404.html` at the top of the output, relative to the source folder. The file is not a page of the menu. ([The page not found](#the-page-not-found)) | a heading "Page not found" and a link to the start page |
 | `html` | Raw HTML of a page. `escape` writes it as text. `keep` writes it as HTML, also `<iframe>` and `<script>` (no tag filter of GitHub): use it only when each page comes from a person that you trust, because a `<script>` of a page then runs in the browser of each reader. | `escape` |
 | `repo` | The URL of the repository of the source folder, such as `https://github.com/NAME/REPO`. A link to a file of the source folder that is not part of the site goes to its page in the repository: `REPO/blob/BRANCH/PATH`, or `REPO/tree/BRANCH/PATH` for a folder. With no `repo`, such a link is an error. | none |
+| `links` | The links of the top bar and the footer of a style with the slot `{{links}}`, such as `beetlebug`: pairs of a text and a target. A target is a page file of the site, such as `docs/install.md`, or a URL. A page file that is not a page of the site is an error. | none |
+| `license` | The name of the license of the site, such as `BSD-2-Clause`, for the slot `{{license}}`. The style `beetlebug` shows it in the footer after the title. | none |
 | `branch` | The branch of the links of `repo`. | `main` |
 | `summary` | The summary of the site for `llms.txt` and `llms-full.txt`. With no summary, the build does not write them. | none |
 | `logo` | A file `.svg` or `.png` of the site: the logo. The build copies it to `assets/`, and the slot `{{logo}}` of the built-in styles shows it at 26 px before the name of the site. | none |
@@ -137,6 +139,7 @@ Each key is in a site file of `examples/`, which CI builds with `-strict`:
 | `style` | [style/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/style/site.fm) |
 | `assets` | [basic/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/basic/site.fm) |
 | `search` | `search 0`: [commands/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/commands/site.fm) |
+| `links`, `license` | [styles/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/styles/site.fm) |
 | `repo`, `branch`, `summary` | [readme/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/readme/site.fm) |
 | `pdf` | [site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/site.fm) of Flight Manual |
 | `plugins`, `allow` | [api/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/api/site.fm), [plugin/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/plugin/site.fm) |

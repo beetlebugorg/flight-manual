@@ -23,7 +23,7 @@ tmp=$(mktemp -d)
 # The example api with the panel of the search field: its pages of
 # functions are commands. It goes below the docs site, at geo/.
 cp -r examples/api "$tmp/api"
-printf 'panel 1\ngroups {Functions}\nrepo https://github.com/example/geo\n' >> "$tmp/api/site.fm"
+printf 'panel 1\ngroups {Functions}\nrepo https://github.com/example/geo\nlinks {Overview docs/index.md Example https://example.com/}\n' >> "$tmp/api/site.fm"
 "$prog" build -strict -site "$tmp/api/site.fm" "$tmp/site/geo" > /dev/null
 # The sample site of the style gallery in each built-in style, at
 # gallery/NAME/ (tools/gallery.sh), and the example api with the panel in
@@ -58,11 +58,10 @@ node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -typing guides/make-
 # The theme button of the style beetlebug: the choice stays after a load,
 # and the docs site on the same origin, with the same key, has it too.
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -theme gallery/beetlebug/ -theme-other install/
+# The links of the key links of the style beetlebug at 1280 and 360 px.
+node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -links gallery/beetlebug/guide/count/
 bar=""
-# The style beetlebug has the header of the site kit with no links of
-# the site yet (issue 58), so it gets only the other checks.
 for s in kit2 geo $(for s in $styles; do [ "$s" = "$own" ] || echo "panel/$s"; done) $(for s in $styles; do echo "gallery/$s"; done); do
-    case "$s" in */beetlebug) continue ;; esac
     bar="$bar -bar http://127.0.0.1:$port/$s/"
 done
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -bar "http://127.0.0.1:$port/install/" $bar -barword point

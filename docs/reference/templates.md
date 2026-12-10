@@ -8,7 +8,7 @@ A style gives the look of a site. The key `style` of the site file names a built
 | `manual` | A technical reference manual of the 1950s: typewriter text (Courier Prime), headings in a grotesque (Libre Franklin), numbered sections, tables ruled like a form, the labels "Table N." and "Figure N.", and notes in the margin. |
 | `swiss` | The International Typographic Style: one grotesque (Inter), heavy black rules, numbered groups in the menu, hanging headings of level 3, and one red accent. |
 | `book` | A calm page for long reading: a serif (Source Serif 4) on ivory paper, one narrow column, and headings in small capitals. |
-| `beetlebug` | The look of the docs sites of ztcl and ztk: the header of the beetlebug site kit with the menu of the projects and a theme button, warm paper and ink blue, Inter and IBM Plex Mono, and numbered sections. |
+| `beetlebug` | The look of the docs sites of ztcl and ztk: the header of the beetlebug site kit with the menu of the projects and a theme button, the links of the key `links` in a bar under the header and in the footer, warm gray paper with a rust accent (the Ember colors of ztcl), Inter and IBM Plex Mono, and numbered sections. |
 
 Each built-in style has a light and a dark theme that follow the system. The fonts of a style are in its folder `fonts/`, with their licenses (SIL Open Font License 1.1).
 
@@ -58,6 +58,8 @@ A template is HTML with slots, such as `{{title}}`. A slot has no logic. The bui
 | `{{logo}}` | The logo of the key `logo`: an `<img class="mark" alt="">` before the name, or empty with no logo. |
 | `{{search}}` | The search form: a `<form class="search" role="search">` with a field that sends the query to the search page. It is empty with `search 0`. |
 | `{{repo}}` | A link `<a class="repo">` with the GitHub mark to the key `repo`, with the name "GitHub" for a screen reader. It is empty when `repo` is not a repository on github.com. The mark is the GitHub mark of [Octicons](https://github.com/primer/octicons) (MIT), with no change: GitHub permits the mark only as a link to GitHub. |
+| `{{links}}` | A link `<a>` for each pair of the key `links`, in order, with no element around them. The link to the page itself has `aria-current="page"`. It is empty with no key `links`. |
+| `{{license}}` | ` · ` and the key `license`, for the end of a line such as `{{site}}{{license}}`, or empty with no key `license`. |
 | `{{bookpdf}}` | A link `<a class="book-pdf">` to the PDF of the whole site, or empty with no key `pdf`. |
 | `{{lang}}` | The value of the key `lang`. |
 | `{{url}}` | The full URL of the page. |

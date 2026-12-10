@@ -675,6 +675,45 @@ proc fm::build::repolink {repo} {
     return "<a class=\"repo\" href=\"[esc [string trimright $repo /]]\" aria-label=\"GitHub\" title=\"The source on GitHub\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z\"/></svg></a>"
 }
 
+# The links of the key links: a list of the text, the kind (page or
+# url), and the page path or the URL of each. A page file that is not a
+# page of the site is a fault.
+proc fm::build::sitelinks {site where} {
+    variable st
+    set out {}
+    foreach {text to} [dict get $site links] {
+        if {[fm::url::external $to]} {
+            lappend out $text url $to
+        } elseif {[dict exists $st srcs $to]} {
+            lappend out $text page [dict get $st srcs $to]
+        } else {
+            fault "$where: the target $to of links is not a page file of the site or a URL"
+        }
+    }
+    return $out
+}
+
+# The slot {{links}} of the page P at PAGE: a link for each pair of the
+# key links, in order. The link to the page itself has
+# aria-current="page". The page not found (key root) gets URLs from the
+# root of the site.
+proc fm::build::linkshtml {p page root} {
+    variable st
+    set html ""
+    if {![dict exists $st links]} { return "" }
+    foreach {text kind to} [dict get $st links] {
+        set cur ""
+        if {$kind eq "url"} {
+            set href $to
+        } else {
+            set href [expr {[dict exists $p root] ? "$root$to" : [fm::url::rel $page $to]}]
+            if {$to eq $page} { set cur { aria-current="page"} }
+        }
+        append html "<a href=\"[esc $href]\"$cur>[esc $text]</a>"
+    }
+    return $html
+}
+
 # The HTML of the page P: the head that Flight Manual writes, then the
 # templates of the style. TPL has the templates and the style sheets.
 # The result is "" after a fault of a template.
@@ -697,7 +736,10 @@ proc fm::build::document {site tpl p nav pager script} {
     if {[dict exists [dict get $site lines] pdf]} {
         set bookpdf "<a class=\"book-pdf\" href=\"[esc $root[dict get [fm::pdf::options $site] file]]\">All the docs as one PDF</a>"
     }
+    set license [dict get $site license]
+    if {$license ne ""} { set license " · [esc $license]" }
     set slots [dict create \
+        links [linkshtml $p $page $root] license $license \
         repo [repolink [dict get $site repo]] bookpdf $bookpdf site [esc $stitle] title [esc $title] root $root lang $lang \
         url [esc $url$page] nav $nav content [dict get $p body] \
         toc [dict get $p toc] pager $pager search $search logo $logo]
@@ -1124,6 +1166,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         dict set st paths $page [dict get $p src]
         dict set st outputs $out [dict get $p src]
     }
+    dict set st links [sitelinks $site $where]
 
     # The files of the output that are copies: the files of the style
     # other than its templates go to assets/, then each pair of assets.
