@@ -20,6 +20,7 @@
 - The key `redirects` of the site file keeps the old links of a site that moved: for each pair of an old path and a page file or a URL, the build writes a page at the old path that sends the reader to the new page. The new example `redirects` has four.
 - `flight-manual build -time` prints the seconds of each phase of the build (the site file, the plugins, the read, the Markdown, the checks, the PDFs, the templates, the search, the meaning model, and the write) and the 10 slowest pages. A run with `ztcl --tclsh main.tcl` needs `--allow clock`.
 - The build calls the hooks of a plugin through an alias into its safe interpreter, with no copy of the page as text: the build of the ztcl site is 15% faster. `serve` and `build -watch` free the plugins of the last build.
+- The build writes only the files of `OUT` whose bytes change. A second build of the ztcl site into the same folder writes in 0.9 s, from 10 s on Windows.
 
 ## v1.0.0-alpha.7 (2026-12-09)
 

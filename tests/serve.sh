@@ -14,7 +14,8 @@
 # - a broken page keeps the server alive with the last good build, and
 #   the page shows the error;
 # - the port is free again after the end of the server;
-# - build -watch writes the new page after a change.
+# - build -watch writes the new page after a change, and keeps a file
+#   whose bytes stay the same.
 set -eu
 prog=$(cd "$(dirname "${1:-build/flight-manual}")" && pwd)/$(basename "${1:-build/flight-manual}")
 tmp=$(mktemp -d)
@@ -99,8 +100,11 @@ ok "the port is free again, and -no-watch has no reload script"
 "$prog" build -watch out > watch.log 2>&1 &
 pids=$!
 wait_for watch.log "^watching" 30000 || fail "build -watch did not start: $(cat watch.log)"
+# A page that the change leaves the same keeps its old time.
+touch -t 200001010000 out/reference/commands/index.html
 printf '\nThe line of the watch.\n' >> docs/install.md
 wait_for out/install/index.html "The line of the watch" 5000 || fail "build -watch did not write the change"
 grep -q "/__fm/version" out/install/index.html && fail "build -watch writes the reload script"
-ok "build -watch writes the change"
+[ -n "$(find out/reference/commands/index.html -newermt 2000-01-02)" ] && fail "build -watch wrote a page with the same bytes"
+ok "build -watch writes the change, and keeps a page with the same bytes"
 echo "serve: all checks passed"

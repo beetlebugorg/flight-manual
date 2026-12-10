@@ -101,9 +101,30 @@ proc fm::host::copy {from to} {
     set f [open $from rb]
     set data [::read $f]
     close $f
-    set f [open $to wb]
-    puts -nonewline $f $data
+    put $to $data
+}
+
+# Writes the BYTES into the file DEST, and makes its folder. A file that
+# has these bytes stays as it is: on Windows a write costs about ten
+# times a read, and a build into the folder of the last build changes
+# few files. DIRS is a dict of the folders made, so each is made once.
+proc fm::host::put {dest bytes {dirs ""}} {
+    if {$dirs ne ""} { upvar 1 $dirs made }
+    if {[file isfile $dest] && [file size $dest] == [string length $bytes]} {
+        set f [open $dest rb]
+        set old [::read $f]
+        close $f
+        if {$old eq $bytes} { return 0 }
+    }
+    set dir [file dirname $dest]
+    if {![info exists made] || ![dict exists $made $dir]} {
+        file mkdir $dir
+        dict set made $dir 1
+    }
+    set f [open $dest wb]
+    puts -nonewline $f $bytes
     close $f
+    return 1
 }
 
 # A path of a plugin: a path in the source folder, or "site:PATH" in the
@@ -228,20 +249,12 @@ proc fm::host::build {site out root strict} {
 # Writes the files of the result R into the folder OUT.
 proc fm::host::write {r out} {
     foreach w [dict get $r warnings] { puts stderr "flight-manual: warning: $w" }
+    set dirs {}
     foreach {name html} [dict get $r write] {
-        set dest [file join $out $name]
-        file mkdir [file dirname $dest]
-        set f [open $dest w]
-        fconfigure $f -encoding utf-8 -translation lf
-        puts -nonewline $f $html
-        close $f
+        put [file join $out $name] [encoding convertto utf-8 $html] dirs
     }
     foreach {name bytes} [dict get $r binary] {
-        set dest [file join $out $name]
-        file mkdir [file dirname $dest]
-        set f [open $dest wb]
-        puts -nonewline $f $bytes
-        close $f
+        put [file join $out $name] $bytes dirs
     }
     foreach {src name} [dict get $r copy] {
         set dest [file join $out $name]

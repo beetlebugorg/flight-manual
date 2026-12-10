@@ -36,7 +36,7 @@ Each other link is an error. A link to an anchor that the page does not have is 
 
 The build also checks the alternative text of each picture, the levels of the headings, and the contrast of the colors of the style ([The checks](checks.md)). A fault of these checks is a warning on the standard error, and `-strict` makes it an error.
 
-The build makes the folder `OUT` and its parents when they do not exist. It writes over the files of `OUT`, and it removes no file.
+The build makes the folder `OUT` and its parents when they do not exist. It writes over the files of `OUT`, and it removes no file. A file of `OUT` that already has the bytes of the build stays as it is, with its time, so a second build into the same folder writes only the files that changed.
 
 | Exit code | Meaning |
 |---|---|
