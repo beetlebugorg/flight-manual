@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+# The PDF of the style beetlebug: the look of its web pages. The text and
+# the headings are in Inter, the code is in IBM Plex Mono (a font of
+# Flight Manual), and the colors are the Ember colors of ztcl: ink on
+# white paper, one rust accent for the section numbers and the links, a
+# frame and a bar on each code block, and a beige box with a rust bar for
+# each aside. ztcl::typeset draws the frame and the bar of a code block
+# in the color text, so they are in ink. The fonts of Inter are in pdf/,
+# with their license (SIL OFL 1.1).
+fonts {
+    serif      pdf/Inter-Regular.ttf
+    bold       pdf/Inter-Bold.ttf
+    sans       pdf/Inter-Regular.ttf
+    sansbold   pdf/Inter-Bold.ttf
+    mono       fm:fonts/IBMPlexMono-Regular.ttf
+    monobold   fm:fonts/IBMPlexMono-SemiBold.ttf
+}
+style {
+    size 9.3  leading 14  indent 12
+    code_size 8.2  code_leading 11.5
+    h1_size 24  h2_size 13  h3_size 10.5  head_size 7.5
+    text #1c1d1f  gray #585b61  link #a3360e  accent #a3360e
+    code_bg #f0efeb  aside_bg #f6e6c8  aside_bar #a3360e  rule #c9c7c0
+    head_bold 1  number_inline 1  code_frame 1
+}

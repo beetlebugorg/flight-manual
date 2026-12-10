@@ -14,6 +14,7 @@
 - The built-in style `beetlebug` has the look of the docs sites of ztcl and ztk: the header of the beetlebug site kit, the page of ztcl, and the fonts Inter and IBM Plex Mono (SIL Open Font License 1.1). A number of a numbered group is in a column before the label of the menu.
 - The style `beetlebug` has the theme button of the site kit: Auto, Light, or Dark, stored in `localStorage` under the key `beetlebug-theme`, the key of each beetlebug site. A script in the head sets the theme before the first paint.
 - The key `links` of the site file gives the links of the top bar and the footer, and the key `license` the name of the license, with the slots `{{links}}` and `{{license}}`. The style `beetlebug` shows the links in a bar under the header, at the top of the menu on a phone, and in the footer after Home, with `TITLE · LICENSE` at the left of the footer. The link to the page itself has `aria-current="page"`.
+- The style `beetlebug` has a `pdf.style`: Inter for the text and the headings, IBM Plex Mono for the code, and the Ember colors of its web pages. The book of this site is in it, and the picture of the book on the page "Make a PDF book" is new.
 
 ## v1.0.0-alpha.7 (2026-12-09)
 
