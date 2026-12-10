@@ -197,6 +197,14 @@ form.fm-search .fm-panel.fm-empty, form.search .fm-panel.fm-empty { height: auto
 .fm-run textarea:focus { outline: 2px solid var(--accent, Highlight); outline-offset: -2px; }
 .fm-page .fm-run pre.fm-run-out { box-sizing: border-box; height: 6.5em; margin: 0; padding: 8px 12px; overflow: auto; border-top: 1px solid #2a2f36; font: 14px/1.5 var(--mono, ui-monospace, monospace); white-space: pre-wrap; overflow-wrap: anywhere; color: #aab4c0; background: #15181c; border-radius: 0; border-left: 0; }
 .fm-page .fm-run pre.fm-run-error { color: #ff9b8f; }
+/* The box of a command in another programming language than the one of
+   the index: its code and its result, with no button Run. */
+.fm-run-lang .fm-code { margin: 0; }
+.fm-run-lang .fm-code pre { margin: 0; border: 0; border-top: 1px solid #2a2f36; border-radius: 0; }
+.fm-run-lang .fm-out { color: #aab4c0; }
+/* The note of a command with no example in the language of the page. */
+.fm-lang-note { margin: 4px 0 8px; font-size: 13px; color: var(--muted, GrayText); }
+.fm-run > .fm-lang-note { margin: 0; padding: 6px 12px; border-top: 1px solid #2a2f36; color: #aab4c0; }
 .fm-page .fm-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: start; }
 .fm-page #fm-list { overflow: visible; padding: 0; }
 .fm-page .fm-group { margin-bottom: 8px; }

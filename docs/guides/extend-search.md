@@ -13,7 +13,7 @@ A plugin can have two hooks for the search:
 
 The hook `search` gets a dict with three keys and gives the dict:
 
-- `entries`: a list of dicts with the keys `kind`, `page`, `anchor`, `title`, `line`, and `data`;
+- `entries`: a list of dicts with the keys `kind`, `page`, `anchor`, `title`, `line`, and `data`, and the optional key `langs` ([Code in more than one programming language](#code-in-more-than-one-programming-language));
 - `kinds`: the kinds in their order;
 - `synonyms`: a dict of a word and a list of its other words.
 
@@ -31,6 +31,17 @@ proc search {index} {
 ```
 
 A kind that is not in `kinds` goes at the end. The text of `data` goes with the entry to the browser, for a preview.
+
+## Code in more than one programming language
+
+A site with a menu of the programming language, such as the menu Language of ztcl, puts the name of the chosen language in the attribute `data-lang` of `<body>`. The hook `search` then gives the data of an entry in each language:
+
+- the key `lang` of the dict: the language of the `data` of the entries, such as `Tcl`;
+- the key `langs` of an entry: a dict of a language and the data of the entry in that language, in the same form as `data`, such as `CODE => RESULT`.
+
+The panel reads `data-lang` each time it shows a pane. A command in that language shows the code of that language in the pane and in "Run it here" of the search page, with its result. "Run it here" runs only the language of `lang`, so in another language it shows the code and the result with no button Run. An entry with no data in the language of the page shows its `data`, with a note that says that the entry has no example in that language. With no `lang`, or with no `data-lang`, the panel shows `data`.
+
+The data of each language makes the index larger. A site with many such entries sets `fm::panel::langData` in its `searchext` instead: a proc that gets a result and the name of a language, and gives the data of the result in that language, or "" when it has none. The proc can make the code from a file of `data`, such as a template of each language, when the pane needs it.
 
 ## Change a query or the ranking in the browser
 
@@ -76,7 +87,7 @@ By default, the pane shows the part of the page of the result from `pane/N.txt`,
 
 With no part of the page, as on a site that writes its own index, the defaults of Flight Manual are:
 
-- `command`, `subcommand`, and `option`: the usage line, and the `data` of the entry as a terminal. A `data` of the form `CODE => RESULT` shows the code after a prompt, and the result below it.
+- `command`, `subcommand`, and `option`: the usage line, and the `data` of the entry as a terminal, or its data in the language of the page. A `data` of the form `CODE => RESULT` shows the code after a prompt, and the result below it.
 - Each other kind: a snippet of the text of the page with the match marked, and the `data` of the entry as a code block. The build puts the first code block of each page and section in its `data`.
 
 `fm::panel::codeBlock EL TEXT ?TERM? ?OUT?` adds a code block with a button Copy to EL, as a terminal with TERM 1. A button with the attribute `data-fm-copy` copies the value of the attribute. Give each part that the reader can use a place in the order of Tab, such as `tabindex 0`, so that the keyboard reaches it.

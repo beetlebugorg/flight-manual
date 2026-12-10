@@ -230,3 +230,47 @@ test find-site-4 {a site with results gets its text asked one time; with its tex
     set fm::panel::textAsked {}
     set fm::panel::siteTexts {}
 } -result {b guide/order/ {{} {} {The order of things.}} {{The keys of a dictionary keep the order of } insertion {, as on this site.}} Keys 1}
+
+# The hook of find-langs: the data of lsort in Tcl, the language of the
+# index, and in C.
+proc langHook {d} {
+    set out {}
+    foreach e [dict get $d entries] {
+        if {[dict get $e page] eq "ref/lsort/" && [dict get $e kind] eq "command"} {
+            dict set e data "lsort {b a} => a b"
+            dict set e langs [dict create C "ztcl_eval(h, \"lsort {b a}\", 10); => a b"]
+        }
+        lappend out $e
+    }
+    dict set d entries $out
+    dict set d lang Tcl
+    return $d
+}
+
+test find-langs {the data of an entry in each language, and the data of the language of the page} -body {
+    findIndex {} langHook
+    set r [lindex [fm::find::flat lsort] 0]
+    set out [list $fm::find::lang]
+    foreach l {"" Tcl C Go} {
+        proc fm::panel::lang {} [list return $l]
+        lappend out [fm::panel::dataOf $r]
+    }
+    set out
+} -cleanup {
+    rename fm::panel::lang {}
+} -result {Tcl {{lsort {b a} => a b} {} {}} {{lsort {b a} => a b} {} {}} {{ztcl_eval(h, "lsort {b a}", 10); => a b} C {}} {{lsort {b a} => a b} {} {lsort has no example in Go. This is the Tcl code.}}}
+
+test find-langdata {a proc of langData gives the data of a language in place of the langs of the entry} -body {
+    findIndex {} langHook
+    set r [lindex [fm::find::flat lsort] 0]
+    set fm::panel::langData [list apply {{r l} { expr {$l eq "Go" ? "in.Eval([dict get $r title])" : ""} }}]
+    set out {}
+    foreach l {Go C} {
+        proc fm::panel::lang {} [list return $l]
+        lappend out [fm::panel::dataOf $r]
+    }
+    set out
+} -cleanup {
+    set fm::panel::langData ""
+    rename fm::panel::lang {}
+} -result {{in.Eval(lsort) Go {}} {{lsort {b a} => a b} {} {lsort has no example in C. This is the Tcl code.}}}

@@ -74,7 +74,12 @@ namespace eval fm::find {
     variable pages {}
     variable lens {}
     variable avglen 1
+    # Each entry is a list of its kind, page, anchor, title, line, data,
+    # title in lower case, and data in other languages (a dict).
     variable entries {}
+    # The programming language of the data of the entries (the key lang
+    # of the index), or "".
+    variable lang ""
     variable tokens {}
     variable byToken {}
     variable nameTokens {}
@@ -228,6 +233,8 @@ proc fm::find::load {json} {
         }
     }
     variable panes [expr {[dict exists $d panes] && [dict get $d panes]}]
+    # The programming language of the data of the entries, or "".
+    variable lang [expr {[dict exists $d lang] ? [dict get $d lang] : ""}]
     set lens [expr {[dict exists $d lens] ? [dict get $d lens] : [lrepeat $n 100]}]
     set sum 0
     foreach l $lens { incr sum $l }
@@ -241,11 +248,11 @@ proc fm::find::load {json} {
     set pageEntry {}
     set i 0
     foreach e [dict get $d entries] {
-        lassign $e k path anchor title line data
+        lassign $e k path anchor title line data langs
         set kind [lindex $kinds $k]
         if {$kind eq ""} { set kind guide }
         set tw [words $title]
-        lappend entries [list $kind $path $anchor $title $line $data [string tolower [string trim $title]]]
+        lappend entries [list $kind $path $anchor $title $line $data [string tolower [string trim $title]] $langs]
         lappend tokens $tw
         lappend lineTokens [words $line]
         if {$anchor eq "" && $kind ne "heading" && ![dict exists $pageEntry $path]} { dict set pageEntry $path $i }
