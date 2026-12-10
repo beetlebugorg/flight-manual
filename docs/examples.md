@@ -1,6 +1,6 @@
 # Examples
 
-This page shows seven complete sites of the folder `examples/`, each with its files and a picture of its start page. CI builds each one with `-strict` and compares the output with `tests/expected/`, so each example on this page works with this version.
+This page shows eight complete sites of the folder `examples/`, each with its files and a picture of its start page. CI builds each one with `-strict` and compares the output with `tests/expected/`, so each example on this page works with this version.
 
 Build an example with:
 
@@ -125,5 +125,22 @@ flight-manual build -site examples/styles/site.fm -style manual out
 ```
 
 ![The start page of the example styles, in the style modern](images/examples/styles.png)
+
+## redirects: the old links of a site that moved
+
+[examples/redirects](https://github.com/beetlebugorg/flight-manual/tree/main/examples/redirects) keeps the old links of a site that moved to Flight Manual. The key `redirects` has pairs of an old path and its new page file or a URL:
+
+```tcl title="site.fm"
+redirects {
+    docs.html        docs/guide.md
+    user/old/        docs/guide.md
+    start.html       docs/index.md
+    forum/           https://example.com/forum/
+}
+```
+
+The build writes a small page at each old path, such as `docs.html` and `user/old/index.html`. The page sends the reader to the new page at once, has the new page as its canonical URL, and has a link to it. The redirect pages are not in the search, the sitemap, or `llms.txt`.
+
+![The start page of the example redirects](images/examples/redirects.png)
 
 Next: [Write the pages](guides/write.md).

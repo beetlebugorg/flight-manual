@@ -740,3 +740,36 @@ test build-links-3 {a target of links that is not a page of the site is an error
     fake::site { docs/index.md "# Pad\n" docs/notes.txt "notes" }
     fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nlinks {Notes docs/notes.txt}"
 } -result {error: site.fm: the target docs/notes.txt of links is not a page file of the site or a URL}
+
+test build-redirects-1 {each old path of redirects gets a page with a refresh, a canonical link, and a link to the new page, out of the sitemap and the search} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        docs/guide/fuel.md "# Fuel\n"
+    }
+    set r [fake::build "$site\nredirects {fuel.html docs/guide/fuel.md old/fuel/ docs/guide/fuel.md forum/ https://x.y/forum}"]
+    set out {}
+    foreach f {fuel.html old/fuel/index.html forum/index.html} {
+        set html [fake::out $r $f]
+        regexp {http-equiv="refresh" content="0; url=([^"]*)"} $html -> refresh
+        regexp {<link rel="canonical" href="([^"]*)">} $html -> canon
+        regexp {<a href="([^"]*)">} $html -> link
+        lappend out [list $refresh $canon $link [string match *noindex* $html]]
+    }
+    set w [dict get $r write]
+    lappend out [string match *fuel.html* [dict get $w sitemap.xml]] [string match *old/fuel* [dict get $w search.json]]
+} -setup {
+    set site "format 1\ntitle Pad\nurl https://a.b/pad/\npages {\ndocs/index.md\ndocs/guide/fuel.md\n}"
+} -result {{https://a.b/pad/guide/fuel/ https://a.b/pad/guide/fuel/ https://a.b/pad/guide/fuel/ 1} {https://a.b/pad/guide/fuel/ https://a.b/pad/guide/fuel/ https://a.b/pad/guide/fuel/ 1} {https://x.y/forum https://x.y/forum https://x.y/forum 1} 0 0}
+
+test build-redirects-2 {an old path of a page or of another redirect, and a target that is not a page, are errors} -body {
+    fake::site {
+        docs/index.md "# Pad\n"
+        docs/guide/fuel.md "# Fuel\n"
+        docs/notes.txt "notes"
+    }
+    list [fake::build "$site\nredirects {guide/fuel/ docs/index.md}"] \
+        [fake::build "$site\nredirects {a.html docs/index.md a.html docs/index.md}"] \
+        [fake::build "$site\nredirects {a.html docs/notes.txt}"]
+} -setup {
+    set site "format 1\ntitle Pad\nurl https://a.b/pad/\npages {\ndocs/index.md\ndocs/guide/fuel.md\n}"
+} -result {{error: site.fm: the old path guide/fuel/ of redirects goes to guide/fuel/index.html, a file of the site too (docs/guide/fuel.md)} {error: site.fm: the old path a.html of redirects goes to a.html, a file of the site too (another redirect)} {error: site.fm: the target docs/notes.txt of the old path a.html of redirects is not a page file of the site or a URL}}

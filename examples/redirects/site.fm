@@ -1,0 +1,17 @@
+# A site that moved to Flight Manual and keeps the old links: each pair
+# of the key redirects is an old path and its new page or URL. The build
+# writes a small page at each old path that sends the reader on.
+format  1
+title   Lantern
+url     https://example.com/lantern/
+description {Lantern lights a dark room with one command.}
+redirects {
+    docs.html        docs/guide.md
+    user/old/        docs/guide.md
+    start.html       docs/index.md
+    forum/           https://example.com/forum/
+}
+pages {
+    docs/index.md
+    docs/guide.md
+}

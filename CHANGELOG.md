@@ -16,6 +16,7 @@
 - The key `links` of the site file gives the links of the top bar and the footer, and the key `license` the name of the license, with the slots `{{links}}` and `{{license}}`. The style `beetlebug` shows the links in a bar under the header, at the top of the menu on a phone, and in the footer after Home, with `TITLE · LICENSE` at the left of the footer. The link to the page itself has `aria-current="page"`.
 - The style `beetlebug` has a `pdf.style`: Inter for the text and the headings, IBM Plex Mono for the code, and the Ember colors of its web pages. The book of this site is in it, and the picture of the book on the page "Make a PDF book" is new.
 - The project menu of the style `beetlebug` and of `style/kit/` ends above the bottom of the part of the window that shows, also on a phone whose browser bars come and go (`100dvh`), and scrolls inside.
+- The key `redirects` of the site file keeps the old links of a site that moved: for each pair of an old path and a page file or a URL, the build writes a page at the old path that sends the reader to the new page. The new example `redirects` has four.
 
 ## v1.0.0-alpha.7 (2026-12-09)
 

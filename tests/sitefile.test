@@ -139,3 +139,13 @@ test sitefile-links {the key links: pairs of a text and a target with no space, 
     }
     set r
 } -result {{} BSD-2-Clause {Docs docs/index.md {Source code} https://x.y/z} {site.fm:5: links is a list of pairs: a text and a page file or a URL} {site.fm:5: a link of links has a text and a page file or a URL with no space: "" "docs/a.md"} {site.fm:5: a link of links has a text and a page file or a URL with no space: "Docs" "docs/a b.md"}}
+
+test sitefile-redirects {the key redirects: pairs of an old path, a folder or a file .html, and a target} -body {
+    set base "format 1\ntitle a\nurl https://a.b/"
+    set r [list [dict get [fm::sitefile::parse "$base\nredirects {docs.html docs/a.md old/ https://x.y/}"] redirects]]
+    foreach extra {"redirects {docs.html}" "redirects {/docs.html docs/a.md}" "redirects {old docs/a.md}" "redirects {../x.html docs/a.md}" "redirects {a.html {docs/a b.md}}"} {
+        catch {fm::sitefile::parse "$base\n$extra"} x
+        lappend r $x
+    }
+    set r
+} -result {{docs.html docs/a.md old/ https://x.y/} {site.fm:4: redirects is a list of pairs: an old path and a page file or a URL} {site.fm:4: an old path of redirects is a folder that ends with "/" or a file .html, from the top of the site: /docs.html} {site.fm:4: an old path of redirects is a folder that ends with "/" or a file .html, from the top of the site: old} {site.fm:4: an old path of redirects is a folder that ends with "/" or a file .html, from the top of the site: ../x.html} {site.fm:4: the target of the old path a.html of redirects is a page file or a URL with no space}}
