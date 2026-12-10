@@ -8,7 +8,7 @@ Flight Manual makes a docs site from one folder of Markdown files. It is a progr
 
 ## What it makes
 
-Version 1.0.0-alpha.7 makes a static site:
+Version 1.0.0-alpha.8 makes a static site:
 
 - a page for each Markdown file, with a menu in groups, a table of contents, and the links to the previous and the next page;
 - the highlight of code in Tcl, the shell, Zig, and JSON, the admonitions of GitHub, and tables;
@@ -26,7 +26,7 @@ The action of this repository builds a site in a workflow of GitHub Actions. It 
 
 ```yaml
       - uses: actions/checkout@v5
-      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.7
+      - uses: beetlebugorg/flight-manual@v1.0.0-alpha.8
         with:
           args: -strict
       - uses: actions/upload-pages-artifact@v3
@@ -38,7 +38,7 @@ The inputs are `version`, `site`, `out`, `args`, `check`, and `archive`. [Deploy
 
 ## Install
 
-Install it with `brew install beetlebugorg/tap/flight-manual`, or download the archive of your platform (Linux or macOS, on x86_64 or arm64) from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.7), and run the program `flight-manual` in it: one file with the Tcl runtime in it. [Install](docs/install.md) has the steps.
+Install it with `brew install beetlebugorg/tap/flight-manual`, or download the archive of your platform (Linux or macOS, on x86_64 or arm64) from the [release](https://github.com/beetlebugorg/flight-manual/releases/tag/v1.0.0-alpha.8), and run the program `flight-manual` in it: one file with the Tcl runtime in it. [Install](docs/install.md) has the steps.
 
 ## Example
 
@@ -67,7 +67,7 @@ flight-manual version
 
 ## Status
 
-The current version is 1.0.0-alpha.7, an alpha. The [issues](https://github.com/beetlebugorg/flight-manual/issues) and the [milestones](https://github.com/beetlebugorg/flight-manual/milestones) have the roadmap. [PROCESS.md](PROCESS.md) has the work model: one owner, and AI sessions that do the work.
+The current version is 1.0.0-alpha.8, an alpha. The [issues](https://github.com/beetlebugorg/flight-manual/issues) and the [milestones](https://github.com/beetlebugorg/flight-manual/milestones) have the roadmap. [PROCESS.md](PROCESS.md) has the work model: one owner, and AI sessions that do the work.
 
 ## Contributing
 
