@@ -265,9 +265,8 @@ for (const page of pages) {
       const h = document.querySelector(".page-head > h1");
       if (!a) return ${needPdf} && document.querySelector("main h1") && !location.pathname.endsWith("/search/") ? "no link" : "none";
       const r = a.getBoundingClientRect(), t = h.getBoundingClientRect();
-      const phone = innerWidth < 600;
-      const row = phone ? (r.top >= t.bottom - 2 && r.top - t.bottom < 24 && r.height <= 32)
-                        : (r.top < t.bottom && r.bottom > t.top && r.left >= t.right - 1);
+      // At the right of the title on each width, as the style gives it (#207).
+      const row = r.top < t.bottom && r.bottom > t.top && r.left >= t.right - 1 && r.height <= 32;
       const bad = [];
       if (!row) bad.push("not in the title row " + JSON.stringify([r.top, r.bottom, t.top, t.bottom]));
       if (a.textContent.trim() !== "PDF") bad.push("text " + a.textContent.trim());
