@@ -1,3 +1,40 @@
+/* SPDX-License-Identifier: MIT
+
+   The link to its own anchor at the end of a heading with an id (h2 to
+   h4). It is hidden until the pointer is over the heading or the link has
+   the keyboard focus, and it always shows on a screen with no hover. It has
+   a fixed width, so the text does not move. The colors are the variables of
+   the style, with system colors when a style does not have them. */
+
+a.anchor {
+  display: inline-block; width: 1.1em; margin-left: .25em; text-align: center;
+  font-weight: 400; text-decoration: none;
+  color: var(--muted, var(--text-3, GrayText)); opacity: 0;
+}
+:is(h2, h3, h4):hover > a.anchor, a.anchor:focus-visible { opacity: 1; }
+a.anchor:hover, a.anchor:focus-visible { color: var(--link, var(--accent, LinkText)); }
+@media (hover: none) { a.anchor { opacity: 1; } }
+@media print { a.anchor { display: none; } }
+
+/* The link to the PDF of the page, at the right end of the first heading
+   (the class page-head), on the baseline of its first line: a document
+   icon and the word PDF. On a phone it is under the heading, on one
+   line. The colors are the variables of the style, with system colors. */
+
+.page-head { display: flex; align-items: baseline; gap: 1rem; }
+.page-head > h1 { flex: 1; min-width: 0; }
+.page-head-bare { justify-content: flex-end; }
+.page-pdfs { flex: none; display: flex; gap: .9rem; }
+.page-pdf {
+  display: inline-block; white-space: nowrap; font-size: .8rem; line-height: 1;
+  text-decoration: none; color: var(--muted, var(--text-3, GrayText));
+}
+.page-pdf svg { vertical-align: -.3em; margin-right: .35em; }
+.page-pdf:hover, .page-pdf:focus-visible { color: var(--link, var(--accent, LinkText)); }
+.page-pdf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-width: 40rem) { .page-head { display: block; } .page-pdfs { margin: -.4rem 0 .8rem; } }
+@media print { .page-pdfs { display: none; } }
+
 /* SPDX-License-Identifier: MIT */
 /* The style sheet of the built-in style modern, the default: a clean
    page in the fonts of the system, with a top bar that stays in view, a
@@ -192,40 +229,3 @@ main p:has(> img:only-child) { margin: 1.75rem 0; padding: 1rem; text-align: cen
   .docs { display: block; padding: 0; }
   pre, table, .alert { break-inside: avoid; }
 }
-
-/* SPDX-License-Identifier: MIT
-
-   The link to its own anchor at the end of a heading with an id (h2 to
-   h4). It is hidden until the pointer is over the heading or the link has
-   the keyboard focus, and it always shows on a screen with no hover. It has
-   a fixed width, so the text does not move. The colors are the variables of
-   the style, with system colors when a style does not have them. */
-
-a.anchor {
-  display: inline-block; width: 1.1em; margin-left: .25em; text-align: center;
-  font-weight: 400; text-decoration: none;
-  color: var(--muted, var(--text-3, GrayText)); opacity: 0;
-}
-:is(h2, h3, h4):hover > a.anchor, a.anchor:focus-visible { opacity: 1; }
-a.anchor:hover, a.anchor:focus-visible { color: var(--link, var(--accent, LinkText)); }
-@media (hover: none) { a.anchor { opacity: 1; } }
-@media print { a.anchor { display: none; } }
-
-/* The link to the PDF of the page, at the right end of the first heading
-   (the class page-head), on the baseline of its first line: a document
-   icon and the word PDF. On a phone it is under the heading, on one
-   line. The colors are the variables of the style, with system colors. */
-
-.page-head { display: flex; align-items: baseline; gap: 1rem; }
-.page-head > h1 { flex: 1; min-width: 0; }
-.page-head-bare { justify-content: flex-end; }
-.page-pdfs { flex: none; display: flex; gap: .9rem; }
-.page-pdf {
-  display: inline-block; white-space: nowrap; font-size: .8rem; line-height: 1;
-  text-decoration: none; color: var(--muted, var(--text-3, GrayText));
-}
-.page-pdf svg { vertical-align: -.3em; margin-right: .35em; }
-.page-pdf:hover, .page-pdf:focus-visible { color: var(--link, var(--accent, LinkText)); }
-.page-pdf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-@media (max-width: 40rem) { .page-head { display: block; } .page-pdfs { margin: -.4rem 0 .8rem; } }
-@media print { .page-pdfs { display: none; } }
