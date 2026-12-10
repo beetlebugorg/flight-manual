@@ -34,6 +34,7 @@ The paths of the keys `docs`, `assets`, and the pages are relative to the source
 | `pages` | The list of pages (below), or the name of a file that has the list. A value of one word that ends with `.fm` is a file. | each `.md` file of `docs`, in the order of their paths |
 | `style` | The look of the site: the name of a built-in style (`modern`, `manual`, `swiss`, `book`, or `beetlebug`), or a style folder ([Templates](templates.md)). A relative path is relative to the folder of the site file, and can start with `..`. An absolute path stays as it is. The option `-style` of the command line replaces it. | `modern` |
 | `search` | The kind of search. `json` (or `1`) is the search page `search/`, the index `search.json`, and the form of the slot `{{search}}`. `0` turns the search off. ([Search](search.md)) | `json` |
+| `redirects` | The old paths of a site that moved: pairs of an old path of the output and a target. An old path is a folder that ends with `/`, such as `user/old/`, or a file `.html`, such as `docs.html`. A target is a page file of the site, such as `docs/user/new.md`, or a URL. The build writes a page at each old path, or at `index.html` of the folder, that sends the reader to the URL of the target. An old path that is the path of a page or of another file of the site, or a target that is not a page file or a URL, is an error. ([examples/redirects](https://github.com/beetlebugorg/flight-manual/blob/main/examples/redirects/site.fm)) | none |
 | `notfound` | A Markdown file for the text of the page `404.html` at the top of the output, relative to the source folder. The file is not a page of the menu. ([The page not found](#the-page-not-found)) | a heading "Page not found" and a link to the start page |
 | `html` | Raw HTML of a page. `escape` writes it as text. `keep` writes it as HTML, also `<iframe>` and `<script>` (no tag filter of GitHub): use it only when each page comes from a person that you trust, because a `<script>` of a page then runs in the browser of each reader. | `escape` |
 | `repo` | The URL of the repository of the source folder, such as `https://github.com/NAME/REPO`. A link to a file of the source folder that is not part of the site goes to its page in the repository: `REPO/blob/BRANCH/PATH`, or `REPO/tree/BRANCH/PATH` for a folder. With no `repo`, such a link is an error. | none |
@@ -132,6 +133,7 @@ Each key is in a site file of `examples/`, which CI builds with `-strict`:
 | Key | Example |
 |---|---|
 | `format`, `title`, `url`, `description` | each example |
+| `redirects` | [redirects/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/redirects/site.fm) |
 | `notfound` | [basic/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/basic/site.fm) |
 | `lang` | [style/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/style/site.fm) |
 | `docs` | the default `docs`: [plugin/site.fm](https://github.com/beetlebugorg/flight-manual/blob/main/examples/plugin/site.fm) |

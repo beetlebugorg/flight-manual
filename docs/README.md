@@ -33,7 +33,7 @@ Do these pages in order. After them, you have a site on your own machine.
 1. [What Flight Manual is](what-it-is.md): what it makes, and what it does not do.
 2. [Install](install.md): the program for Linux or macOS, from a release.
 3. [A first site](first-site.md): a site file, two pages, and a build.
-4. [Examples](examples.md): seven complete sites, from a README site to a style of its own.
+4. [Examples](examples.md): eight complete sites, from a README site to a site that keeps its old links.
 
 ## Guides
 

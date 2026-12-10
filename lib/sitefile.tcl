@@ -55,6 +55,7 @@ namespace eval fm::sitefile {
         meaning     {}
         search_also {}
         notfound    {}
+        redirects   {}
         links       {}
         license     {}
     }
@@ -154,6 +155,25 @@ proc fm::sitefile::parse {text {where site.fm}} {
         foreach {text to} $v {
             if {[string trim $text] eq "" || [string trim $to] eq "" || [regexp {\s} $to]} {
                 fail $where [dict get $lines links] "a link of links has a text and a page file or a URL with no space: \"$text\" \"$to\""
+            }
+        }
+    }
+    # The redirect pages: pairs of an old path of the output and a page
+    # file or a URL. An old path is a folder that ends with "/" or a
+    # file .html, with no "/" at its start and no "..". The build checks
+    # the page files and the other files of the output.
+    if {[dict exists $site redirects]} {
+        set v [dict get $site redirects]
+        set l [dict get $lines redirects]
+        if {[catch {llength $v} n] || $n % 2} {
+            fail $where $l "redirects is a list of pairs: an old path and a page file or a URL"
+        }
+        foreach {old new} $v {
+            if {![regexp {^[^/\s"<>?#][^\s"<>?#]*(/|\.html?)$} $old] || [regexp {(^|/)\.\.?(/|$)} $old]} {
+                fail $where $l "an old path of redirects is a folder that ends with \"/\" or a file .html, from the top of the site: $old"
+            }
+            if {$new eq "" || [regexp {\s} $new]} {
+                fail $where $l "the target of the old path $old of redirects is a page file or a URL with no space"
             }
         }
     }

@@ -1,0 +1,231 @@
+/* SPDX-License-Identifier: MIT */
+/* The style sheet of the built-in style modern, the default: a clean
+   page in the fonts of the system, with a top bar that stays in view, a
+   menu at the left, and the table of contents at the right. The menu
+   marks the current page with a tint, the table of contents has a rule
+   at its left, and each kind of admonition has its own color.
+
+   The colors are custom properties: one set for the light theme, and one
+   for the dark theme from prefers-color-scheme. tools/contrast.tcl checks
+   each pair of a text color and its background against WCAG 2.2 AA. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --soft: #f6f7f9;
+  --text: #1b1f24;
+  --muted: #555d66;
+  --link: #2d4fc4;
+  --accent: #3355d1;
+  --accent-soft: #e9edfb;
+  --line: #e2e5ea;
+  --line-strong: #c9ced6;
+  --focus: #2d4fc4;
+  --code-bg: #f4f5f8;
+  --code-text: #1b1f24;
+  --tok-c: #5d6672;
+  --tok-s: #0b6b3a;
+  --tok-k: #8a1c7c;
+  --tok-n: #9a4600;
+  --tok-v: #2d4fc4;
+  --tok-p: #6b3fa0;
+  --note-bg: #eef2fd;
+  --note-line: #3355d1;
+  --tip-line: #13804a;
+  --warn-bg: #fdf4e6;
+  --warn-line: #a35200;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --measure: 46rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418;
+    --surface: #171b20;
+    --soft: #181c22;
+    --text: #e7eaee;
+    --muted: #a3acb7;
+    --link: #8fa8ff;
+    --accent: #8fa8ff;
+    --accent-soft: #1f2a4a;
+    --line: #262c34;
+    --line-strong: #3a424d;
+    --focus: #8fa8ff;
+    --code-bg: #181c22;
+    --code-text: #e7eaee;
+    --tok-c: #96a0ab;
+    --tok-s: #7fd49a;
+    --tok-k: #e59ae0;
+    --tok-n: #f0b16a;
+    --tok-v: #8fa8ff;
+    --tok-p: #c3a6f0;
+    --note-bg: #172035;
+    --note-line: #8fa8ff;
+    --tip-line: #6fcf97;
+    --warn-bg: #2c2112;
+    --warn-line: #f0b16a;
+  }
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; }
+body { margin: 0; font: 16px/1.65 var(--sans); color: var(--text); background: var(--bg); }
+a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.skip { position: absolute; left: -10000px; top: 0; }
+.skip:focus { left: 1rem; top: .5rem; background: var(--bg); color: var(--link); padding: .5rem .75rem; z-index: 30; border-radius: 6px; }
+
+/* The top bar stays at the top, with a blur of the page under it. */
+.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .7rem 1.5rem; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+input[type="search"], button { font: inherit; color: var(--text); background: var(--soft); border: 1px solid var(--line-strong); border-radius: 8px; padding: .4rem .75rem; }
+button { cursor: pointer; }
+input[type="search"]:focus-visible, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+input[type="search"]::placeholder { color: var(--muted); opacity: 1; }
+.search input { width: 16rem; max-width: 50vw; }
+.search-page { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.search-page label { flex-basis: 100%; font-weight: 700; }
+.search-page input { flex: 1; min-width: 12rem; }
+#search-results { padding-left: 1.25rem; }
+#search-results li { margin-bottom: 1rem; }
+#search-results p { margin: .15rem 0 0; color: var(--muted); }
+.logo { font-weight: 700; font-size: 1.1rem; letter-spacing: -.01em; text-decoration: none; color: var(--text); }
+.logo:has(.mark) { display: inline-flex; align-items: center; }
+.logo .mark { flex: none; width: 26px; height: 26px; margin-right: .55rem; }
+
+/* The search field is in the center of the page, with the same width and
+   height on each site that Flight Manual builds: 440 px wide (less on a
+   screen under 1200 px), 36 px high, and 12 px from the top of the page.
+   The bar has three columns, and the two side columns have the same
+   width, so the name of the site does not move the field. The name clips
+   a long text, and its line is higher than the font, so the clip keeps
+   the descenders. */
+/* Each page keeps the place of the scroll bar, so a page with no scroll
+   bar has the same center as a long page, and the field does not move. */
+html { scrollbar-gutter: stable; }
+:root { --fm-search-w: clamp(200px, 100vw - 760px, 440px); }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) var(--fm-search-w) minmax(0, 1fr); align-items: center; column-gap: 1rem; height: 61px; padding: 0 1.5rem; }
+.top > .logo { grid-column: 1; justify-self: start; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; line-height: 1.4; }
+.top > form.search { grid-column: 2; width: 100%; min-width: 0; max-width: none; margin: 0; }
+.top > form.search input { box-sizing: border-box; width: 100%; max-width: none; height: 36px; }
+/* The GitHub mark (the slot {{repo}}) at the right of the bar. */
+.top > .repo { grid-column: 3; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: var(--text); }
+.top > .repo:hover { color: var(--link); }
+.top > .repo:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+@media (max-width: 48rem) {
+  .top { display: flex; height: auto; padding: .6rem 1rem; }
+  .top > form.search { width: auto; }
+  .top > form.search input { width: 16rem; max-width: 50vw; height: auto; }
+}
+
+.docs { display: grid; grid-template-columns: 15rem minmax(0, 1fr) 13rem; gap: 2.5rem; max-width: 84rem; margin: 0 auto; padding: 2rem 1.5rem 3rem; }
+.menu { font-size: .93rem; align-self: start; position: sticky; top: 4.5rem; max-height: calc(100vh - 5.5rem); overflow-y: auto; padding-right: .25rem; }
+.menu ul { list-style: none; margin: 0 0 .5rem; padding: 0; }
+.menu li a { display: block; padding: .28rem .65rem; color: var(--muted); text-decoration: none; border-radius: 6px; }
+.menu li a:hover { color: var(--text); background: var(--soft); }
+.menu a[aria-current] { font-weight: 600; color: var(--link); background: var(--accent-soft); }
+.menu details { margin-bottom: .6rem; }
+.menu summary { cursor: pointer; padding: .25rem .2rem; font-weight: 650; font-size: .82rem; letter-spacing: .04em; text-transform: uppercase; color: var(--text); }
+.menu .part { margin: .6rem 0 .15rem .65rem; font-size: .78rem; font-weight: 600; color: var(--muted); }
+
+main { min-width: 0; max-width: var(--measure); }
+main h1 { margin: 0 0 1.25rem; font-size: clamp(1.9rem, 4vw, 2.5rem); line-height: 1.15; letter-spacing: -.025em; }
+main h2 { margin: 2.6rem 0 .8rem; padding-top: 1.2rem; font-size: 1.45rem; line-height: 1.25; letter-spacing: -.015em; border-top: 1px solid var(--line); }
+main h3 { margin: 2rem 0 .5rem; font-size: 1.15rem; line-height: 1.3; }
+main h4 { margin: 1.5rem 0 .4rem; font-size: 1rem; }
+main li + li { margin-top: .25rem; }
+main li::marker { color: var(--muted); }
+
+.toc { font-size: .87rem; position: sticky; top: 4.5rem; align-self: start; max-height: calc(100vh - 5.5rem); overflow-y: auto; }
+.toc-title { margin: 0 0 .5rem; font-weight: 650; font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.toc ul { list-style: none; margin: 0; padding: 0 0 0 .8rem; border-left: 1px solid var(--line); }
+.toc ul ul { border-left: 0; padding-left: .8rem; }
+.toc a { display: block; padding: .18rem 0; color: var(--muted); text-decoration: none; }
+.toc a:hover { color: var(--link); }
+
+pre { overflow-x: auto; margin: 1rem 0 1.4rem; padding: .9rem 1.1rem; background: var(--code-bg); color: var(--code-text); border: 1px solid var(--line); border-radius: 10px; line-height: 1.5; }
+code { font-family: var(--mono); font-size: .88em; }
+
+/* The caption of a code block with a title: a small tab on the block. */
+.code-label { display: table; margin: 1rem 0 0; padding: .15rem .7rem; color: var(--muted); background: var(--code-bg); border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; font-family: var(--mono); font-size: .8rem; line-height: 1.4; }
+.code-label + pre { margin-top: 0; border-top-left-radius: 0; }
+:not(pre) > code { background: var(--code-bg); padding: .12em .35em; border: 1px solid var(--line); border-radius: 5px; }
+.tok-c { color: var(--tok-c); font-style: italic; }
+.tok-s { color: var(--tok-s); }
+.tok-k { color: var(--tok-k); }
+.tok-n { color: var(--tok-n); }
+.tok-v { color: var(--tok-v); }
+.tok-p { color: var(--tok-p); }
+
+.table { overflow-x: auto; margin: 1.25rem 0; border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+th, td { padding: .5rem .8rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+tbody tr:last-child td { border-bottom: 0; }
+th { background: var(--soft); font-weight: 650; }
+td code { white-space: nowrap; }
+th[align="center"], td[align="center"] { text-align: center; }
+th[align="right"], td[align="right"] { text-align: right; font-variant-numeric: tabular-nums; }
+
+blockquote { margin: 1.25rem 0; padding: .25rem 1rem; color: var(--text); border-left: 3px solid var(--line-strong); }
+.alert { padding: .75rem 1rem .25rem; background: var(--note-bg); border: 1px solid color-mix(in srgb, var(--note-line) 30%, transparent); border-left: 4px solid var(--note-line); border-radius: 8px; }
+.alert.tip { border-color: color-mix(in srgb, var(--tip-line) 30%, transparent); border-left-color: var(--tip-line); }
+.alert.warning, .alert.caution, .alert.important { background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn-line) 30%, transparent); border-left-color: var(--warn-line); }
+.alert-title { font-weight: 700; margin: 0 0 .25rem; }
+.alert p { margin: 0 0 .6rem; }
+img { max-width: 100%; height: auto; }
+main p:has(> img:only-child) { margin: 1.75rem 0; padding: 1rem; text-align: center; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; }
+
+.pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3rem; }
+.pager a { flex: 0 1 48%; padding: .75rem 1rem; text-decoration: none; font-weight: 600; border: 1px solid var(--line); border-radius: 10px; }
+.pager a:hover { border-color: var(--accent); background: var(--accent-soft); }
+.pager span { display: block; font-size: .82rem; font-weight: 400; color: var(--muted); }
+.pager .next { margin-left: auto; text-align: right; }
+@media (max-width: 64rem) { .docs { grid-template-columns: 14rem minmax(0, 1fr); } .toc { display: none; } }
+@media (max-width: 48rem) {
+  .docs { display: block; padding: 1rem; }
+  .menu { position: static; max-height: none; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+  .top { padding: .6rem 1rem; }
+}
+
+@media print {
+  .top, .menu, .toc, .pager, .page-pdfs { display: none; }
+  .docs { display: block; padding: 0; }
+  pre, table, .alert { break-inside: avoid; }
+}
+
+/* SPDX-License-Identifier: MIT
+
+   The link to its own anchor at the end of a heading with an id (h2 to
+   h4). It is hidden until the pointer is over the heading or the link has
+   the keyboard focus, and it always shows on a screen with no hover. It has
+   a fixed width, so the text does not move. The colors are the variables of
+   the style, with system colors when a style does not have them. */
+
+a.anchor {
+  display: inline-block; width: 1.1em; margin-left: .25em; text-align: center;
+  font-weight: 400; text-decoration: none;
+  color: var(--muted, var(--text-3, GrayText)); opacity: 0;
+}
+:is(h2, h3, h4):hover > a.anchor, a.anchor:focus-visible { opacity: 1; }
+a.anchor:hover, a.anchor:focus-visible { color: var(--link, var(--accent, LinkText)); }
+@media (hover: none) { a.anchor { opacity: 1; } }
+@media print { a.anchor { display: none; } }
+
+/* The link to the PDF of the page, at the right end of the first heading
+   (the class page-head), on the baseline of its first line: a document
+   icon and the word PDF. On a phone it is under the heading, on one
+   line. The colors are the variables of the style, with system colors. */
+
+.page-head { display: flex; align-items: baseline; gap: 1rem; }
+.page-head > h1 { flex: 1; min-width: 0; }
+.page-head-bare { justify-content: flex-end; }
+.page-pdfs { flex: none; display: flex; gap: .9rem; }
+.page-pdf {
+  display: inline-block; white-space: nowrap; font-size: .8rem; line-height: 1;
+  text-decoration: none; color: var(--muted, var(--text-3, GrayText));
+}
+.page-pdf svg { vertical-align: -.3em; margin-right: .35em; }
+.page-pdf:hover, .page-pdf:focus-visible { color: var(--link, var(--accent, LinkText)); }
+.page-pdf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-width: 40rem) { .page-head { display: block; } .page-pdfs { margin: -.4rem 0 .8rem; } }
+@media print { .page-pdfs { display: none; } }

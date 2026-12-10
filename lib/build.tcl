@@ -675,6 +675,39 @@ proc fm::build::repolink {repo} {
     return "<a class=\"repo\" href=\"[esc [string trimright $repo /]]\" aria-label=\"GitHub\" title=\"The source on GitHub\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z\"/></svg></a>"
 }
 
+# The redirect pages of the key redirects: a list of the output file of
+# each old path and its HTML. The page sends the reader to the URL of the
+# new page with a refresh, has it as its canonical URL, and has a link to
+# it. An old path that is the path of a page or another file of the
+# output, or a target that is not a page file or a URL, is a fault. The
+# pages are not in the search, the sitemap, or llms.txt.
+proc fm::build::redirects {site where} {
+    variable st
+    set url [dict get $site url]
+    set lang [esc [dict get $site lang]]
+    set out {}
+    foreach {old new} [dict get $site redirects] {
+        set file [fm::url::outfile $old]
+        if {[dict exists $st outputs $file]} {
+            set what [dict get $st outputs $file]
+            fault "$where: the old path $old of redirects goes to $file, a file of the site too ([expr {$what eq "redirect" ? "another redirect" : $what}])"
+            continue
+        }
+        if {[fm::url::external $new]} {
+            set to $new
+        } elseif {[dict exists $st srcs $new]} {
+            set to $url[dict get $st srcs $new]
+        } else {
+            fault "$where: the target $new of the old path $old of redirects is not a page file of the site or a URL"
+            continue
+        }
+        dict set st outputs $file redirect
+        set to [esc $to]
+        lappend out $file "<!doctype html>\n<html lang=\"$lang\"><head><meta charset=\"utf-8\">\n<title>The page moved</title>\n<meta http-equiv=\"refresh\" content=\"0; url=$to\">\n<link rel=\"canonical\" href=\"$to\">\n<meta name=\"robots\" content=\"noindex\">\n</head><body>\n<p>The page moved to <a href=\"$to\">$to</a>.</p>\n</body></html>\n"
+    }
+    return $out
+}
+
 # The links of the key links: a list of the text, the kind (page or
 # url), and the page path or the URL of each. A page file that is not a
 # page of the site is a fault.
@@ -1237,6 +1270,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         if {[dict exists $st outputs $name]} { fault "$where: two files go to $name: the build and [dict get $st outputs $name]" }
         dict set st outputs $name build
     }
+    set redirects [redirects $site $where]
     set more {}
     if {[catch {fm::plugin::call files} files]} {
         fault $files
@@ -1476,7 +1510,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     }
     # A style with no style sheet at its top has the rules in a file of its own.
     if {![llength $styled]} { lappend write assets/anchor.css $anchor }
-    lappend write {*}$more
+    lappend write {*}$redirects {*}$more
 
     set warnings [lsort -unique [dict get $st warnings]]
     set errors [dict get $st errors]
