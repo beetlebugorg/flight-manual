@@ -464,6 +464,15 @@ proc fm::panel::fill {i r} {
     dom text $post $c
     hide $m [expr {$b eq ""}]
     hide $l [expr {"$a$b$c" eq ""}]
+    # The spans of the row have no space between them, so a screen reader
+    # gets the name of the row with commas: "text, Command, text PATHNAME".
+    set name [dict get $r title]
+    if {!$more} {
+        set kind [kindLabel $r]
+        if {$kind ne ""} { append name ", $kind" }
+        if {"$a$b$c" ne ""} { append name ", [string trim $a$b$c]" }
+    }
+    dom attr $o aria-label $name
     return $o
 }
 
