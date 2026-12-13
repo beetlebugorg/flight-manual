@@ -178,7 +178,7 @@ table { border-collapse: collapse; width: 100%; font-size: .88rem; line-height: 
 th, td { padding: .45rem .7rem .45rem 0; text-align: left; vertical-align: top; }
 th { font-weight: 600; border-bottom: 1px solid var(--text); }
 tbody tr + tr td { border-top: 1px solid var(--line); }
-td code { white-space: nowrap; }
+td code { white-space: pre-wrap; overflow-wrap: break-word; }
 th[align="center"], td[align="center"] { text-align: center; }
 th[align="right"], td[align="right"] { text-align: right; }
 

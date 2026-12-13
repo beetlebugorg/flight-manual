@@ -199,7 +199,7 @@ table { border-collapse: collapse; width: 100%; font-size: .93rem; }
 th, td { padding: .5rem .8rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
 tbody tr:last-child td { border-bottom: 0; }
 th { background: var(--soft); font-weight: 650; }
-td code { white-space: nowrap; }
+td code { white-space: pre-wrap; overflow-wrap: break-word; }
 th[align="center"], td[align="center"] { text-align: center; }
 th[align="right"], td[align="right"] { text-align: right; font-variant-numeric: tabular-nums; }
 

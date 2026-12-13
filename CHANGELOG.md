@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- A long code span in a table cell wraps at its spaces. Before, the table grew wider than the page (#225).
+
 ## v1.0.0-alpha.8 (2026-12-09)
 
 - A second Escape in the empty field of the panel gives the focus back to the element that had it before, as the docs say. It gave the error `can't read "field"` and kept the focus in the field. `tests/browser.mjs` checks it.
