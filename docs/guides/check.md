@@ -52,7 +52,7 @@ flight-manual: docs/index.md:5: the heading h3 "Deep" skips a level after h1
 
 ## Check the shared files of a repository
 
-Each repository of the projects keeps the shared file set of `templates/repo/` of Flight Manual: WRITING.md, CONTRIBUTING.md, DISCUSSIONS.md, SECURITY.md, CHANGELOG.md, README.md, the discussion forms, and the issue config. `tools/repo-check.tcl` compares a repository with that set:
+Each repository of the projects keeps the shared file set of `templates/repo/` of Flight Manual: WRITING.md, CONTRIBUTING.md, ISSUES.md, SECURITY.md, CHANGELOG.md, README.md, the issue forms, and the issue config. `tools/repo-check.tcl` compares a repository with that set:
 
 - Each file of the set is in the repository.
 - The text between the lines `shared: start` and `shared: end` is the text of the set. `{NAME}`, `{REPO}`, and `{LICENSE}` of the set match the name, the repository, and the license of the project, the same in each file.

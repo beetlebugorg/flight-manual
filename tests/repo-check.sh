@@ -20,8 +20,8 @@ else
     cat "$tmp/out"
     fail=1
 fi
-sed 's/Give each discussion one topic./Give each discussion two topics./' "$tmp/r/DISCUSSIONS.md" > "$tmp/d"
-mv "$tmp/d" "$tmp/r/DISCUSSIONS.md"
+sed 's/Give each issue one topic./Give each issue two topics./' "$tmp/r/ISSUES.md" > "$tmp/d"
+mv "$tmp/d" "$tmp/r/ISSUES.md"
 rm "$tmp/r/SECURITY.md"
 printf '\n## 1.0 (today)\n' >> "$tmp/r/CHANGELOG.md"
 check "$tmp/r" > "$tmp/out"

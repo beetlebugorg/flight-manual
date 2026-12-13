@@ -5,7 +5,7 @@ What {NAME} can reach, its limits, and what is in scope go here, above the share
 <!-- shared: start -->
 ## Report a vulnerability
 
-Send a private report through the GitHub **Security** tab of [{REPO}](https://github.com/{REPO}/security/advisories/new). Do not file a public issue, start a public Discussion, or open a pull request for it.
+Send a private report through the GitHub **Security** tab of [{REPO}](https://github.com/{REPO}/security/advisories/new). Do not file a public issue or open a pull request for it.
 
 You can also write to [opensource@beetlebug.org](mailto:opensource@beetlebug.org). Put "security" in the subject.
 

@@ -10,13 +10,13 @@ The settings of each repository of the projects. The check of the repository rea
 | Rebase merges | on | `rebaseMergeAllowed: true` |
 | Delete the branch on merge | on | `deleteBranchOnMerge: true` |
 | Wiki | off | `hasWikiEnabled: false` |
-| Discussions | on | `hasDiscussionsEnabled: true` |
+| Discussions | off | `hasDiscussionsEnabled: false` |
 | Description | `NAME: what it is.` and then the facts, such as `Flight Manual: a documentation site from a folder of Markdown. Fast builds, search with no server.` | `description` |
 | Homepage | the docs site, with `https://` | `homepageUrl` |
 
 One command sets the first six:
 
 ```sh
-gh repo edit {REPO} --enable-merge-commit=false --enable-squash-merge=false --enable-rebase-merge --delete-branch-on-merge --enable-wiki=false --enable-discussions
+gh repo edit {REPO} --enable-merge-commit=false --enable-squash-merge=false --enable-rebase-merge --delete-branch-on-merge --enable-wiki=false --enable-discussions=false
 ```
 <!-- shared: end -->

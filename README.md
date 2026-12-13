@@ -71,7 +71,7 @@ The current version is 1.0.0-alpha.8, an alpha. The [issues](https://github.com/
 
 ## Contributing
 
-A contribution to Flight Manual starts in a [Discussion](https://github.com/beetlebugorg/flight-manual/discussions). [CONTRIBUTING.md](CONTRIBUTING.md) has the steps, and [DISCUSSIONS.md](DISCUSSIONS.md) has the facts that each kind of discussion must give.
+A contribution to Flight Manual starts with an [issue](https://github.com/beetlebugorg/flight-manual/issues/new/choose) of a form. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps, and [ISSUES.md](ISSUES.md) has the facts that each form must give.
 
 To work on Flight Manual, put the ztcl of `.github/actions/setup-ztcl/action.yml` on the PATH, as CI does:
 
@@ -87,7 +87,7 @@ build/flight-manual build -strict _site   # the docs site of this repository
 
 ## Contact
 
-Start a [Discussion](https://github.com/beetlebugorg/flight-manual/discussions) for a bug or a request. Report a security problem in private, as [SECURITY.md](SECURITY.md) says.
+Open an [issue](https://github.com/beetlebugorg/flight-manual/issues/new/choose) for a bug, a request, or a question. Report a security problem in private, as [SECURITY.md](SECURITY.md) says.
 
 ## License
 

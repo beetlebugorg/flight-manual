@@ -2,7 +2,7 @@
 
 Flight Manual makes a docs site from Markdown (and later a PDF book). It is a ztcl project: `ztcl.project` names its main script, its files, its capabilities, and its tests. It reads Markdown with `ztcl::markdown`.
 
-Read [WRITING.md](WRITING.md) before you write code comments, commits, or PRs. Read [PROCESS.md](PROCESS.md) for the work model. Read the design, [docs/dev/markdown.md of ztcl](https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/markdown.md), before you change the program. An agent that reports a bug or asks for a feature in a GitHub Discussion follows [DISCUSSIONS.md](DISCUSSIONS.md).
+Read [WRITING.md](WRITING.md) before you write code comments, commits, or PRs. Read [PROCESS.md](PROCESS.md) for the work model. Read the design, [docs/dev/markdown.md of ztcl](https://github.com/beetlebugorg/ztcl/blob/main/docs/dev/markdown.md), before you change the program. An agent that reports a bug or asks for a feature opens an issue with a form and follows [ISSUES.md](ISSUES.md). An issue from anyone other than the owner is a request: no work starts from it without the approval of the owner.
 
 ## Commands
 

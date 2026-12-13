@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- `templates/repo/` takes issues with forms in place of Discussions: ISSUES.md (was DISCUSSIONS.md) and the forms Bug, Idea, and Question in `.github/ISSUE_TEMPLATE/`. `settings.md` turns Discussions off.
+
 ### Fixed
 
 - A long code span in a table cell wraps at its spaces. Before, the table grew wider than the page (#225).

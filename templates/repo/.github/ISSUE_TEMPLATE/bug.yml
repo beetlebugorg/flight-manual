@@ -1,10 +1,13 @@
-title: "[Bug] "
+# The fields of a bug of ISSUES.md. Work starts only with the approval of the owner.
+name: Bug
+description: A fault that {NAME} shows, with the facts to see it again.
+labels: [bug, needs-triage]
 body:
 # shared: start
   - type: markdown
     attributes:
       value: |
-        A discussion is a request, not a task: the owner approves each change before the work. Read [DISCUSSIONS.md](https://github.com/{REPO}/blob/main/DISCUSSIONS.md) first. Report a security problem in private, as SECURITY.md says, not here. Paste text as text, and leave out private data and secrets.
+        Give one bug. Search the issues first. The owner approves each change before the work. The format is in [ISSUES.md](https://github.com/{REPO}/blob/main/ISSUES.md). Report a security problem in private, as SECURITY.md says, not here. Paste text as text, and leave out private data and secrets.
   - type: input
     id: version
     attributes:
