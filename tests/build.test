@@ -780,6 +780,21 @@ test build-glyph-2 {a glyph of two words is an error} -body {
     fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nglyph {a b}"
 } -result {error: site.fm:4: glyph is one word of at most 6 characters, such as tcl}
 
+test build-siblings-1 {the style beetlebug shows the links of the key siblings before the GitHub mark, and a site with none has no link} -body {
+    fake::site [dict merge [beetlebug] { docs/index.md "# Pad\n" }]
+    set html [fake::out [fake::build "$site\nsiblings {ztk https://beetlebug.org/ztk/ {Hangar Floor} https://h.f/}"] index.html]
+    regexp {<div class="bb-end">(<a class="bb-sib"[^<]*</a>)*} $html with
+    set html [fake::out [fake::build $site] index.html]
+    list $with [regexp {<div class="bb-end"><a class="repo"} $html]
+} -setup {
+    set site "format 1\ntitle Pad\nurl https://a.b/pad/\nstyle beetlebug\nrepo https://github.com/a/pad"
+} -result {{<div class="bb-end"><a class="bb-sib" href="https://beetlebug.org/ztk/">ztk</a><a class="bb-sib" href="https://h.f/">Hangar Floor</a>} 1}
+
+test build-siblings-2 {a target of siblings that is not a URL is an error} -body {
+    fake::site { docs/index.md "# Pad\n" }
+    fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nsiblings {ztk docs/index.md}"
+} -result {error: site.fm:4: a link of siblings has a text and a URL with no space: "ztk" "docs/index.md"}
+
 test build-links-3 {a target of links that is not a page of the site is an error} -body {
     fake::site { docs/index.md "# Pad\n" docs/notes.txt "notes" }
     fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nlinks {Notes docs/notes.txt}"

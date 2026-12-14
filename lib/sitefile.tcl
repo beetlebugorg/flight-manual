@@ -59,6 +59,7 @@ namespace eval fm::sitefile {
         links       {}
         license     {}
         glyph       {}
+        siblings    {}
     }
 }
 
@@ -164,6 +165,19 @@ proc fm::sitefile::parse {text {where site.fm}} {
         set v [dict get $site glyph]
         if {[catch {llength $v} n] || $n != 1 || [string length $v] > 6} {
             fail $where [dict get $lines glyph] "glyph is one word of at most 6 characters, such as tcl"
+        }
+    }
+    # The links to the sibling sites of the top bar: pairs of a text and
+    # a URL.
+    if {[dict exists $site siblings]} {
+        set v [dict get $site siblings]
+        if {[catch {llength $v} n] || $n % 2} {
+            fail $where [dict get $lines siblings] "siblings is a list of pairs: a text and a URL"
+        }
+        foreach {text to} $v {
+            if {[string trim $text] eq "" || ![regexp {^https?://\S+$} $to]} {
+                fail $where [dict get $lines siblings] "a link of siblings has a text and a URL with no space: \"$text\" \"$to\""
+            }
         }
     }
     # The redirect pages: pairs of an old path of the output and a page

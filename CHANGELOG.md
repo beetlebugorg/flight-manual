@@ -5,6 +5,7 @@
 ### Added
 
 - The site key `glyph` and the slot `{{glyph}}`: the style `beetlebug` shows the glyph of the brand, such as `tcl`, in a box before the title in the top bar (#208).
+- The site key `siblings` and the slot `{{siblings}}`: the style `beetlebug` shows a link to each sibling site, such as `ztk`, before the GitHub mark in the top bar (#209).
 
 ### Changed
 

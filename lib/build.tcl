@@ -834,8 +834,12 @@ proc fm::build::document {site tpl p nav pager script} {
     if {$license ne ""} { set license " · [esc $license]" }
     set glyph [dict get $site glyph]
     if {$glyph ne ""} { set glyph "<span class=\"bb-glyph\" aria-hidden=\"true\">[esc $glyph]</span>" }
+    set siblings ""
+    foreach {text to} [dict get $site siblings] {
+        append siblings "<a class=\"bb-sib\" href=\"[esc $to]\">[esc $text]</a>"
+    }
     set slots [dict create \
-        links [linkshtml $p $page $root] license $license glyph $glyph \
+        links [linkshtml $p $page $root] license $license glyph $glyph siblings $siblings \
         repo [repolink [dict get $site repo]] bookpdf $bookpdf site [esc $stitle] title [esc $title] root $root lang $lang \
         url [esc $url$page] nav $nav content [dict get $p body] \
         toc [dict get $p toc] pager $pager search $search logo $logo]

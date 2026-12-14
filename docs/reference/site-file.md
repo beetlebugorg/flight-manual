@@ -41,6 +41,7 @@ The paths of the keys `docs`, `assets`, and the pages are relative to the source
 | `links` | The links of the top bar and the footer of a style with the slot `{{links}}`, such as `beetlebug`: pairs of a text and a target. A target is a page file of the site, such as `docs/install.md`, or a URL. A page file that is not a page of the site is an error. | none |
 | `license` | The name of the license of the site, such as `BSD-2-Clause`, for the slot `{{license}}`. The style `beetlebug` shows it in the footer after the title. | none |
 | `glyph` | The glyph of the brand, one word of at most 6 characters such as `tcl`, for the slot `{{glyph}}`. The style `beetlebug` shows it in a box before the title in the top bar. | none |
+| `siblings` | The links to sibling sites in the top bar of a style with the slot `{{siblings}}`, such as `beetlebug`: pairs of a text and a URL, such as `siblings {ztk https://beetlebug.org/ztk/}`. | none |
 | `branch` | The branch of the links of `repo`. | `main` |
 | `summary` | The summary of the site for `llms.txt` and `llms-full.txt`. With no summary, the build does not write them. | none |
 | `logo` | A file `.svg` or `.png` of the site: the logo. The build copies it to `assets/`, and the slot `{{logo}}` of the built-in styles shows it at 26 px before the name of the site. | none |
