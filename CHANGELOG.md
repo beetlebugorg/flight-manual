@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- With VoiceOver, the search field keeps the focus while the user types: the first result is marked, but it is not the active option until a key of the list. A screen reader hears the count of results, the first title, and the keys of the search (#226).
 - A long code span in a table cell wraps at its spaces. Before, the table grew wider than the page (#225).
 
 ## v1.0.0-alpha.8 (2026-12-09)

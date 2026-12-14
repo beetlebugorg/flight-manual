@@ -76,6 +76,9 @@ namespace eval fm::panel {
     variable shown {}
     variable starts {}
     variable sel -1
+    # 1 while the selected result is only marked, not active for a screen
+    # reader: the field has no aria-activedescendant (see select).
+    variable quiet 0
     variable limit 12
     variable field ""
     variable query ""
@@ -340,7 +343,16 @@ proc fm::panel::setup {} {
             aria-autocomplete list autocomplete off spellcheck false} {
         dom attr $field $k $v
     }
-    set status [el status p {id fm-status class fm-status role status}]
+    # The count of results shows in fm-status. A screen reader hears the
+    # line of fm-said in its place: the count, the first result, and the
+    # keys, in words that a voice reads well ("slash", not "/").
+    set status [el status p {id fm-status class fm-status aria-hidden true}]
+    set said [el said p {id fm-said class visually-hidden role status}]
+    # The keys of the search, read with the field.
+    set help [el help span {id fm-help class visually-hidden}]
+    dom text $help "Type to search. Down arrow moves through the results, and Enter opens one. From any page, press slash, or Command K, to come back to this field."
+    dom attr $field aria-describedby fm-help
+    dom attr $field aria-keyshortcuts "/ Control+K Meta+K"
     set panel [el panel div {id fm-panel class "fm-panel fm-hidden"}]
     set cols [el cols div {class fm-cols}]
     set list [el list div {id fm-list role listbox aria-label "Search results"}]
@@ -363,6 +375,8 @@ proc fm::panel::setup {} {
     dom append $panel $hint
     set form [formOf $field]
     dom append $form $status
+    dom append $form $said
+    dom append $form $help
     dom append $form $panel
     dom on $field input {fm::panel::typed %value}
     dom on $field keydown {fm::panel::fieldKey %key %mods} -prevent $keys
@@ -610,12 +624,14 @@ proc fm::panel::show {q} {
         dom text [dict get $el status] [expr {$empty ? "" : $n == 0 ? "No results for “$t”" : $n == 1 ? "1 result for “$t”" : "$n results for “$t”"}][expr {$empty ? "" : [searched]}]
         # On a narrow screen the first result is not open: the list stays
         # short, and a tap opens a result.
-        if {$oi && !$narrow} { select 0 }
+        say $empty $t
+        if {$oi && !$narrow} { select 0 1 0 }
         return
     }
     dom text [dict get $el status] [expr {$empty ? "" : $oi == 0 ? "No results" : $oi == 1 ? "1 result" : "$oi results"}][expr {$empty ? "" : [searched]}]
+    say $empty $t
     expand [expr {!$empty}]
-    if {$oi} { select 0 }
+    if {$oi} { select 0 1 0 }
 }
 
 # A query that reads as a question: it starts with how, what, why, can,
@@ -774,14 +790,20 @@ proc fm::panel::isOpen {} {
 }
 
 # Selects the result I, or none with -1. The pane follows after a pause.
-proc fm::panel::select {i {scroll 1}} {
+# With ACTIVE 0 the result is only marked: the field gets no
+# aria-activedescendant, so a screen reader stays in the field while the
+# user types. The results of a new query come that way; a key of the
+# list (Down, Up, Home, End) makes the selected result active.
+proc fm::panel::select {i {scroll 1} {active 1}} {
     variable el
     variable sel
     variable field
     variable scrub
-    if {$i == $sel} { return }
+    variable quiet
+    if {$i == $sel && $quiet == !$active} { return }
     if {$sel >= 0 && [dict exists $el o$sel]} { dom attr [dict get $el o$sel] aria-selected false }
     set sel $i
+    set quiet [expr {!$active}]
     clear
     if {$i < 0} {
         dom attr $field aria-activedescendant ""
@@ -789,7 +811,7 @@ proc fm::panel::select {i {scroll 1}} {
     }
     set o [dict get $el o$i]
     dom attr $o aria-selected true
-    dom attr $field aria-activedescendant fm-o$i
+    dom attr $field aria-activedescendant [expr {$active ? "fm-o$i" : ""}]
     if {$scroll} {
         # The first result of a group shows the label of the group too.
         variable starts
@@ -2068,6 +2090,10 @@ proc fm::panel::searchPage {query} {
             aria-autocomplete list autocomplete off spellcheck false} {
         dom attr $field $k $v
     }
+    set help [el help span {id fm-help class visually-hidden}]
+    dom text $help "Type to search. Down arrow moves through the results, and Enter opens one."
+    dom append $box $help
+    dom attr $field aria-describedby fm-help
     # Tab, Home, and End keep their action in the field of the page.
     dom on $field input {fm::panel::typed %value}
     dom on $field keydown {fm::panel::fieldKey %key %mods} -prevent [concat $keys PageDown PageUp]
@@ -2083,3 +2109,36 @@ proc fm::panel::searchPage {query} {
 
 fm::panel::preview filter fm::panel::filterPreview
 fm::panel::enter filter fm::panel::pillOf
+
+# The line that a screen reader hears for the results of the query T
+# (fm-said, a polite live region): the count, the title of the first
+# result, and the key that opens it. A suggestion of "Did you mean" is
+# said when no page has the words. The words suit a voice: no symbols,
+# and the title comes before the keys, so a user who knows the next step
+# can stop the voice early.
+proc fm::panel::say {empty t} {
+    variable el
+    variable shown
+    # The search page has its own live region (#search-status).
+    if {![dict exists $el said]} return
+    if {$empty} { dom text [dict get $el said] ""; return }
+    set real {}
+    set mean {}
+    foreach r $shown {
+        set g [dict get $r group]
+        if {$g eq "Did you mean"} { if {[dict exists $r title]} { lappend mean [dict get $r title] }; continue }
+        if {$g eq "Filters"} continue
+        if {[dict exists $r title]} { lappend real [dict get $r title] }
+    }
+    set n [llength $real]
+    if {$n == 0} {
+        set line "No results for $t."
+        if {[llength $mean]} { append line " Did you mean [lindex $mean 0]?" }
+        append line " Press Enter to search all the pages."
+    } elseif {$n == 1} {
+        set line "One result: [lindex $real 0]. Press Enter to open it."
+    } else {
+        set line "$n results. The first is [lindex $real 0]. Press Enter to open it, or Down arrow for the next one."
+    }
+    dom text [dict get $el said] $line
+}

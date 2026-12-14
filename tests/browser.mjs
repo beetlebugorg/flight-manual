@@ -539,6 +539,13 @@ if (panel) {
     await send("Input.insertText", { text: many });
     await until(`${shown}.length > 1`);
     const second = await js(`${shown}[1] && ${shown}[1].href`);
+    // A screen reader stays in the field while the user types: the first
+    // result is marked, but the field names no active result, and the
+    // live region says the count and the first title.
+    const [act, said, desc] = await js(`(() => { const f = document.getElementById("site-q"); return [f.getAttribute("aria-activedescendant"), document.getElementById("fm-said").textContent, f.getAttribute("aria-describedby")]; })()`);
+    check(`panel ${v.name}: typing makes no result active for a screen reader`, act === "", String(act));
+    check(`panel ${v.name}: the live region says the count and the first result`, /^\d+ results\. The first is .+\. Press Enter to open it/.test(said), said);
+    check(`panel ${v.name}: the field is described by the keys of the search`, desc === "fm-help", String(desc));
     await key("ArrowDown", "ArrowDown", 40);
     const sel = await until(`document.getElementById("site-q").getAttribute("aria-activedescendant") === ${shown}[1].id && ${shown}[1].getAttribute("aria-selected") === "true"`);
     check(`panel ${v.name}: Down selects the second result`, sel === true, String(sel));
