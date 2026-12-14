@@ -764,6 +764,22 @@ test build-links-2 {with no key links and no key license, the slots are empty} -
     list [regexp {<nav class="bb-links" aria-label="Site"></nav>} $html] [regexp {<span>Pad</span><span class="right"><a href="">Home</a></span>} $html]
 } -result {1 1}
 
+test build-glyph-1 {the style beetlebug shows the key glyph before the title in the top bar, and a site with no glyph has no box} -body {
+    fake::site [dict merge [beetlebug] { docs/index.md "# Pad\n" }]
+    set html [fake::out [fake::build "$site\nglyph tcl"] index.html]
+    regexp {<a class="bb-logo" href="[^"]*">((?:<span[^>]*>[^<]*</span>)+)</a>} $html -> with
+    set html [fake::out [fake::build $site] index.html]
+    regexp {<a class="bb-logo" href="[^"]*">((?:<span[^>]*>[^<]*</span>)+)</a>} $html -> without
+    list $with $without
+} -setup {
+    set site "format 1\ntitle Pad\nurl https://a.b/pad/\nstyle beetlebug"
+} -result {{<span class="bb-glyph" aria-hidden="true">tcl</span><span class="bb-logo-name">Pad</span>} {<span class="bb-logo-name">Pad</span>}}
+
+test build-glyph-2 {a glyph of two words is an error} -body {
+    fake::site { docs/index.md "# Pad\n" }
+    fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nglyph {a b}"
+} -result {error: site.fm:4: glyph is one word of at most 6 characters, such as tcl}
+
 test build-links-3 {a target of links that is not a page of the site is an error} -body {
     fake::site { docs/index.md "# Pad\n" docs/notes.txt "notes" }
     fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nlinks {Notes docs/notes.txt}"

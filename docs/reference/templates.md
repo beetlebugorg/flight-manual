@@ -56,6 +56,7 @@ A template is HTML with slots, such as `{{title}}`. A slot has no logic. The bui
 | `{{toc}}` | The table of contents of the page: a `<nav class="toc" aria-label="On this page">` with the headings of level 2, each with its headings of level 3. It is empty on a page with less than two such headings. |
 | `{{pager}}` | The links to the previous and the next page of the list: a `<nav class="pager">` with `<a class="prev" rel="prev">` and `<a class="next" rel="next">`. Each link has a `<span>` with the word Previous or Next, then the label of the page. |
 | `{{logo}}` | The logo of the key `logo`: an `<img class="mark" alt="">` before the name, or empty with no logo. |
+| `{{glyph}}` | The key `glyph` in a `<span class="bb-glyph" aria-hidden="true">`, or empty with no key `glyph`. A screen reader reads the title of the site after it. |
 | `{{search}}` | The search form: a `<form class="search" role="search">` with a field that sends the query to the search page. It is empty with `search 0`. |
 | `{{repo}}` | A link `<a class="repo">` with the GitHub mark to the key `repo`, with the name "GitHub" for a screen reader. It is empty when `repo` is not a repository on github.com. The mark is the GitHub mark of [Octicons](https://github.com/primer/octicons) (MIT), with no change: GitHub permits the mark only as a link to GitHub. |
 | `{{links}}` | A link `<a>` for each pair of the key `links`, in order, with no element around them. The link to the page itself has `aria-current="page"`. It is empty with no key `links`. |

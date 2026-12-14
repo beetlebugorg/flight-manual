@@ -58,6 +58,7 @@ namespace eval fm::sitefile {
         redirects   {}
         links       {}
         license     {}
+        glyph       {}
     }
 }
 
@@ -156,6 +157,13 @@ proc fm::sitefile::parse {text {where site.fm}} {
             if {[string trim $text] eq "" || [string trim $to] eq "" || [regexp {\s} $to]} {
                 fail $where [dict get $lines links] "a link of links has a text and a page file or a URL with no space: \"$text\" \"$to\""
             }
+        }
+    }
+    # The glyph of the brand: one short word, such as tcl.
+    if {[dict exists $site glyph]} {
+        set v [dict get $site glyph]
+        if {[catch {llength $v} n] || $n != 1 || [string length $v] > 6} {
+            fail $where [dict get $lines glyph] "glyph is one word of at most 6 characters, such as tcl"
         }
     }
     # The redirect pages: pairs of an old path of the output and a page

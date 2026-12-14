@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- The site key `glyph` and the slot `{{glyph}}`: the style `beetlebug` shows the glyph of the brand, such as `tcl`, in a box before the title in the top bar (#208).
+
 ### Changed
 
 - `templates/repo/` takes issues with forms in place of Discussions: ISSUES.md (was DISCUSSIONS.md) and the forms Bug, Idea, and Question in `.github/ISSUE_TEMPLATE/`. `settings.md` turns Discussions off.
