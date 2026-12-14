@@ -14,6 +14,7 @@
 
 ### Changed
 
+- A screen reader reads a result row of a command in the search panel as a sentence: the name, the kind, the description of its page, and the usage line in words ("optional dash file with file"), not the `?` marks of the usage line (#227).
 - `templates/repo/` takes issues with forms in place of Discussions: ISSUES.md (was DISCUSSIONS.md) and the forms Bug, Idea, and Question in `.github/ISSUE_TEMPLATE/`. `settings.md` turns Discussions off.
 
 ### Fixed

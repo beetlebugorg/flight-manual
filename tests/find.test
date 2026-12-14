@@ -274,3 +274,11 @@ test find-langdata {a proc of langData gives the data of a language in place of 
     set fm::panel::langData ""
     rename fm::panel::lang {}
 } -result {{in.Eval(lsort) Go {}} {{lsort {b a} => a b} {} {lsort has no example in C. This is the Tcl code.}}}
+
+test find-spoken-usage {a usage line in words for a screen reader, in its order} -body {
+    lmap u {
+        {PATHNAME pdf ?-file FILE? ?-x X?}
+        {puts ?-nonewline? ?CHANNEL? STRING}
+        {lappend VAR_NAME ?VALUE ...?}
+    } { fm::panel::spokenUsage $u }
+} -result {{pathname pdf, optional dash file with file, optional dash x with x} {puts, optional dash nonewline, optional channel, string} {lappend var name, optional value and more}}

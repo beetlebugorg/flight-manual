@@ -478,18 +478,84 @@ proc fm::panel::fill {i r} {
     dom text $post $c
     hide $m [expr {$b eq ""}]
     hide $l [expr {"$a$b$c" eq ""}]
-    # The spans of the row have no space between them, so a screen reader
-    # gets the name of the row with commas: "text, Command, text PATHNAME".
-    set name [dict get $r title]
-    if {!$more} {
-        set kind [kindLabel $r]
-        if {$kind ne ""} { append name ", $kind" }
-        if {"$a$b$c" ne ""} { append name ", [string trim $a$b$c]" }
-    }
-    dom attr $o aria-label $name
+    dom attr $o aria-label [spokenName $r $more [string trim $a$b$c] $usage]
     return $o
 }
 
+
+# The name of the row of the result R for a screen reader, as a sentence:
+# "canvas pdf command. Save the canvas as PDF. Use it as: pathname pdf,
+# optional dash file with file". The spans of the row have no space
+# between them, so the row needs this name. MORE is a row "more"; LINE
+# is the text of the line of the row, and USAGE is 1 when it is a usage
+# line.
+proc fm::panel::spokenName {r more line usage} {
+    set name [dict get $r title]
+    if {$more} { return $name }
+    set kind [kindLabel $r]
+    if {$kind ne ""} { append name " [string tolower $kind]" }
+    if {!$usage} {
+        if {$line ne ""} { append name ". $line" }
+        return $name
+    }
+    set path [dict get $r page]
+    if {[dict get $r anchor] eq "" && [dict exists $::fm::find::pageOf $path]} {
+        set d [string trim [lindex $::fm::find::pages [dict get $::fm::find::pageOf $path] 2]]
+        if {$d ne "" && $d ne $line} { append name ". [string trimright $d .]" }
+    }
+    if {$line ne ""} { append name ". Use it as: [spokenUsage $line]" }
+    return $name
+}
+
+# The usage line U as words for a screen reader, in its order:
+# "?-file FILE?" becomes "optional dash file with file", "?ARG?" becomes
+# "optional arg", and "..." becomes "and more". A place holder in
+# capitals is in lower case, so that it is a word and not letters.
+proc fm::panel::spokenUsage {u} {
+    set parts {}
+    set run {}
+    set group {}
+    set in 0
+    foreach w [split [string map {? " ? "} $u]] {
+        if {$w eq ""} { continue }
+        if {$w ne "?"} {
+            if {$in} { lappend group $w } else { lappend run [spokenWord $w] }
+            continue
+        }
+        if {$in} {
+            lappend parts [spokenGroup $group]
+            set group {}
+        } elseif {[llength $run]} {
+            lappend parts [join $run " "]
+            set run {}
+        }
+        set in [expr {!$in}]
+    }
+    if {[llength $group]} { lappend parts [spokenGroup $group] }
+    if {[llength $run]} { lappend parts [join $run " "] }
+    join $parts ", "
+}
+
+# One optional group, such as {-file FILE} or {ARG ...}.
+proc fm::panel::spokenGroup {ws} {
+    set first [lindex $ws 0]
+    if {[string match -* $first] && [llength $ws] > 1} {
+        set rest [join [lmap w [lrange $ws 1 end] { spokenWord $w }] " "]
+        return "optional [spokenWord $first] with $rest"
+    }
+    return "optional [join [lmap w $ws { spokenWord $w }] { }]"
+}
+
+# One word of a usage line: "-file" is "dash file", "..." is "and more",
+# and a place holder in capitals is in lower case.
+proc fm::panel::spokenWord {w} {
+    if {$w eq "..."} { return "and more" }
+    if {[string match -* $w] && [string length $w] > 1} { return "dash [spokenWord [string range $w 1 end]]" }
+    if {[string is upper -strict [string map {_ "" - ""} $w]]} {
+        return [string map {_ " "} [string tolower $w]]
+    }
+    return $w
+}
 # The title TITLE in three parts: before the match of the query Q, the
 # match, and after it. The match is the whole query, else its last word.
 proc fm::panel::titleMatch {title q} {
