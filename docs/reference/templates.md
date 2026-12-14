@@ -61,7 +61,8 @@ A template is HTML with slots, such as `{{title}}`. A slot has no logic. The bui
 | `{{repo}}` | A link `<a class="repo">` with the GitHub mark to the key `repo`, with the name "GitHub" for a screen reader. It is empty when `repo` is not a repository on github.com. The mark is the GitHub mark of [Octicons](https://github.com/primer/octicons) (MIT), with no change: GitHub permits the mark only as a link to GitHub. |
 | `{{links}}` | A link `<a>` for each pair of the key `links`, in order, with no element around them. The link to the page itself has `aria-current="page"`. It is empty with no key `links`. |
 | `{{siblings}}` | A link `<a class="bb-sib">` for each pair of the key `siblings`, in order, with no element around them. It is empty with no key `siblings`. The style `beetlebug` puts it before `{{repo}}`, and hides it on a phone. |
-| `{{license}}` | ` · ` and the key `license`, for the end of a line such as `{{site}}{{license}}`, or empty with no key `license`. |
+| `{{license}}` | ` · ` and the key `license`, for the end of a line such as `{{site}}{{license}}`, or empty with no key `license`. A key of groups of three has ` · `, the label, and the name for each group, the name as a link `<a>` when the group has a URL. |
+| `{{footer}}` | A link `<a>` for each pair of the key `footer`, as `{{links}}` does, or the links of `{{links}}` with no key `footer`. |
 | `{{bookpdf}}` | A link `<a class="book-pdf">` to the PDF of the whole site, or empty with no key `pdf`. |
 | `{{lang}}` | The value of the key `lang`. |
 | `{{url}}` | The full URL of the page. |

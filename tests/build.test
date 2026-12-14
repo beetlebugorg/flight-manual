@@ -795,6 +795,21 @@ test build-siblings-2 {a target of siblings that is not a URL is an error} -body
     fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nsiblings {ztk docs/index.md}"
 } -result {error: site.fm:4: a link of siblings has a text and a URL with no space: "ztk" "docs/index.md"}
 
+test build-footer-1 {the key license with groups of three gives a link to each license, and the key footer gives the links of the footer of the style beetlebug} -body {
+    fake::site [dict merge [beetlebug] { docs/index.md "# Pad\n" docs/guide/fuel.md "# Fuel\n" }]
+    set r [fake::build "$site\nlinks {Fuel docs/guide/fuel.md}\nfooter {ztk https://beetlebug.org/ztk/ Start docs/index.md}"]
+    regexp {<footer.*</footer>} [fake::out $r guide/fuel/index.html] foot
+    set foot
+} -setup {
+    set site "format 1\ntitle Pad\nurl https://a.b/pad/\nstyle beetlebug\nlicense {Code BSD-2-Clause https://x.y/LICENSE Docs {CC BY-NC-SA 4.0} {}}\npages {\ndocs/index.md\ndocs/guide/fuel.md\n}"
+} -result {<footer class="foot docs-foot"><div class="wrap"><span>Pad · Code <a href="https://x.y/LICENSE">BSD-2-Clause</a> · Docs CC BY-NC-SA 4.0</span><span class="right"><a href="../../">Home</a><a href="https://beetlebug.org/ztk/">ztk</a><a href="../../">Start</a></span></div></footer>}
+
+test build-footer-2 {a license name of several words stays one license} -body {
+    fake::site [dict merge [beetlebug] { docs/index.md "# Pad\n" }]
+    regexp {<span>([^<]*)</span><span class="right">} [fake::out [fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nstyle beetlebug\nlicense {CC BY 4.0}"] index.html] -> left
+    set left
+} -result {Pad · CC BY 4.0}
+
 test build-links-3 {a target of links that is not a page of the site is an error} -body {
     fake::site { docs/index.md "# Pad\n" docs/notes.txt "notes" }
     fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nlinks {Notes docs/notes.txt}"

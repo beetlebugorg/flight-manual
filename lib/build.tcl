@@ -772,30 +772,58 @@ proc fm::build::redirects {site where} {
 # The links of the key links: a list of the text, the kind (page or
 # url), and the page path or the URL of each. A page file that is not a
 # page of the site is a fault.
-proc fm::build::sitelinks {site where} {
+proc fm::build::sitelinks {site where {key links}} {
     variable st
     set out {}
-    foreach {text to} [dict get $site links] {
+    foreach {text to} [dict get $site $key] {
         if {[fm::url::external $to]} {
             lappend out $text url $to
         } elseif {[dict exists $st srcs $to]} {
             lappend out $text page [dict get $st srcs $to]
         } else {
-            fault "$where: the target $to of links is not a page file of the site or a URL"
+            fault "$where: the target $to of $key is not a page file of the site or a URL"
         }
     }
     return $out
+}
+
+# The slot {{license}}: " · " and the key license, or "". A key of
+# groups of three, a label, a name, and a URL or "", is a license for
+# each group, such as the code and the docs: the label, then the name as
+# a link to the URL.
+proc fm::build::licensehtml {license} {
+    if {$license eq ""} { return "" }
+    if {[licenseparts $license]} {
+        set html ""
+        foreach {label name url} $license {
+            set n [esc $name]
+            if {$url ne ""} { set n "<a href=\"[esc $url]\">$n</a>" }
+            append html " · [esc $label] $n"
+        }
+        return $html
+    }
+    return " · [esc $license]"
+}
+
+# 1 when the key license is groups of three, a label, a name, and a URL
+# or "", else 0: a name such as {CC BY 4.0} is one license.
+proc fm::build::licenseparts {license} {
+    if {[catch {llength $license} n] || $n < 3 || $n % 3} { return 0 }
+    foreach {label name url} $license {
+        if {$url ne "" && ![regexp {^https?://\S+$} $url]} { return 0 }
+    }
+    return 1
 }
 
 # The slot {{links}} of the page P at PAGE: a link for each pair of the
 # key links, in order. The link to the page itself has
 # aria-current="page". The page not found (key root) gets URLs from the
 # root of the site.
-proc fm::build::linkshtml {p page root} {
+proc fm::build::linkshtml {p page root {key links}} {
     variable st
     set html ""
-    if {![dict exists $st links]} { return "" }
-    foreach {text kind to} [dict get $st links] {
+    if {![dict exists $st $key]} { return "" }
+    foreach {text kind to} [dict get $st $key] {
         set cur ""
         if {$kind eq "url"} {
             set href $to
@@ -830,8 +858,6 @@ proc fm::build::document {site tpl p nav pager script} {
     if {[dict exists [dict get $site lines] pdf]} {
         set bookpdf "<a class=\"book-pdf\" href=\"[esc $root[dict get [fm::pdf::options $site] file]]\">All the docs as one PDF</a>"
     }
-    set license [dict get $site license]
-    if {$license ne ""} { set license " · [esc $license]" }
     set glyph [dict get $site glyph]
     if {$glyph ne ""} { set glyph "<span class=\"bb-glyph\" aria-hidden=\"true\">[esc $glyph]</span>" }
     set siblings ""
@@ -839,7 +865,8 @@ proc fm::build::document {site tpl p nav pager script} {
         append siblings "<a class=\"bb-sib\" href=\"[esc $to]\">[esc $text]</a>"
     }
     set slots [dict create \
-        links [linkshtml $p $page $root] license $license glyph $glyph siblings $siblings \
+        links [linkshtml $p $page $root] license [licensehtml [dict get $site license]] glyph $glyph siblings $siblings \
+        footer [linkshtml $p $page $root footer] \
         repo [repolink [dict get $site repo]] bookpdf $bookpdf site [esc $stitle] title [esc $title] root $root lang $lang \
         url [esc $url$page] nav $nav content [dict get $p body] \
         toc [dict get $p toc] pager $pager search $search logo $logo]
@@ -1276,6 +1303,11 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         dict set st outputs $out [dict get $p src]
     }
     dict set st links [sitelinks $site $where]
+    if {[llength [dict get $site footer]]} {
+        dict set st footer [sitelinks $site $where footer]
+    } else {
+        dict set st footer [dict get $st links]
+    }
 
     # The files of the output that are copies: the files of the style
     # other than its templates go to assets/, then each pair of assets.

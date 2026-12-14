@@ -60,6 +60,7 @@ namespace eval fm::sitefile {
         license     {}
         glyph       {}
         siblings    {}
+        footer      {}
     }
 }
 
@@ -177,6 +178,19 @@ proc fm::sitefile::parse {text {where site.fm}} {
         foreach {text to} $v {
             if {[string trim $text] eq "" || ![regexp {^https?://\S+$} $to]} {
                 fail $where [dict get $lines siblings] "a link of siblings has a text and a URL with no space: \"$text\" \"$to\""
+            }
+        }
+    }
+    # The links of the footer: pairs of a text and a page file or a URL,
+    # as links.
+    if {[dict exists $site footer]} {
+        set v [dict get $site footer]
+        if {[catch {llength $v} n] || $n % 2} {
+            fail $where [dict get $lines footer] "footer is a list of pairs: a text and a page file or a URL"
+        }
+        foreach {text to} $v {
+            if {[string trim $text] eq "" || [string trim $to] eq "" || [regexp {\s} $to]} {
+                fail $where [dict get $lines footer] "a link of footer has a text and a page file or a URL with no space: \"$text\" \"$to\""
             }
         }
     }
