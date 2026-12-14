@@ -663,8 +663,10 @@ proc fm::build::meaning {site done index io} {
     }
     # The clock is for the log only.
     if {[catch {clock milliseconds} t0]} { set t0 "" }
-    if {[catch {fm::meaning::isolated $index $docs $pages $opts [dict get $o limit]} res]} {
-        if {$res ne "time limit exceeded"} { return -code error $res }
+    if {[catch {fm::meaning::isolated $index $docs $pages $opts [dict get $o limit]} res ropts]} {
+        # The error keeps the trace of the training, with the command that
+        # failed in the new interpreter.
+        if {$res ne "time limit exceeded"} { return -options $ropts $res }
         set secs [dict get $o limit]
         if {$last ne ""} {
             set json [fm::meaning::remap $ljson $paths $d [dict get $o weight]]
