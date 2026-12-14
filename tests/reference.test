@@ -23,7 +23,7 @@ test reference-1 {a command, its options, and its subcommands, with their pages;
             }
         }
     } ref.tcl reference/
-} -result {{name {string match} synopsis {string match ?-nocase? pattern string} summary {Tells whether a string matches a pattern.} page reference/string-match/ options {{name -nocase summary {Ignores the case.} anchor -nocase}} subcommands {}} {name ttk::entry synopsis {} summary {Makes an entry.} page reference/ttk-entry/ options {} subcommands {{name {ttk::entry get} synopsis {PATHNAME get} summary {Gives the text.} page reference/ttk-entry/get/}}}}
+} -result {{name {string match} synopsis {string match ?-nocase? pattern string} summary {Tells whether a string matches a pattern.} page reference/string-match/ options {{name -nocase summary {Ignores the case.} anchor -nocase}} subcommands {}} {name ttk::entry synopsis {} summary {Makes an entry.} page reference/ttk-entry/ options {} subcommands {{name {ttk::entry get} synopsis {PATHNAME get} summary {Gives the text.} page reference/ttk-entry/get/ options {{name -x summary {Not an option of the command.} anchor -x}}}}}}
 
 test reference-2 {a file runs nothing: a word in brackets stays as its text; an error names the file} -body {
     set r [fm::reference::records {command x { summary {a [exec ls] b} }} cmds/x.tcl reference/]

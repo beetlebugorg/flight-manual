@@ -21,7 +21,8 @@
 # A record is a dict: name, synopsis, summary, page (PREFIX, then the
 # slug of the name, then "/"), options (a list of dicts: name, summary,
 # anchor), and subcommands (a list of dicts: name, synopsis, summary,
-# page). The anchor of an option is its name. A file names a subcommand
+# page, and options, as the options of a command). The anchor of an
+# option is its name. A file names a subcommand
 # without its command; its record has the full name, such as "dict get",
 # and its page is the page of the command, then the slug of the short
 # name, then "/". These are the pages and the anchors of tools/refdoc.tcl
@@ -111,7 +112,11 @@ proc fm::reference::records {text where prefix} {
         foreach s [dict get $r subcommands] {
             # A file names a subcommand without its command, such as get of dict.
             set sub [dict get $s name]
-            lappend subs [dict create name "$name $sub" synopsis [line [dict get $s synopsis]] summary [line [dict get $s summary]] page $page[slug $sub]/]
+            set sopts {}
+            foreach o [dict get $s options] {
+                lappend sopts [dict create name [dict get $o name] summary [line [dict get $o summary]] anchor [dict get $o name]]
+            }
+            lappend subs [dict create name "$name $sub" synopsis [line [dict get $s synopsis]] summary [line [dict get $s summary]] page $page[slug $sub]/ options $sopts]
         }
         lappend out [dict create name $name synopsis [line [dict get $r synopsis]] summary [line [dict get $r summary]] \
             page $page options $opts subcommands $subs]

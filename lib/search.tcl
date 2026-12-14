@@ -283,6 +283,11 @@ proc fm::search::index {pages {order {}} {refs {}} {korder {}} {synonyms {}} {ho
         }
         foreach s [dict get $r subcommands] {
             lappend entries [entry $kinds subcommand [dict get $s page] "" [dict get $s name] [expr {[dict get $s synopsis] ne "" ? [dict get $s synopsis] : [dict get $s summary]}]]
+            if {[dict exists $s options]} {
+                foreach o [dict get $s options] {
+                    lappend entries [entry $kinds option [dict get $s page] [dict get $o anchor] "[dict get $s name] [dict get $o name]" [dict get $o summary]]
+                }
+            }
         }
     }
     # The hook of the plugins: more entries, kinds, synonyms, and the

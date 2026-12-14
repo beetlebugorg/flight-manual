@@ -503,16 +503,20 @@ proc fm::panel::spokenName {r more line usage} {
         set d [string trim [lindex $::fm::find::pages [dict get $::fm::find::pageOf $path] 2]]
         if {$d ne "" && $d ne $line} { append name ". [string trimright $d .]" }
     }
-    if {$line ne ""} { append name ". Use it as: [spokenUsage $line]" }
+    if {$line ne ""} { append name ". Use it as: [spokenUsage $line [dict get $r title]]" }
     return $name
 }
 
-# The usage line U as words for a screen reader, in its order:
-# "?-file FILE?" becomes "optional dash file with file", "?ARG?" becomes
-# "optional arg", and "..." becomes "and more". A place holder in
-# capitals is in lower case, so that it is a word and not letters.
-proc fm::panel::spokenUsage {u} {
+# The usage line U as words for a screen reader. CMD is the name of the
+# command, for the summaries of its options. The words that a call needs
+# come first, in their order: "?ARG?" is "optional arg", "..." is "and
+# more", and a place holder in capitals is in lower case, so that it is
+# a word and not letters. Then each option, as "option -file, write the
+# PDF to the file": the summary of the option in the reference, or the
+# words of its value when it has no summary.
+proc fm::panel::spokenUsage {u {cmd ""}} {
     set parts {}
+    set opts {}
     set run {}
     set group {}
     set in 0
@@ -523,7 +527,7 @@ proc fm::panel::spokenUsage {u} {
             continue
         }
         if {$in} {
-            lappend parts [spokenGroup $group]
+            spokenGroup $group $cmd parts opts
             set group {}
         } elseif {[llength $run]} {
             lappend parts [join $run " "]
@@ -531,31 +535,62 @@ proc fm::panel::spokenUsage {u} {
         }
         set in [expr {!$in}]
     }
-    if {[llength $group]} { lappend parts [spokenGroup $group] }
+    if {[llength $group]} { spokenGroup $group $cmd parts opts }
     if {[llength $run]} { lappend parts [join $run " "] }
-    join $parts ", "
+    set out [join $parts ", "]
+    foreach o $opts { append out ". $o" }
+    return $out
 }
 
-# One optional group, such as {-file FILE} or {ARG ...}.
-proc fm::panel::spokenGroup {ws} {
+# One optional group WS, such as {-file FILE} or {ARG ...}: an option
+# goes to the list OPTSVAR, any other group to the list PARTSVAR.
+proc fm::panel::spokenGroup {ws cmd partsVar optsVar} {
+    upvar 1 $partsVar parts $optsVar opts
     set first [lindex $ws 0]
-    if {[string match -* $first] && [llength $ws] > 1} {
-        set rest [join [lmap w [lrange $ws 1 end] { spokenWord $w }] " "]
-        return "optional [spokenWord $first] with $rest"
+    if {[string match -?* $first]} {
+        set say [optionSummary $cmd $first]
+        if {$say eq "" && [llength $ws] > 1} {
+            set say "with [join [lmap w [lrange $ws 1 end] { spokenWord $w }] { }]"
+        }
+        lappend opts [expr {$say eq "" ? "option $first" : "option $first, $say"}]
+        return
     }
-    return "optional [join [lmap w $ws { spokenWord $w }] { }]"
+    lappend parts "optional [join [lmap w $ws { spokenWord $w }] { }]"
 }
 
-# One word of a usage line: "-file" is "dash file", "..." is "and more",
-# and a place holder in capitals is in lower case.
+# The summary of the option OPT of the command CMD in the reference, with
+# a small first letter and no last period, or "" when it has none.
+proc fm::panel::optionSummary {cmd opt} {
+    variable optionSay
+    if {![info exists optionSay]} {
+        set optionSay {}
+        if {[info exists ::fm::find::entries]} {
+            foreach e $::fm::find::entries {
+                lassign $e kind path anchor title line
+                if {$kind eq "option" && $line ne ""} { dict set optionSay $title $line }
+            }
+        }
+    }
+    set key "$cmd $opt"
+    if {$cmd eq "" || ![dict exists $optionSay $key]} { return "" }
+    set s [string trimright [string trim [dict get $optionSay $key]] .]
+    # A first word in capitals, such as PDF, stays as it is.
+    if {![string is upper -strict [lindex [split $s] 0]]} {
+        set s "[string tolower [string index $s 0]][string range $s 1 end]"
+    }
+    return $s
+}
+
+# One word of a usage line: "..." is "and more", and a place holder in
+# capitals is in lower case. An option keeps its name, such as -file.
 proc fm::panel::spokenWord {w} {
     if {$w eq "..."} { return "and more" }
-    if {[string match -* $w] && [string length $w] > 1} { return "dash [spokenWord [string range $w 1 end]]" }
     if {[string is upper -strict [string map {_ "" - ""} $w]]} {
         return [string map {_ " "} [string tolower $w]]
     }
     return $w
 }
+
 # The title TITLE in three parts: before the match of the query Q, the
 # match, and after it. The match is the whole query, else its last word.
 proc fm::panel::titleMatch {title q} {

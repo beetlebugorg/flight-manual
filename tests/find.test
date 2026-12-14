@@ -275,10 +275,19 @@ test find-langdata {a proc of langData gives the data of a language in place of 
     rename fm::panel::lang {}
 } -result {{in.Eval(lsort) Go {}} {{lsort {b a} => a b} {} {lsort has no example in C. This is the Tcl code.}}}
 
-test find-spoken-usage {a usage line in words for a screen reader, in its order} -body {
-    lmap u {
-        {PATHNAME pdf ?-file FILE? ?-x X?}
-        {puts ?-nonewline? ?CHANNEL? STRING}
-        {lappend VAR_NAME ?VALUE ...?}
-    } { fm::panel::spokenUsage $u }
-} -result {{pathname pdf, optional dash file with file, optional dash x with x} {puts, optional dash nonewline, optional channel, string} {lappend var name, optional value and more}}
+test find-spoken-usage {a usage line in words for a screen reader: the words of a call in order, then each option with its summary} -setup {
+    set keep [expr {[info exists fm::find::entries] ? $fm::find::entries : {}}]
+    unset -nocomplain fm::panel::optionSay
+    set fm::find::entries [list \
+        [list option reference/canvas/pdf/ -file "canvas pdf -file" "Writes the PDF to this file."] \
+        [list option reference/canvas/pdf/ -x "canvas pdf -x" "The left edge of the area."]]
+} -body {
+    lmap {u cmd} {
+        {PATHNAME pdf ?-file FILE? ?-x X? ?-y Y?} {canvas pdf}
+        {puts ?-nonewline? ?CHANNEL? STRING} puts
+        {lappend VAR_NAME ?VALUE ...?} lappend
+    } { fm::panel::spokenUsage $u $cmd }
+} -cleanup {
+    set fm::find::entries $keep
+    unset -nocomplain fm::panel::optionSay
+} -result {{pathname pdf. option -file, writes the PDF to this file. option -x, the left edge of the area. option -y, with y} {puts, optional channel, string. option -nonewline} {lappend var name, optional value and more}}
