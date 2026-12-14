@@ -86,3 +86,61 @@ document.addEventListener("keydown", (e) => {
   d.removeAttribute("open");
   d.querySelector("summary").focus();
 });
+
+// The grip of the menu: a handle on the right edge sets the width of the
+// menu with a drag or the arrow keys. A double click gives the default
+// back. The head of the page sets the saved width before the first paint.
+const WKEY = "beetlebug-side-w";
+const LO = 200;
+const HI = 560;
+function width(w) {
+  w = Math.round(Math.min(HI, Math.max(LO, w)));
+  root.style.setProperty("--side-w", `${w}px`);
+  try { localStorage.setItem(WKEY, w); } catch { /* no storage */ }
+}
+function grip() {
+  const side = document.querySelector(".docs > .sidebar");
+  if (!side) return;
+  const g = document.createElement("div");
+  g.className = "side-grip";
+  g.tabIndex = 0;
+  g.setAttribute("role", "separator");
+  g.setAttribute("aria-orientation", "vertical");
+  g.setAttribute("aria-label", "Width of the menu");
+  g.title = "Drag to change the width of the menu. Double-click for the default width.";
+  side.appendChild(g);
+  const pin = () => { g.style.top = `${side.scrollTop}px`; };
+  pin();
+  side.addEventListener("scroll", pin, { passive: true });
+  new ResizeObserver(pin).observe(side);
+  g.addEventListener("pointerdown", (e) => {
+    if (e.button) return;
+    e.preventDefault();
+    try { g.setPointerCapture(e.pointerId); } catch { /* no capture */ }
+    g.classList.add("drag");
+    const x0 = e.clientX;
+    const w0 = side.getBoundingClientRect().width;
+    const move = (m) => width(w0 + m.clientX - x0);
+    const up = () => {
+      g.classList.remove("drag");
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", up);
+    };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+    addEventListener("pointercancel", up);
+  });
+  g.addEventListener("keydown", (e) => {
+    const n = e.key === "ArrowLeft" ? -16 : e.key === "ArrowRight" ? 16 : 0;
+    if (!n) return;
+    e.preventDefault();
+    width(side.getBoundingClientRect().width + n);
+  });
+  g.addEventListener("dblclick", () => {
+    root.style.removeProperty("--side-w");
+    try { localStorage.removeItem(WKEY); } catch { /* no storage */ }
+  });
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", grip, { once: true });
+else grip();

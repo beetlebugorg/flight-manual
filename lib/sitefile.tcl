@@ -40,6 +40,8 @@ namespace eval fm::sitefile {
         logo        {}
         icons       {}
         image       {}
+        imagesize   {}
+        imagealt    {}
         parts       labels
         plugins     {}
         allow       {}
@@ -229,6 +231,13 @@ proc fm::sitefile::parse {text {where site.fm}} {
     }
     if {[dict exists $site image] && [llength [dict get $site image]] > 1} {
         fail $where [dict get $lines image] "image is one URL"
+    }
+    # The size of the card image, a width and a height in pixels.
+    if {[dict exists $site imagesize] && [dict get $site imagesize] ne ""} {
+        set v [dict get $site imagesize]
+        if {[catch {llength $v} n] || $n != 2 || ![regexp {^[1-9][0-9]*$} [lindex $v 0]] || ![regexp {^[1-9][0-9]*$} [lindex $v 1]]} {
+            fail $where [dict get $lines imagesize] "imagesize is a width and a height in pixels: $v"
+        }
     }
     if {[dict exists $site parts] && [dict get $site parts] ni {labels details}} {
         fail $where [dict get $lines parts] "parts must be labels or details"

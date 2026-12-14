@@ -41,6 +41,8 @@ The paths of the keys `docs`, `assets`, and the pages are relative to the source
 | `links` | The links of the top bar and the footer of a style with the slot `{{links}}`, such as `beetlebug`: pairs of a text and a target. A target is a page file of the site, such as `docs/install.md`, or a URL. A page file that is not a page of the site is an error. | none |
 | `license` | The license of the site for the slot `{{license}}`. The style `beetlebug` shows it in the footer after the title. It is one name, such as `BSD-2-Clause`, or groups of three: a label, a name, and a URL or `{}`, such as `license {Code BSD-2-Clause https://example.org/LICENSE Docs {CC BY 4.0} {}}`. A group shows its label, then its name as a link to the URL. | none |
 | `glyph` | The glyph of the brand, one word of at most 6 characters such as `tcl`, for the slot `{{glyph}}`. The style `beetlebug` shows it in a box before the title in the top bar. | none |
+| `imagesize` | The width and the height of the card image in pixels, such as `imagesize {2400 1260}`. With the key `image`, the page has `og:image:width` and `og:image:height`. | none |
+| `imagealt` | The text for a screen reader of the card image. With the key `image`, the page has `og:image:alt`. | none |
 | `siblings` | The links to sibling sites in the top bar of a style with the slot `{{siblings}}`, such as `beetlebug`: pairs of a text and a URL, such as `siblings {ztk https://beetlebug.org/ztk/}`. | none |
 | `footer` | The links of the footer of a style with the slot `{{footer}}`, such as `beetlebug`: pairs of a text and a target, as in `links`. | the links of `links` |
 | `branch` | The branch of the links of `repo`. | `main` |

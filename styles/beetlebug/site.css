@@ -1042,7 +1042,7 @@ a.path:hover .path-link { text-decoration: underline; }
 .live-demo .ld-units { min-width: 22ch; font-variant-numeric: tabular-nums; }
 
 /* The width of the rail: by default it grows with the window from 250 px
-   to 340 px. The handle on its right edge (head.html) sets --side-w with
+   to 340 px. The handle on its right edge (theme.js) sets --side-w with
    a drag or the arrow keys; a double-click gives the default back. A
    name that is still too long wraps, so no name is cut off. */
 .side-grip { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; touch-action: none; outline: none; }

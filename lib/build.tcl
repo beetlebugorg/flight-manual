@@ -895,6 +895,14 @@ proc fm::build::document {site tpl p nav pager script} {
         append head "<meta property=\"og:description\" content=\"[dict get $p description]\">\n"
         append head "<meta property=\"og:url\" content=\"[esc $url$page]\">\n"
         append head "<meta property=\"og:image\" content=\"[esc $image]\">\n"
+        lassign [dict get $site imagesize] iw ih
+        if {$iw ne ""} {
+            append head "<meta property=\"og:image:width\" content=\"$iw\">\n"
+            append head "<meta property=\"og:image:height\" content=\"$ih\">\n"
+        }
+        if {[dict get $site imagealt] ne ""} {
+            append head "<meta property=\"og:image:alt\" content=\"[esc [dict get $site imagealt]]\">\n"
+        }
         append head "<meta name=\"twitter:card\" content=\"summary_large_image\">\n"
     }
     append head [preloads $site $root]

@@ -790,6 +790,21 @@ test build-siblings-1 {the style beetlebug shows the links of the key siblings b
     set site "format 1\ntitle Pad\nurl https://a.b/pad/\nstyle beetlebug\nrepo https://github.com/a/pad"
 } -result {{<div class="bb-end"><a class="bb-sib" href="https://beetlebug.org/ztk/">ztk</a><a class="bb-sib" href="https://h.f/">Hangar Floor</a>} 1}
 
+test build-image-1 {the keys imagesize and imagealt add the tags of the size and the text of the card image, and a site with no image has none} -body {
+    fake::site [dict merge [beetlebug] { docs/index.md "# Pad\n" }]
+    set a [fake::out [fake::build "$site\nimage card.png\nimagesize {2400 1260}\nimagealt {A \"card\"}"] index.html]
+    set b [fake::out [fake::build "$site\nimage card.png"] index.html]
+    set c [fake::out [fake::build "$site\nimagesize {2400 1260}"] index.html]
+    list [regexp {og:image:width" content="2400">\s*<meta property="og:image:height" content="1260">} $a] \
+        [regexp {og:image:alt" content="A &quot;card&quot;">} $a] [regexp {og:image:} $b] [regexp {og:image:} $c]
+} -setup {
+    set site "format 1\ntitle Pad\nurl https://a.b/pad/\nstyle beetlebug"
+} -result {1 1 0 0}
+
+test build-image-2 {a size of the card image that is not two numbers is an error} -body {
+    fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nimagesize {2400}"
+} -result {error: site.fm:4: imagesize is a width and a height in pixels: 2400}
+
 test build-siblings-2 {a target of siblings that is not a URL is an error} -body {
     fake::site { docs/index.md "# Pad\n" }
     fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nsiblings {ztk docs/index.md}"

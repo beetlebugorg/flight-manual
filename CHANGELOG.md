@@ -9,6 +9,9 @@
 - The site key `footer` and the slot `{{footer}}`: the links of the footer of the style `beetlebug`, with the links of `links` when the key is not there. The key `license` can have groups of three, a label, a name, and a URL, such as the license of the code and the license of the docs, each name a link to its license (#210).
 - A line `URL "" LABEL` of the list of pages is a menu item that goes to another site, such as the releases of a project. It has no page, no search entry, and no PDF chapter (#211).
 
+- The site keys `imagesize` and `imagealt`: with the key `image`, a page has the tags `og:image:width`, `og:image:height`, and `og:image:alt` (beetlebugorg/ztcl#2109).
+- The style `beetlebug` has the grip of the menu: a handle on the right edge of the menu at a width of 960 pixels or more sets its width, and the page keeps the width (beetlebugorg/ztcl#2109).
+
 ### Changed
 
 - `templates/repo/` takes issues with forms in place of Discussions: ISSUES.md (was DISCUSSIONS.md) and the forms Bug, Idea, and Question in `.github/ISSUE_TEMPLATE/`. `settings.md` turns Discussions off.
