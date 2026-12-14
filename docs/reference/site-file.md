@@ -104,6 +104,8 @@ FILE ?PATH? ?LABEL?
 
 A word with spaces goes in quotes or braces, as in Tcl. The line `group NAME` starts a group of the menu, and each page after it is in the group. A file or a page path can be in the list one time.
 
+A line `URL "" LABEL`, with a URL that starts with `https://` or `http://`, is a menu item that goes to another site, such as `https://github.com/NAME/REPO/releases "" Releases`. It is in the menu at its place in the list, in its group. It is not a page: it has no output, no entry in the search, no pager link, and no chapter in the PDF.
+
 The line `group NAME numbered` starts a group of numbered pages, as in a gamebook. The pages of all numbered groups have one count from 1, in the order of the list. The menu shows the number before the label of each such page, in a `<span class="num">`. The link of the pager to such a page says "Go to N" and its label, in place of "Previous" or "Next":
 
 ```title="site.fm"

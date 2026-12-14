@@ -29,6 +29,7 @@ An error stops the build, and the build writes no file. Each error line starts w
 | Error | Cause | Repair |
 |---|---|---|
 | `a group line is "group NAME"` | A `group` line has no name, or more than one word. | Write `group Guides`, or `group {Start here}`. |
+| `a menu item of another site is "URL {} LABEL": WORDS` | A line that starts with a URL has no empty path or no label. | Write `https://example.org/ "" Example`. |
 | `a page line is "FILE ?PATH? ?LABEL?": WORDS` | A page line has more than three words. | Put a label with spaces in quotes or braces. |
 | `a page is a Markdown file (.md): FILE` | The file of a page does not end with `.md`. | Name the Markdown file of the page. |
 | `a page path is "", a folder that ends with "/", or a file .html: PATH` | The page path has another form. | Write `""`, `install/`, or `about.html`. |

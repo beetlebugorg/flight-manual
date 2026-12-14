@@ -285,7 +285,7 @@ proc fm::build::nav {list page {parts labels} {own ""}} {
     set active ""
     set activeGroup ""
     foreach p $list {
-        if {[dict get $p page] eq $page} {
+        if {![dict exists $p url] && [dict get $p page] eq $page} {
             set active [lindex [split [dict get $p group] /] 0]
             set activeGroup [dict get $p group]
         }
@@ -336,6 +336,10 @@ proc fm::build::nav {list page {parts labels} {own ""}} {
                 append out "</ul>\n<p class=\"part\">[esc $sub]</p>\n<ul>\n"
             }
             set part $sub
+        }
+        if {[dict exists $p url]} {
+            append out "<li><a href=\"[esc [dict get $p url]]\">[esc [dict get $p label]]</a></li>\n"
+            continue
         }
         set current [expr {[dict get $p page] eq $page ? { aria-current="page"} : ""}]
         # A page of a numbered group has its number before the label.
@@ -1256,6 +1260,18 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     set site [dict merge [fm::sitefile::parse $text $where] $force]
     set url [dict get $site url]
     set list [pages $site $io]
+    # The menu items of other sites go only in the menu, each after the
+    # page before it in the list.
+    set urls {}
+    set prev ""
+    set list [lmap p $list {
+        if {[dict exists $p url]} {
+            lappend urls [dict merge $p [list after $prev]]
+            continue
+        }
+        set prev [dict get $p src]
+        set p
+    }]
     set style [styledir $site $io]
     set st [dict create sext {script "" tcl {} data {} copy {}} site $site io $io errors {} warnings {} srcs {} paths {} copies {} outputs {} anchors {} ids {} cur {}]
     # A name "fm:PATH" is a plugin of Flight Manual, such as
@@ -1509,8 +1525,20 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
     }
     set tpl [dict create page $ptext pwhere $pwhere head $htext hwhere $hwhere css $css icon $icon logo $logo]
     set menu {}
+    # The menu of the pages, with the menu items of other sites.
+    set navmenu {}
+    foreach u $urls {
+        if {[dict get $u after] eq ""} { lappend navmenu $u }
+    }
     foreach p $done {
-        if {![dict exists $p menu] || [dict get $p menu]} { lappend menu $p }
+        if {![dict exists $p menu] || [dict get $p menu]} {
+            lappend menu $p
+            lappend navmenu $p
+        }
+        if {[dict get $p src] eq ""} { continue }
+        foreach u $urls {
+            if {[dict get $u after] eq [dict get $p src]} { lappend navmenu $u }
+        }
     }
     lap checks
     # The PDF output: the book of the menu and a PDF of each page of it.
@@ -1543,7 +1571,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
             set extra ""
         }
         if {[dict exists $p head]} { append extra [dict get $p head] }
-        set menuhtml [nav $menu [dict get $p page] [dict get $site parts] [expr {[dict exists $p open] && [dict get $p open] ? [dict get $p group] : ""}]]
+        set menuhtml [nav $navmenu [dict get $p page] [dict get $site parts] [expr {[dict exists $p open] && [dict get $p open] ? [dict get $p group] : ""}]]
         if {[catch {fm::plugin::call nav [dict get $st cur] $menuhtml} menuhtml]} {
             fault $menuhtml
             set menuhtml ""
@@ -1564,7 +1592,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         if {[dict get $site panel]} { dict set p class fm-searchpage }
         # With the panel, web/panel.tcl fills the search page too.
         set script [expr {[dict get $site panel] eq "1" ? "" : "<script type=\"module\" src=\"../assets/search.js\"></script>\n"}]
-        set html [document $site $tpl $p [nav $menu search/ [dict get $site parts]] "" $script]
+        set html [document $site $tpl $p [nav $navmenu search/ [dict get $site parts]] "" $script]
         # The search page goes through the hook page of the plugin too, so
         # a plugin that fills the header of each page fills it here.
         if {$html ne "" && [catch {fm::plugin::call page $p $html} html]} {
@@ -1613,7 +1641,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         }
     }
     if {[llength $done]} {
-        set nf [notfound $site $tpl $menu $io]
+        set nf [notfound $site $tpl $navmenu $io]
         if {$nf ne ""} {
             if {[dict exists $st outputs 404.html] || [dict exists $more 404.html]} {
                 fault "$where: two files go to 404.html: the page not found and a page or a file of the site"

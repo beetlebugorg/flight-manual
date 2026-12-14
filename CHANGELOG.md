@@ -7,6 +7,7 @@
 - The site key `glyph` and the slot `{{glyph}}`: the style `beetlebug` shows the glyph of the brand, such as `tcl`, in a box before the title in the top bar (#208).
 - The site key `siblings` and the slot `{{siblings}}`: the style `beetlebug` shows a link to each sibling site, such as `ztk`, before the GitHub mark in the top bar (#209).
 - The site key `footer` and the slot `{{footer}}`: the links of the footer of the style `beetlebug`, with the links of `links` when the key is not there. The key `license` can have groups of three, a label, a name, and a URL, such as the license of the code and the license of the docs, each name a link to its license (#210).
+- A line `URL "" LABEL` of the list of pages is a menu item that goes to another site, such as the releases of a project. It has no page, no search entry, and no PDF chapter (#211).
 
 ### Changed
 

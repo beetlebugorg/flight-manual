@@ -810,6 +810,25 @@ test build-footer-2 {a license name of several words stays one license} -body {
     set left
 } -result {Pad · CC BY 4.0}
 
+test build-menu-url-1 {a URL line of the list of pages is a link in the menu at its place, with no page, no search entry, and no pager link} -body {
+    fake::site { docs/index.md "# Pad\n" docs/fuel.md "# Fuel\n" }
+    set r [fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\npages {\ndocs/index.md\ngroup Source\nhttps://x.y/pad {} GitHub\ndocs/fuel.md\nhttps://x.y/pad/releases \"\" Releases\n}"]
+    set html [fake::out $r fuel/index.html]
+    regexp {<details[^>]*><summary>Source</summary>\n<ul>\n(<li>[^\n]*\n)*} $html group
+    set idx [fake::out $r search.json]
+    list $group [regexp {Releases|x\.y} $idx] [regexp {rel="next"} $html] [lsort [lsearch -all -inline [dict keys [dict get $r write]] *.html]]
+} -result {{<details open><summary>Source</summary>
+<ul>
+<li><a href="https://x.y/pad">GitHub</a></li>
+<li><a href="./" aria-current="page">Fuel</a></li>
+<li><a href="https://x.y/pad/releases">Releases</a></li>
+} 0 0 {404.html fuel/index.html index.html search/index.html}}
+
+test build-menu-url-2 {a URL line with a path or no label is an error} -body {
+    fake::site { docs/index.md "# Pad\n" }
+    fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\npages {\ndocs/index.md\nhttps://x.y/pad rel/ GitHub\n}"
+} -result {error: site.fm: pages:3: a menu item of another site is "URL {} LABEL": https://x.y/pad rel/ GitHub}
+
 test build-links-3 {a target of links that is not a page of the site is an error} -body {
     fake::site { docs/index.md "# Pad\n" docs/notes.txt "notes" }
     fake::build "format 1\ntitle Pad\nurl https://a.b/pad/\nlinks {Notes docs/notes.txt}"

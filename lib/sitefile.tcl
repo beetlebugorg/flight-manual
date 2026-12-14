@@ -16,7 +16,8 @@
 # src, page, group, and label, and number for a page of a numbered
 # group. An empty label means the first heading of the page. The pages
 # of all numbered groups have one count from 1, in the order of the
-# list.
+# list. A line "URL {} LABEL" is a menu item that goes to another
+# site: a dict with the keys url, group, and label, and no page.
 
 namespace eval fm::sitefile {
     # Each key of format 1 and its default value. A key with no default
@@ -392,6 +393,13 @@ proc fm::sitefile::pagelist {text docs {where pages}} {
             fail $where $line "a page line is \"FILE ?PATH? ?LABEL?\": $words"
         }
         lassign $words src page label
+        if {[regexp {^https?://} $src]} {
+            if {[llength $words] != 3 || $page ne "" || [string trim $label] eq "" || [regexp {\s} $src]} {
+                fail $where $line "a menu item of another site is \"URL {} LABEL\": $words"
+            }
+            lappend out [dict create url $src group $group label $label]
+            continue
+        }
         if {![string match *.md $src]} {
             fail $where $line "a page is a Markdown file (.md): $src"
         }
