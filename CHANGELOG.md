@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- In the PDF of one page, each link to another page goes to that page on the site, at the `url` of the site file. Before, each such link was an unknown link target, so `build -strict` failed on a site whose pages link to each other (#229).
 - With VoiceOver, the search field keeps the focus while the user types: the first result is marked, but it is not the active option until a key of the list. A screen reader hears the count of results, the first title, and the keys of the search (#226).
 - A long code span in a table cell wraps at its spaces. Before, the table grew wider than the page (#225).
 

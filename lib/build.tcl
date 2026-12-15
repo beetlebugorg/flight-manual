@@ -1030,8 +1030,14 @@ proc fm::build::pdfprep {o menu io} {
         dict set st outputs $name pdf
     }
     set jobs [list [list $book book $pages "the PDF $book"]]
+    # The PDF of one page has no other page: a link to another page goes
+    # to that page of the site (fm::pdf::weblinks).
+    set web {}
+    foreach p $pages { dict set web [dict get $p src] [dict get $p page] }
+    set base [expr {[dict exists $st site url] ? [dict get $st site url] : ""}]
     foreach p $pages {
         if {![dict exists $files [dict get $p page]]} { continue }
+        dict set p web [dict create base $base pages $web]
         lappend jobs [list [dict get $files [dict get $p page]] page $p "the PDF of [dict get $p src]"]
     }
     return [list $jobs $files $fontbytes]

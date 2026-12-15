@@ -200,4 +200,12 @@ test pdf-23 {a font of pdf.style that is missing is an error, and base takes the
     list [string match {error:*the font look/pdf/None.ttf of the PDF is missing*} $r] [dict get $o look]
 } -result {1 {folio_word {Page } accent #000000}}
 
+test pdf-weblinks {the PDF of one page links to the other pages on the site, and keeps a link to itself and an outside link} -body {
+    set md "See \[b\](docs/b.md), \[its part\](docs/b.md#a-part-two), \[here\](README.md#x), \[out\](https://e.org/a.md), and !\[pic\](img.png)."
+    set web [dict create base http://localhost:8080 pages {README.md {} docs/b.md b/}]
+    list [fm::pdf::weblinks $md README.md "" $web] \
+        [fm::pdf::weblinks "Back to \[one\](../README.md#one-two)." docs/b.md b/ [dict replace $web base ""]]
+} -result {{See [b](http://localhost:8080/b/), [its part](http://localhost:8080/b/#a-part-two), [here](#x), [out](https://e.org/a.md), and ![pic](img.png).} {Back to [one](../#one-two).}}
+
+
 cleanupTests

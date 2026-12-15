@@ -22,6 +22,11 @@
 
 package require ztcl::pdf
 package require ztcl::typeset
+# A worker thread of the build sources only this file (fm::build::pool):
+# it needs the paths of fm::url for the links of a page (weblinks).
+if {[info commands ::fm::url::norm] eq ""} {
+    source [file join [file dirname [info script]] url.tcl]
+}
 
 namespace eval fm::pdf {
     # The face of the typesetter and the file of fonts/ for it.
@@ -203,11 +208,46 @@ proc fm::pdf::run {kind o in label {fonts ""}} {
     return [list 1 {*}$r]
 }
 
+# The Markdown MD of the page SRC (page path PAGE) for a PDF of the page
+# alone: each link to another page of the site goes to that page on the
+# site, as the address of WEB (base, the URL of the site, and pages, the
+# page path of each source). With no base, the link is relative to the
+# page, as on the site. A link to the page itself keeps its fragment.
+proc fm::pdf::weblinks {md src page web} {
+    set pages [dict get $web pages]
+    set base [dict get $web base]
+    if {$base ne "" && [string index $base end] ne "/"} { append base / }
+    set out ""
+    set at 0
+    foreach {all target} [regexp -all -inline -indices {\]\(([^)\s]+)} $md] {
+        lassign $target a b
+        set href [string range $md $a $b]
+        if {[fm::url::external $href] || [string index $href 0] eq "#"} { continue }
+        set hash [string first # $href]
+        set path [expr {$hash < 0 ? $href : [string range $href 0 $hash-1]}]
+        set frag [expr {$hash < 0 ? "" : [string range $href $hash end]}]
+        set f [fm::url::norm [fm::url::join [fm::url::dir $src] $path]]
+        if {$f eq $src} {
+            set new [expr {$frag eq "" ? $href : $frag}]
+        } elseif {[dict exists $pages $f]} {
+            set to [dict get $pages $f]
+            set new [expr {$base ne "" ? "$base$to$frag" : "[fm::url::rel $page $to]$frag"}]
+        } else {
+            continue
+        }
+        append out [string range $md $at $a-1] $new
+        set at [expr {$b + 1}]
+    }
+    append out [string range $md $at end]
+}
+
 # The PDF of one page P, as `book` gives it.
 proc fm::pdf::page {o p fonts} {
     lassign [start [dict get $p title] $fonts] doc faces
     set name [dict get $p src]
-    set st [ztcl::typeset book $doc [list [list $name 0 [source [dict get $p md]] [dict get $p images]]] -fonts $faces -style [style $o 0]]
+    set md [source [dict get $p md]]
+    if {[dict exists $p web]} { set md [weblinks $md $name [dict get $p page] [dict get $p web]] }
+    set st [ztcl::typeset book $doc [list [list $name 0 $md [dict get $p images]]] -fonts $faces -style [style $o 0]]
     set bytes [ztcl::pdf bytes $doc]
     ztcl::pdf delete $doc
     return [list $bytes [messages $name $st]]
