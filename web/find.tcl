@@ -31,6 +31,9 @@
 # adds:
 #
 #   1000  the title is the query (an exact name, such as "wm title");
+#         The words of the query that are the last parts of a name
+#         with "::" count too ("usb request" is web::usb::request). A
+#         query with "::" is a name: a title with no "::" is not it;
 #    300  the title is one word, and the query is a typo of it or a part
 #         of it;
 #    100  the title has the query as a phrase;
@@ -39,7 +42,8 @@
 #     15  times the part of the words of the query in the line;
 #     10  times the BM25 score of the page of the entry, over its text,
 #         divided by the best BM25 score of the query;
-#      5  for a command or a subcommand.
+#      5  for a command or a subcommand;
+#   -150  for a section of a changelog, unless the query is its title.
 #
 # An entry with no word of the query in its title or line, but with each
 # word in the text of its page, goes to the group Text.
@@ -640,6 +644,7 @@ proc fm::find::find {query {limit 20}} {
         foreach e [lsearch -all -glob $titles [string map {* \\* ? \\? [ \\[ ] \\] \\ \\\\} $q]*] { dict set cands $e 1; dict set named $e 1 }
     }
     set nq [llength $qs]
+    set colons [expr {[string first :: $q] >= 0}]
     if {![info exists named]} { set named {} }
     set rows {}
     foreach e [dict keys $cands] {
@@ -669,10 +674,21 @@ proc fm::find::find {query {limit 20}} {
         # for "jit"), or the query with no spaces ("tree view").
         set tn [join [lmap w $tw { if {$w in $stop} continue; set w }] " "]
         set tail [string map {" " ""} [regsub {^.*::} $lt ""]]
+        # The words of the query are the last parts of a name with "::":
+        # "usb request" is web::usb::request.
+        set parts [split [string map {:: \u0000} $lt] \u0000]
+        set tailOf [expr {[llength $parts] > 1 && [join [lrange $parts end-[expr {$nq - 1}] end] " "] eq $qn}]
+        # A query with "::" is a name: a title with no "::" is not it.
+        set plain [expr {$colons && [string first :: $lt] < 0}]
         if {$lt eq $q} {
             set score [expr {$score + ($kind eq "heading" ? 450 : 2000)}]
-        } elseif {$tn eq $qn || ($nq > 1 && $tail eq $glued)} {
+        } elseif {!$plain && ($tn eq $qn || $tailOf || ($nq > 1 && $tail eq $glued))} {
             set score [expr {$score + ($kind eq "heading" ? 400 : 1000)}]
+        }
+        # A section of a changelog comes after the commands and guides,
+        # unless the query is its title.
+        if {$kind eq "heading" && ([string match changelog* $path] || [string match "changelog*" $lt]) && $lt ne $q && [lindex [split $lt ›] end] ne " $q"} {
+            set score [expr {$score - 150}]
         }
         # The name after a namespace is the query: "json" is ztcl::json.
         if {$lt ne $q && [string match *::$q $lt]} { set score [expr {$score + 500}] }

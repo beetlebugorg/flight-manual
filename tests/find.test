@@ -291,3 +291,31 @@ test find-spoken-usage {a usage line in words for a screen reader: the words of 
     set fm::find::entries $keep
     unset -nocomplain fm::panel::optionSay
 } -result {{pathname pdf. option -file, writes the PDF to this file. option -x, the left edge of the area. option -y, with y} {puts, optional channel, string. option -nonewline} {lappend var name, optional value and more}}
+
+proc nestIndex {} {
+    set pages {
+        {page ref/web/usb/request/ title web::usb::request description {A USB request.} body {<p>Request.</p>} group Reference usage {web::usb::request dev}}
+        {page ref/web/new/ title web::new description {Makes a web thing.} body {<p>New.</p>} group Reference usage {web::new}}
+        {page ref/train/bpe/ title ztcl::train::bpe description {Trains BPE.} body {<p>Train.</p>} group Reference usage {ztcl::train::bpe}}
+        {page guide/web/ title {The web} description {Web pages.} body {<h2 id="web">Web</h2><p>A web page.</p>} group Guides}
+        {page changelog/ title Changelog description {Changes.} body {<h2 id="web">Web</h2><p>web usb request train bpe web</p>} group Guides}
+    }
+    fm::find::load [fm::search::index $pages {Commands Guides} {} {} {} {}]
+    fm::find::text [fm::search::plain $pages]
+}
+
+test find-nested-tail {the words of a query are the last parts of a name} -body {
+    nestIndex
+    list [first "usb request"] [first "web usb request"] [first "train bpe"]
+} -result {ref/web/usb/request/ ref/web/usb/request/ ref/train/bpe/}
+
+test find-nested-colons {a query with :: gives no boost to a title with no ::} -body {
+    nestIndex
+    list [dict get [lindex [fm::find::find web::] 0] kind] [dict get [lindex [fm::find::find web::us] 0] page] [lindex [dict keys [fm::find::groups [fm::find::find web::]]] 0]
+} -result {command ref/web/usb/request/ Commands}
+
+test find-nested-changelog {a section of a changelog comes after a guide} -body {
+    nestIndex
+    set pg [lmap r [fm::find::find web] { dict get $r page }]
+    expr {[lsearch $pg guide/web/] < [lsearch $pg changelog/]}
+} -result 1
