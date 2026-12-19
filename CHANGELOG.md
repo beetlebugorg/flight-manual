@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v1.0.0-alpha.10 (2026-12-19)
+
+### Fixed
+
+- The keys of the search for a screen reader (`fm-help`) showed as text over the top bar on a site with a style of its own: `panel.css` hides them on each style.
+
 ## v1.0.0-alpha.9 (2026-12-19)
 
 ### Added
