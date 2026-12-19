@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.0.0-alpha.9 (2026-12-19)
+
 ### Added
 
 - The site key `glyph` and the slot `{{glyph}}`: the style `beetlebug` shows the glyph of the brand, such as `tcl`, in a box before the title in the top bar (#208).
@@ -13,6 +15,8 @@
 - The style `beetlebug` has the grip of the menu: a handle on the right edge of the menu at a width of 960 pixels or more sets its width, and the page keeps the width (beetlebugorg/ztcl#2109).
 
 ### Changed
+
+- The search ranks a nested command name: the words of a query that are the last parts of a name with `::`, such as `usb request` for `web::usb::request` or `train bpe` for `ztcl::train::bpe`, count as the exact name. A query with `::`, such as `web::`, matches no title without `::`, so the commands come first. A section of a changelog comes after the commands and the guides, unless the query is its title (#231).
 
 - A screen reader reads each option of a command row of the search panel as "option -file, writes the PDF to this file": the name of the option and its summary in the reference. The search has an entry for each option of a subcommand of the reference, as for the options of a command (#228).
 - A screen reader reads a result row of a command in the search panel as a sentence: the name, the kind, the description of its page, and the usage line in words ("optional dash file with file"), not the `?` marks of the usage line (#227).
