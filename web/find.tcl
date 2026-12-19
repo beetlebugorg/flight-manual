@@ -995,7 +995,16 @@ proc fm::find::byScore {a b} {
 proc fm::find::groups {results {capped 1}} {
     variable order
     variable caps
-    set results [tidy $results]
+    # A result of another site has the key `site`: its own engine tidied
+    # it. The merge of the sites ranks by score, as the rows stand.
+    set own [tidy [lmap r $results { if {[dict exists $r site]} continue; set r }]]
+    set other [lmap r $results { if {![dict exists $r site]} continue; set r }]
+    if {[llength $other]} {
+        set results [lsort -decreasing -real -index 0 [lmap r [concat $own $other] { list [dict get $r score] $r }]]
+        set results [lmap x $results { lindex $x 1 }]
+    } else {
+        set results $own
+    }
     set by {}
     foreach r $results {
         set g [dict get $r group]

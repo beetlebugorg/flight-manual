@@ -13,8 +13,9 @@
 # file), the first query sets data-fm-also-go, the loader fetches
 # search.json of each other site, and it gives each index to
 # `fm::panel::site`. Each site
-# has its own engine, a copy of fm::find (`fm::find::site`), and a group
-# "In NAME" after the groups of this site. A fetch that fails drops that
+# has its own engine, a copy of fm::find (`fm::find::site`). Its results
+# join the groups of this site by kind, ranked by score with the results
+# of this site, and a row shows the name of the site. A fetch that fails drops that
 # site with no error (`fm::panel::siteGone`). When a query first shows
 # results of a site, the panel puts its name in data-fm-also-text, and
 # the loader gives the text of search.txt of that site to
@@ -165,8 +166,6 @@ namespace eval fm::panel {
     # data-fm-also-text, and a key for each site whose text is loaded.
     variable textAsked {}
     variable siteTexts {}
-    # The most results of another site in its group of the panel.
-    variable siteCap 5
 }
 
 # A live window of CODE in a new element of size W by H CSS pixels, with
@@ -396,8 +395,8 @@ proc fm::panel::label {group} {
     }
 }
 
-# The group of the result R in its own site: the group of a result of
-# another site is "In NAME", and the key `of` has its group there.
+# The group of the result R in its own site: the key `of` of a result of
+# another site has the same group as the key `group`.
 proc fm::panel::groupIn {r} {
     expr {[dict exists $r of] ? [dict get $r of] : [dict get $r group]}
 }
@@ -442,17 +441,19 @@ proc fm::panel::fill {i r} {
     set tm [el o${i}tm b]
     set tb [el o${i}tb span]
     set k [el o${i}k span {class fm-kind}]
+    set sn [el o${i}s span {class fm-site}]
     set l [el o${i}l span {class fm-line}]
     set pre [el o${i}a span]
     set m [el o${i}m mark]
     set post [el o${i}b span]
     foreach e [list $ta $tm $tb] { dom append $t $e }
     dom append $head $t
+    dom append $head $sn
     dom append $head $k
     dom append $o $head
     dom append $o $l
     foreach e [list $pre $m $post] { dom append $l $e }
-    foreach e [list $o $head $t $ta $tm $tb $k $l $pre $m $post] { dict set mine $e $i }
+    foreach e [list $o $head $t $ta $tm $tb $sn $k $l $pre $m $post] { dict set mine $e $i }
     dom attr $o href [expr {[dict get $r kind] eq "filter" ? "#fm-filter" : [href $r]}]
     dom attr $o aria-selected false
     # A click on a filter row makes its pill.
@@ -470,6 +471,8 @@ proc fm::panel::fill {i r} {
     dom text $tb $c
     dom text $k [expr {$more ? "" : [kindLabel $r]}]
     hide $k $more
+    dom text $sn [expr {[dict exists $r site] ? [dict get $r site] : ""}]
+    hide $sn [expr {![dict exists $r site]}]
     set usage [expr {[dict get $r kind] in {command subcommand option} && [groupIn $r] ne [dict get $::fm::find::groupOf text]}]
     dom class $l [expr {$usage ? "add" : "remove"}] fm-usage
     lassign [expr {$more ? {"" "" ""} : [lineOf $r]}] a b c
@@ -637,7 +640,8 @@ proc fm::panel::show {q} {
     # The groups of the other sites, after the groups of this site. After
     # the first query, the loader fetches their indexes (`alsoStart`).
     if {!$empty} { alsoStart }
-    set sgroups [expr {$empty ? {} : [alsoGroups $q [expr {!$page}]]}]
+    set srows [expr {$empty ? {} : [alsoRows $q]}]
+    set results [concat $results $srows]
     set counts [fm::find::counts $results]
     set groups [fm::find::groups $results [expr {!$page}]]
     # The filters whose name starts with the word of the field, such as
@@ -656,16 +660,9 @@ proc fm::panel::show {q} {
         dom attr [dict get $el panel] data-fm-url ./
     }
     # No result: the titles near the words of the query.
-    if {!$empty && ![llength $groups] && ![llength $sgroups] && $did eq "" && ![dict get [fm::find::parse $q] on]} {
+    if {!$empty && ![llength $groups] && $did eq "" && ![dict get [fm::find::parse $q] on]} {
         set near [fm::find::suggest $q]
         if {[llength $near]} { set groups [list "Did you mean" $near] }
-    }
-    set siteOf {}
-    foreach sg $sgroups {
-        lassign $sg name rs total site url
-        lappend groups $name $rs
-        dict set counts $name $total
-        dict set siteOf $name [list $site $url]
     }
     foreach {name rs} $groups {
         set g [el g$gi div [list role group aria-labelledby fm-g$gi class fm-group]]
@@ -676,14 +673,7 @@ proc fm::panel::show {q} {
         lappend starts $oi
         # A group with more results than it shows ends with a row that
         # opens the search page.
-        # A group of another site ends with a row that opens the search
-        # page of that site.
-        if {!$page && [dict exists $siteOf $name]} {
-            lassign [dict get $siteOf $name] site url
-            set more [expr {$total - [llength $rs]}]
-            lappend rs [dict create kind more group $name page "" anchor "" site $site url ${url}search/?q=[urlencode [string trim $q]] \
-                title [expr {$more ? "$more more in $site" : "Search $site"}] line "" data "" score 0 entry -1 terms {}]
-        } elseif {!$page && $total > [llength $rs]} {
+        if {!$page && $total > [llength $rs]} {
             lappend rs [dict create kind more group $name page search/?q=[urlencode [string trim $q]] anchor "" \
                 title "[expr {$total - [llength $rs]}] more in $name" line "" data "" score 0 entry -1 terms {}]
         }
@@ -2042,35 +2032,29 @@ proc fm::panel::siteGone {name} {
     dict unset sites $name
 }
 
-# The groups of the other sites with a loaded index for the query Q, in
-# the order of data-also: a list of {GROUP RESULTS TOTAL NAME URL} with
-# a result. The group is "In NAME". Each result has the keys of `find`
-# and site (the name), url (the absolute URL of its page), and of (its
-# group in its own site). With CAPPED, a group has at most siteCap
-# results. No score mixes with the scores of this site.
-proc fm::panel::alsoGroups {q capped} {
+# The results of the other sites with a loaded index for the query Q, in
+# the order of data-also, tidied by the engine of each site. Each result
+# has the keys of `find` and site (the name), url (the absolute URL of
+# its page), and of (its group in its own site, which is its group).
+# `fm::find::groups` ranks them with the results of this site.
+proc fm::panel::alsoRows {q} {
     variable also
     variable sites
-    variable siteCap
     variable limit
     set out {}
     foreach {name url} $also {
         if {![dict exists $sites $name]} { continue }
         set ns ::fm::find::site::$name
         if {[catch {${ns}::tidy [${ns}::find $q $limit]} rs]} { continue }
-        set total [llength $rs]
-        if {!$total} { continue }
+        if {![llength $rs]} { continue }
         askText $name
-        if {$capped} { set rs [lrange $rs 0 $siteCap-1] }
-        set rs [lmap r $rs {
+        foreach r $rs {
             set a [dict get $r anchor]
             dict set r url $url[dict get $r page][expr {$a eq "" ? "" : "#$a"}]
             dict set r of [dict get $r group]
-            dict set r group "In $name"
             dict set r site $name
-            set r
-        }]
-        lappend out [list "In $name" $rs $total $name $url]
+            lappend out $r
+        }
     }
     return $out
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- The results of the other sites of `search_also` join the groups of this site (Commands, Guides, Options, Sections, Text), ranked by score with the results of this site. A row of another site shows the name of its site. The groups "In NAME" and their rows "N more in NAME" are gone.
+
 ### Fixed
 
 - The check of a PDF made a copy of the file for each object and ran regexps on all of the file. It now reads only bounded parts of the file: on a site of 60 pictures of 0.5 MB, the check takes 90 thousand compute units in place of 8 million (#230).

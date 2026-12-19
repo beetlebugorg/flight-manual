@@ -74,7 +74,7 @@ groups  {Commands Guides}
 | `reference` | A command reference in the format of ztcl: each command, option, and subcommand is an entry. |
 | `synonyms` | Other words for a word, such as `{checkbox checkbutton}`. |
 | `wasm` | A folder of the site with its own `ztcl.mjs` and `ztcl-host.wasm`, such as `playground`. |
-| `search_also` | The other sites of the search, with a group of results of each ([Other sites](#other-sites)). |
+| `search_also` | The other sites of the search, with their results in the groups ([Other sites](#other-sites)). |
 
 The slot `{{search}}` of a page template puts the field where the template has it. Each built-in style and the header of the site kit have it at the center of the page, with the same box: 440 px wide (less on a screen under 1200 px), 36 px high, and 12 px from the top of the page. So the field has the same place on each site, whatever the length of the name of the site. The header of the site kit has the links of the site in a sub-bar under the top bar.
 
@@ -139,10 +139,10 @@ search_also  {ztcl https://beetlebug.org/ztcl/ ztk https://beetlebug.org/ztk/}
 ```
 
 - After the first query, the panel fetches `search.json` of each other site, one time for each load of the page. The browser keeps the files in its cache.
-- The results of this site come first, as with no other site. Then each other site has a group, such as "In ztk", with 5 results at most. The last row of the group opens the search page of that site with the query.
-- Each site has its own engine: a copy of the procs of `fm::find` in the namespace `fm::find::site::NAME`, with the index of that site. The scores of two sites do not mix, so the groups stay apart, and an exact name of another site, such as `ztk::webview` on the ztcl site, is the first result of its group.
+- The results of the other sites join the groups of this site by kind: Commands, Guides, Options, Sections, and Text. A group ranks its results by score, so a relevant command of ztk is next to a relevant command of ztcl. A result of another site shows the name of its site, such as "ztk", in its row. The caps of the groups apply to all the results of a group.
+- Each site has its own engine: a copy of the procs of `fm::find` in the namespace `fm::find::site::NAME`, with the index of that site. The scores of the sites use the same rules, so the merge ranks them together.
 - A result of another site links to its page on that site. When a query first shows a result of a site, the panel fetches `search.txt` of that site, one time. Then each result of that site shows a snippet of the text of its page with the match marked, as a result of this site does, and its pane shows the heading of the section of the match. Until the text arrives, or when its fetch fails, a result shows the line of its entry.
-- The search page has the same groups, with all their results.
+- The search page has the same groups, with all their results and no caps.
 - The status line names the sites that the search searched, such as "12 results in this site and ztk".
 - The search needs no server: the sites are on one origin. A fetch that fails, such as on a local build or from another origin with no CORS, drops that site with no error.
 

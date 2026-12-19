@@ -181,21 +181,43 @@ test find-site-1 {fm::find::site: the engine of another site has its own index, 
     set fm::find::hooks {query {} rank {}}
 } -result {::fm::find::site::b cmd/lsort/ 9 ref/lsort/ 8 {}}
 
-test find-site-2 {the panel has a group "In NAME" of another site with at most 5 results, URLs of that site, and the searched sites} -body {
+test find-site-2 {the results of another site join the groups of this site, ranked by score, with URLs of that site, and the searched sites} -body {
     findIndex
     set fm::panel::also {b https://x.org/b/ c /c/}
     set fm::panel::sites {}
     fm::panel::site b https://x.org/b/ [otherIndex]
-    set g [fm::panel::alsoGroups lsort 1]
-    lassign [lindex $g 0] name rs total site url
-    set all [lindex [fm::panel::alsoGroups sort 0] 0 1]
-    list [llength $g] $name [dict get [lindex $rs 0] url] [dict get [lindex $rs 0] of] [dict get [lindex $rs 0] site] \
-        [fm::panel::href [lindex $rs 0]] [llength [lindex [fm::panel::alsoGroups sort 1] 0 1]] [llength $all] [fm::panel::searched]
+    set rows [fm::panel::alsoRows lsort]
+    set r0 [lindex $rows 0]
+    set g [fm::find::groups [concat [fm::find::find lsort 20] $rows] 0]
+    set cmds [dict get $g Commands]
+    set scores [lmap r $cmds { dict get $r score }]
+    set tagged [lmap r $cmds { if {![dict exists $r site]} continue; dict get $r page }]
+    list [llength $rows] [dict get $r0 url] [dict get $r0 of] [dict get $r0 group] [dict get $r0 site] [fm::panel::href $r0] \
+        [expr {$scores eq [lsort -decreasing -real $scores]}] $tagged [fm::panel::searched]
 } -cleanup {
     catch {namespace delete ::fm::find::site::b}
     set fm::panel::also {}
     set fm::panel::sites {}
-} -result {1 {In b} https://x.org/b/cmd/lsort/ Commands b https://x.org/b/cmd/lsort/ 5 7 { in this site and b}}
+} -result {1 https://x.org/b/cmd/lsort/ Commands Commands b https://x.org/b/cmd/lsort/ 1 cmd/lsort/ { in this site and b}}
+
+test find-site-2b {a command of another site that outscores a guide of this site ranks first in Commands, with its site} -body {
+    set own {
+        {page "" title Pad description {The launch pad.} body {<p>Fuel.</p>} group {}}
+        {page guide/tips/ title {Tips on lsort} description {Tips.} body {<p>Sorting tips.</p>} group Guides}
+    }
+    fm::find::load [fm::search::index $own {Commands Guides} {} {} {} ""]
+    fm::find::text [fm::search::plain $own]
+    set fm::panel::also {b https://x.org/b/}
+    set fm::panel::sites {}
+    fm::panel::site b https://x.org/b/ [otherIndex]
+    set g [fm::find::groups [concat [fm::find::find lsort 20] [fm::panel::alsoRows lsort]] 0]
+    set first [lindex [dict get $g Commands] 0]
+    list [lindex $g 0] [dict get $first site] [dict get $first title] [dict exists [lindex [dict get $g Guides] 0] site]
+} -cleanup {
+    catch {namespace delete ::fm::find::site::b}
+    set fm::panel::also {}
+    set fm::panel::sites {}
+} -result {Commands b lsort 0}
 
 test find-site-3 {a failed fetch and an index that does not load drop the site with no error} -body {
     findIndex
@@ -203,7 +225,7 @@ test find-site-3 {a failed fetch and an index that does not load drop the site w
     set fm::panel::sites {}
     fm::panel::siteGone c
     fm::panel::site b /b/ "not json"
-    list [fm::panel::alsoGroups sort 1] [fm::panel::searched] [namespace exists ::fm::find::site::b]
+    list [fm::panel::alsoRows sort] [fm::panel::searched] [namespace exists ::fm::find::site::b]
 } -cleanup {
     set fm::panel::also {}
 } -result {{} {} 0}
@@ -215,12 +237,12 @@ test find-site-4 {a site with results gets its text asked one time; with its tex
     set fm::panel::textAsked {}
     set fm::panel::siteTexts {}
     fm::panel::site b https://x.org/b/ [otherIndex]
-    set before [lindex [fm::panel::alsoGroups insertion 1] 0 1 0]
-    fm::panel::alsoGroups insertion 1
+    set before [lindex [fm::panel::alsoRows insertion] 0]
+    fm::panel::alsoRows insertion
     set line [fm::panel::lineOf $before]
     set local [llength $fm::find::text]
     fm::panel::siteText b [fm::search::plain [otherPages]]
-    set r [lindex [fm::panel::alsoGroups insertion 1] 0 1 0]
+    set r [lindex [fm::panel::alsoRows insertion] 0]
     list $fm::panel::textAsked [dict get $r page] $line [fm::panel::lineOf $r] \
         [dict get [fm::find::site::b::section $r] heading] [expr {[llength $fm::find::text] == $local}]
 } -cleanup {

@@ -126,6 +126,12 @@ form.fm-search .fm-panel.fm-empty, form.search .fm-panel.fm-empty { height: auto
   flex: none; margin-left: auto; font-size: 12px; font-weight: 600; line-height: 1.5; padding: 0 6px; border-radius: 4px;
   color: var(--text-2, var(--muted, GrayText)); border: 1px solid var(--line, GrayText);
 }
+/* The name of another site, on the row of its result. */
+.fm-site {
+  flex: none; margin-left: auto; font: 12px/1.5 var(--mono, ui-monospace, monospace); padding: 0 6px; border-radius: 4px;
+  color: var(--text-2, var(--muted, GrayText)); background: var(--bg-2, transparent); border: 1px solid var(--line, GrayText);
+}
+.fm-site + .fm-kind { margin-left: 6px; }
 /* The line: two lines at most. */
 .fm-line {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: 2px;
