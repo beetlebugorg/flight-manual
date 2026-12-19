@@ -680,6 +680,16 @@ proc fm::find::find {query {limit 20}} {
         set tailOf [expr {[llength $parts] > 1 && [join [lrange $parts end-[expr {$nq - 1}] end] " "] eq $qn}]
         # A query with "::" is a name: a title with no "::" is not it.
         set plain [expr {$colons && [string first :: $lt] < 0}]
+        # A query with "::" names a namespace: a name with "::" that does
+        # not have that namespace as one of its parts ("ztk::webview" for
+        # "web::") comes after the names that have it.
+        if {$colons && !$plain} {
+            set qparts [lmap p [split [string map {:: \u0000} [string trimright $q :]] \u0000] { if {$p eq ""} continue; set p }]
+            set head [lindex $qparts 0]
+            if {$head ne "" && ![regexp -- "(^|\[^a-z0-9_\])[regsub -all {\W} $head {\\&}]::" $lt]} {
+                set score [expr {$score - 300}]
+            }
+        }
         if {$lt eq $q} {
             set score [expr {$score + ($kind eq "heading" ? 450 : 2000)}]
         } elseif {!$plain && ($tn eq $qn || $tailOf || ($nq > 1 && $tail eq $glued))} {
