@@ -737,6 +737,43 @@ proc fm::build::iconlink {root file} {
 # REPO is a repository on github.com, or "". The mark is the one of
 # GitHub (Octicons, MIT), with no change: GitHub permits it only as a
 # link to GitHub.
+# The parts of the choice of a code language, for the key
+# code_languages: a list of the head, the menu of the slot
+# {{code-lang}}, and the attribute of <html>. Each is "" with no key.
+#
+# The head has a script that reads the choice of the reader from
+# localStorage (the key fm-code-lang) and sets data-code-lang of <html>
+# before the first paint, a style that hides each element of the body
+# with another data-code-lang, and assets/code-lang.js
+# (web/code-lang.js). The attribute of <html> is the default, the first
+# language, so a page with no script shows the default. The menu is
+# hidden until the script shows it. The choice is a code language, not
+# the spoken language of the page: it never sets lang or hreflang.
+proc fm::build::codelang {site root} {
+    set langs [dict get $site code_languages]
+    if {![llength $langs]} { return {"" "" ""} }
+    set ids [dict keys $langs]
+    set first [lindex $ids 0]
+    set head "<script>try{var c=localStorage.getItem(\"fm-code-lang\");if(c&&[str " [join $ids " "] "].indexOf(\" \"+c+\" \")>=0)document.documentElement.dataset.codeLang=c}catch(e){}</script>\n"
+    set hide {}
+    foreach id $ids {
+        lappend hide "html\[data-code-lang=\"$id\"\] body \[data-code-lang\]:not(\[data-code-lang=\"$id\"\])"
+    }
+    append head "<style>[join $hide ,\n]{display:none!important}\n.fm-code-lang\[hidden\]{display:none}</style>\n"
+    set json "{[join [lmap {id name} $langs { string cat [str $id] : [str $name] }] ,]}"
+    append head "<script src=\"${root}assets/code-lang.js\" data-langs=\"[esc $json]\" defer></script>\n"
+    set opts ""
+    foreach {id name} $langs { append opts "<option value=\"[esc $id]\">[esc $name]</option>" }
+    set icon {<svg class="fm-code-lang-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4 1.5 8l4 4M10.5 4l4 4-4 4"/></svg>}
+    set menu "<label class=\"fm-code-lang\" hidden>$icon<span class=\"fm-code-lang-name\">Code:</span><select class=\"fm-code-lang-select\" aria-label=\"Code language\">$opts</select></label>"
+    return [list $head $menu " data-code-lang=\"[esc $first]\""]
+}
+
+# A JSON string.
+proc fm::build::str {text} {
+    return "\"[string map {\\ \\\\ \" \\\" \n \\n \t \\t} $text]\""
+}
+
 proc fm::build::repolink {repo} {
     if {![regexp {^https://github\.com/[^/?#]+/[^/?#]+/?$} $repo]} { return "" }
     return "<a class=\"repo\" href=\"[esc [string trimright $repo /]]\" aria-label=\"GitHub\" title=\"The source on GitHub\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z\"/></svg></a>"
@@ -876,7 +913,9 @@ proc fm::build::document {site tpl p nav pager script} {
         repo [repolink [dict get $site repo]] bookpdf $bookpdf site [esc $stitle] title [esc $title] root $root lang $lang \
         url [esc $url$page] nav $nav content [dict get $p body] \
         toc [dict get $p toc] pager $pager search $search logo $logo]
-    set head "<!doctype html>\n<html lang=\"$lang\"><head><meta charset=\"utf-8\">\n"
+    lassign [codelang $site $root] chead cmenu chtml
+    dict set slots code-lang $cmenu
+    set head "<!doctype html>\n<html lang=\"$lang\"$chtml><head><meta charset=\"utf-8\">\n"
     append head "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
     append head "<title>$full</title>\n"
     append head "<meta name=\"description\" content=\"[dict get $p description]\">\n"
@@ -907,6 +946,7 @@ proc fm::build::document {site tpl p nav pager script} {
         }
         append head "<meta name=\"twitter:card\" content=\"summary_large_image\">\n"
     }
+    append head $chead
     append head [preloads $site $root]
     append head [panelhead $site $root]
     append head $script
@@ -1618,7 +1658,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
         if {$html ne ""} { lappend write search/index.html $html }
         lap templates
         set hook [expr {[fm::plugin::has search] ? {fm::plugin::call search} : ""}]
-        if {[catch {fm::search::index $done [dict get $site groups] [references $site $io] [dict get $site kinds] [dict get $site synonyms] $hook [dict get $site panel]} index]} {
+        if {[catch {fm::search::index $done [dict get $site groups] [references $site $io] [dict get $site kinds] [dict get $site synonyms] $hook [dict get $site panel] [dict get $site code_languages]} index]} {
             fault $index
             set index ""
         }
@@ -1646,6 +1686,7 @@ proc fm::build::site {text io {where site.fm} {strict 0} {pdf 1}} {
             lappend copy fm:web/search.js assets/search.js
         }
     }
+    if {[llength [dict get $site code_languages]]} { lappend copy fm:web/code-lang.js assets/code-lang.js }
     set all $done
     if {[dict get $site search]} { lappend all [dict create page search/] }
     # A page that a plugin writes with the hook files, such as a landing

@@ -403,7 +403,14 @@ proc fm::panel::groupIn {r} {
 
 # The label of the kind of the result R.
 proc fm::panel::kindLabel {r} {
-    label [groupIn $r]
+    set k [label [groupIn $r]]
+    # The code language of the entry (the key code_languages).
+    if {[dict exists $r entry] && ![dict exists $r site] && [string is integer -strict [dict get $r entry]]
+        && [dict get $r entry] >= 0} {
+        set mark [lindex $::fm::find::entries [dict get $r entry] 8]
+        if {$mark ne ""} { set k [expr {$k eq "" ? $mark : "$k · $mark"}] }
+    }
+    return $k
 }
 
 # The line of a result: a list of the text before the match, the match,
@@ -1249,12 +1256,16 @@ proc fm::panel::codeBlock {el text {term 0} {out ""}} {
     dom append $el $box
 }
 
-# The programming language of the page: the attribute data-lang of
-# <body>, which a menu of the site sets, such as the menu Language of
-# ztcl. "" when the page has none.
+# The programming language of the page: the attribute data-code-lang of
+# <body>, which web/code-lang.js sets for the key code_languages, else
+# data-lang of <body>, which a menu of the site sets, such as the menu
+# Language of ztcl. "" when the page has none.
 proc fm::panel::lang {} {
-    if {[catch {dom attr [dom query body] data-lang} l]} { return "" }
-    return $l
+    set body [dom query body]
+    foreach a {data-code-lang data-lang} {
+        if {![catch {dom attr $body $a} l] && $l ne ""} { return $l }
+    }
+    return ""
 }
 
 # The data of the result R in the language of the page, as a list of the

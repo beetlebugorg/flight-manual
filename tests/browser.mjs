@@ -87,6 +87,23 @@
 // show. At both widths the links of the footer show too. Each link has
 // a box inside the window, and one link has aria-current="page".
 //
+// With -codelang PATH -codelang-next NEXT, PATH and NEXT are pages of a
+// site with the key code_languages, each with an <h1> for each language
+// (data-code-lang) and a group of tabs with a label for each language.
+// The script checks:
+//
+// - the default: with no stored choice, <html> has the first language,
+//   the <h1> of that language is the only one that shows, its tab is
+//   open, and the menu of the top bar (.fm-code-lang) shows it;
+// - the switch: a click on the label of the second language sets the
+//   choice for the site, in localStorage (fm-code-lang), and the <h1>,
+//   the tabs, and the menu follow it; lang of <html> does not change;
+// - the memory: NEXT opens in the second language, and a change of the
+//   menu back to the first language opens its tabs;
+// - no script: with scripts off and a stored choice of the second
+//   language, PATH shows the tab and the <h1> of the default, and no
+//   menu.
+//
 // It prints the time from the first key to the panel, and the bytes of
 // the first search, at the desktop size with no CPU throttling and with
 // a CPU 4 times slower. The script talks to Chromium with the
@@ -112,6 +129,8 @@ const typing = opt("-typing");
 const themeAt = opt("-theme");
 const themeOther = opt("-theme-other");
 const linksAt = opt("-links");
+const codeAt = opt("-codelang");
+const codeNext = opt("-codelang-next");
 const menus = [];
 for (let m; (m = opt("-menu")) !== null;) menus.push(m);
 const shots = opt("-shots");
@@ -742,6 +761,60 @@ if (themeAt !== null) {
   check(`theme ${themeAt}: a second click gives Dark`, (await js(state)).join() === "dark,dark,Dark", (await js(state)).join());
   await js(`document.querySelector(".bb-theme").click()`);
   check(`theme ${themeAt}: a third click gives Auto, with no data-theme and no stored value`, (await js(state)).join() === "auto,,Auto", (await js(state)).join());
+}
+
+if (codeAt !== null) {
+  await send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 900, deviceScaleFactor: 1, mobile: false });
+  await open(base + codeAt);
+  await js(`localStorage.removeItem("fm-code-lang")`);
+  await open(base + codeAt);
+  await pause(200);
+  // The state: the language of <html>, the stored choice, the <h1> that
+  // show, the labels of the open tabs, the menu (or "hidden"), and lang.
+  const state = `(() => {
+    const shown = (e) => e.getClientRects().length > 0;
+    const m = document.querySelector(".fm-code-lang");
+    const tabs = [...document.querySelectorAll(".tabs > input:checked")].map((i) => document.querySelector('label[for="' + i.id + '"]').textContent.trim().toLowerCase());
+    const open = [...document.querySelectorAll(".tabs > .tab")].filter(shown).length;
+    return JSON.stringify({ lang: document.documentElement.dataset.codeLang || "", stored: localStorage.getItem("fm-code-lang") || "",
+      h1: [...document.querySelectorAll("main h1")].filter(shown).map((h) => h.textContent.trim()),
+      tabs: [...new Set(tabs)], open, menu: !m || !shown(m) ? "hidden" : m.querySelector("select").value,
+      html: document.documentElement.lang });
+  })()`;
+  const st = async () => JSON.parse(await js(state));
+  let s0 = await st();
+  const [first, second] = await js(`Object.keys(JSON.parse(document.querySelector("script[data-langs]").dataset.langs))`);
+  const h1Of = async (id) => js(`[...document.querySelectorAll('main h1[data-code-lang="${id}"]')].map((h) => h.textContent.trim())`);
+  const h1First = await h1Of(first), h1Second = await h1Of(second);
+  check(`codelang ${codeAt}: the default is ${first}: the <h1>, the tabs, and the menu`,
+    s0.lang === first && s0.stored === "" && s0.h1.join() === h1First.join() && s0.tabs.join() === first && s0.menu === first, JSON.stringify(s0));
+  await js(`(() => { const i = [...document.querySelectorAll(".tabs > input")].find((i) => document.querySelector('label[for="' + i.id + '"]').textContent.trim().toLowerCase() === ${JSON.stringify(second)}); document.querySelector('label[for="' + i.id + '"]').click(); })()`);
+  await pause(100);
+  let s1 = await st();
+  check(`codelang ${codeAt}: a click on the tab ${second} sets the choice for the site`,
+    s1.lang === second && s1.stored === second && s1.h1.join() === h1Second.join() && s1.tabs.join() === second && s1.menu === second && s1.html === s0.html, JSON.stringify(s1));
+  if (codeNext !== null) {
+    await open(base + codeNext);
+    await pause(200);
+    const h1n = await h1Of(second);
+    let s2 = await st();
+    check(`codelang ${codeNext}: the next page opens in ${second}`,
+      s2.lang === second && s2.h1.join() === h1n.join() && s2.tabs.join() === second && s2.menu === second, JSON.stringify(s2));
+    await js(`(() => { const s = document.querySelector("select.fm-code-lang-select"); s.value = ${JSON.stringify(first)}; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    await pause(100);
+    s2 = await st();
+    check(`codelang ${codeNext}: the menu sets ${first} again`,
+      s2.lang === first && s2.stored === first && s2.tabs.join() === first, JSON.stringify(s2));
+    await js(`localStorage.setItem("fm-code-lang", ${JSON.stringify(second)})`);
+  }
+  await send("Emulation.setScriptExecutionDisabled", { value: true });
+  await open(base + codeAt);
+  await pause(200);
+  const s3 = await st();
+  check(`codelang ${codeAt}: with no script the page shows the default ${first} and no menu`,
+    s3.h1.join() === h1First.join() && s3.tabs.join() === first && s3.open === 1 && s3.menu === "hidden", JSON.stringify(s3));
+  await send("Emulation.setScriptExecutionDisabled", { value: false });
+  await js(`localStorage.removeItem("fm-code-lang")`);
 }
 
 if (typing) {

@@ -44,6 +44,9 @@ sed -i -e 's|<span class="bb-glyph" aria-hidden="true">fm</span><span class="bb-
 cp styles/manual/site.css "$tmp/kit2/site/manual.css"
 sed -i -e '/assets\/manual\/fonts/d' -e 's|assets/manual/site.css|assets/site/manual.css|' "$tmp/kit2/head.html"
 "$prog" build -strict -site "$tmp/api/site.fm" -style "$tmp/kit2" "$tmp/site/kit2" > /dev/null
+# The test site of the choice of a code language (code_languages), at
+# codelang/.
+"$prog" build -strict -site tests/codelang/site.fm "$tmp/site/codelang" > /dev/null
 port=${PORT:-18800}
 python3 -m http.server -d "$tmp/site" -b 127.0.0.1 "$port" > /dev/null 2>&1 &
 server=$!
@@ -58,6 +61,9 @@ node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -typing guides/make-
 # The theme button of the style beetlebug: the choice stays after a load,
 # and the docs site on the same origin, with the same key, has it too.
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -theme gallery/beetlebug/ -theme-other install/
+# The choice of a code language: the default, a switch, the memory
+# from page to page, and the page with no script.
+node tests/browser.mjs "$browser" "http://127.0.0.1:$port/codelang/" "" open/ -search open -codelang open/ -codelang-next close/
 # The links of the key links of the style beetlebug at 1280 and 360 px.
 node tests/browser.mjs "$browser" "http://127.0.0.1:$port/" -links gallery/beetlebug/guide/count/
 # The project menu of the site kit in a small window: the style beetlebug

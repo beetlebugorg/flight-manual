@@ -51,9 +51,9 @@ The index has:
 - `v`: 3, the format;
 - `groups`: the names of the groups of the search page, in their order;
 - `pages`: each page, with its path, its title, its meta description, the number of its group, and the usage line of a command;
-- `heads`: each heading of level 2 and 3, with its page, its anchor, and its text;
+- `heads`: each heading of level 2 and 3, with its page, its anchor, and its text, and the name of its code language for a site with the key `code_languages`. A title of the page in a code language (an `<h1>` with `data-code-lang`) is a heading with the anchor `""`;
 - `lang`: the programming language of the data of the entries, when the hook `search` gives it;
-- `kinds` and `entries`: the kinds of the entries in their order, and each entry, with its kind, its page, its anchor, its title, one line of text, its data when it has data, and its data in other languages when it has them;
+- `kinds` and `entries`: the kinds of the entries in their order, and each entry, with its kind, its page, its anchor, its title, one line of text, its data when it has data, its data in other languages when it has them, and the name of its code language when it has one ([Code language](../guides/code-language.md));
 - `words`: each word and the pages that have it. A list of pages is the steps between the page numbers in base 36, then `;` and the count of the word on each page, one base-36 digit for each page (at most 35);
 - `common`: the common words;
 - `lens`: the count of the words of each page;

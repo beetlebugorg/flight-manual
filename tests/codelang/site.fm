@@ -1,0 +1,15 @@
+# A small site with the key code_languages, for the tests of the choice
+# of a code language: tests/codelang.test, and tests/browser.sh with
+# tests/browser.mjs -codelang. The plugin api.tcl writes two pages of
+# functions, each with an <h1> and a tab for Zig and for C.
+format 1
+title  Geo
+url    https://example.com/geo/
+style  beetlebug
+search 1
+panel  1
+plugins {api.tcl}
+code_languages {zig Zig c C}
+pages {
+    docs/index.md    ""     Overview
+}

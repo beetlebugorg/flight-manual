@@ -1,0 +1,75 @@
+# The choice of a code language: the key code_languages of the site file,
+# the parts of each page (lib/build.tcl, codelang), and the marks of the
+# search index (lib/search.tcl, codemarks). tests/browser.mjs -codelang
+# checks the script web/code-lang.js in a browser.
+source [file join [file dirname [info script]] helpers.tcl]
+
+test codelang-1 {code_languages is a list of pairs with unique ids} -body {
+    set s [fm::sitefile::parse "format 1\ntitle a\nurl https://a.b/\ncode_languages {zig Zig c C}\n"]
+    set out [list [dict get $s code_languages]]
+    foreach v {{zig} {Zig Zig} {zig Zig zig Z} {}} {
+        catch {fm::sitefile::parse "format 1\ntitle a\nurl https://a.b/\ncode_languages [list $v]\n"} msg
+        lappend out [string match {site.fm:4: *} $msg]
+    }
+    set out
+} -result {{zig Zig c C} 1 1 1 1}
+
+test codelang-2 {a site with no code_languages has none of the parts} -body {
+    fake::site { docs/index.md "# Pad\n\nThe pad.\n" }
+    set r [fake::build "format 1\ntitle Pad\nurl https://a.b/\nsearch 1\n"]
+    set html [fake::out $r index.html]
+    list [string match *data-code-lang* $html] [string match *code-lang.js* $html] \
+        [expr {"fm:web/code-lang.js" in [dict get $r copy]}]
+} -result {0 0 0}
+
+test codelang-3 {with code_languages each page has the default on <html>, the early script, the style, and the script} -body {
+    fake::site { docs/index.md "# Pad\n\nThe pad.\n" }
+    set r [fake::build "format 1\ntitle Pad\nurl https://a.b/\ncode_languages {zig Zig c C}\n"]
+    set html [fake::out $r index.html]
+    list [regexp {<html lang="en" data-code-lang="zig">} $html] \
+        [string match {*localStorage.getItem("fm-code-lang")*} $html] \
+        [string match {*html\[data-code-lang="c"\] body \[data-code-lang\]:not(\[data-code-lang="c"\])*} $html] \
+        [string match {*assets/code-lang.js" data-langs="\{&quot;zig&quot;:&quot;Zig&quot;,&quot;c&quot;:&quot;C&quot;\}" defer*} $html] \
+        [expr {[dict get [dict get $r copy] fm:web/code-lang.js] eq "assets/code-lang.js"}] \
+        [string match *hreflang* $html]
+} -result {1 1 1 1 1 0}
+
+test codelang-4 {the slot code-lang is the hidden menu, and empty with no key} -body {
+    list [lindex [fm::build::codelang [dict create code_languages {}] ""] 1] \
+        [regexp {^<label class="fm-code-lang" hidden><svg[^>]*>.*</svg><span class="fm-code-lang-name">Code:</span><select class="fm-code-lang-select" aria-label="Code language"><option value="zig">Zig</option><option value="c">C</option></select></label>$} \
+            [lindex [fm::build::codelang [dict create code_languages {zig Zig c C}] ""] 1]]
+} -result {{} 1}
+
+test codelang-5 {codemarks: the language of a heading in a tab or in an element with data-code-lang, and the titles} -body {
+    set b {<h1 data-code-lang="zig">Map.open</h1><h1 data-code-lang="c">geo_open</h1>
+<h2 id="all">All</h2>
+<div class="tabs"><input type="radio" name="t" id="a" checked><label for="a">Zig</label><div class="tab">
+<h2 id="zig-synopsis">Synopsis</h2><div><h3 id="deep">Deep</h3></div></div><input type="radio" name="t" id="b"><label for="b">C</label><div class="tab">
+<h2 id="synopsis">Synopsis</h2></div></div>
+<section data-code-lang="c"><h2 id="notes">Notes</h2></section>
+<div class="tabs"><input type="radio" name="u" id="x" checked><label for="x">Shell</label><div class="tab"><h2 id="sh">Sh</h2></div></div>}
+    set m [fm::search::codemarks $b {zig Zig c C}]
+    set heads {}
+    dict for {at l} [dict get $m heads] {
+        regexp {id="([^"]*)"} [string range $b $at [expr {$at + 30}]] -> id
+        lappend heads $id $l
+    }
+    list $heads [dict get $m titles] [fm::search::codemarks $b {}]
+} -result {{zig-synopsis Zig deep Zig synopsis C notes C} {{Map.open Zig} {geo_open C}} {heads {} titles {}}}
+
+test codelang-6 {the index marks the entries and the headings of each code language} -body {
+    set b {<h1 data-code-lang="zig">Map.open</h1><h1 data-code-lang="c">geo_open</h1>
+<div class="tabs"><input type="radio" name="t" id="a" checked><label for="a">Zig</label><div class="tab">
+<h2 id="zig-synopsis">Synopsis</h2></div><input type="radio" name="t" id="b"><label for="b">C</label><div class="tab">
+<h2 id="synopsis">Synopsis</h2></div></div>}
+    set p [dict create page open/ title geo_open description "Open." body $b group "" label geo_open]
+    set j [fm::search::index [list $p] {} {} {} {} "" 0 {zig Zig c C}]
+    regexp {"entries":\[(.*?)\],\n"groups"} $j -> entries
+    regexp {"heads":\[(.*?)\],\n"common"} $j -> heads
+    list $entries $heads
+} -result {{[3,"open/","","geo_open","Open.","",{},"C"],
+[3,"open/","","Map.open","Open.","",{},"Zig"],
+[4,"open/","zig-synopsis","Synopsis","geo_open","",{},"Zig"],
+[4,"open/","synopsis","Synopsis","geo_open","",{},"C"]} {[0,"","Map.open","Zig"],
+[0,"zig-synopsis","Synopsis","Zig"],
+[0,"synopsis","Synopsis","C"]}}

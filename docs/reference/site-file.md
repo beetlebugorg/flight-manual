@@ -44,6 +44,7 @@ The paths of the keys `docs`, `assets`, and the pages are relative to the source
 | `imagesize` | The width and the height of the card image in pixels, such as `imagesize {2400 1260}`. With the key `image`, the page has `og:image:width` and `og:image:height`. | none |
 | `imagealt` | The text for a screen reader of the card image. With the key `image`, the page has `og:image:alt`. | none |
 | `siblings` | The links to sibling sites in the top bar of a style with the slot `{{siblings}}`, such as `beetlebug`: pairs of a text and a URL, such as `siblings {ztk https://beetlebug.org/ztk/}`. | none |
+| `code_languages` | The code languages of the examples of the site: pairs of an id and a name, such as `code_languages {zig Zig c C}`. The first is the default. The reader picks one for the whole site, with the menu of the slot `{{code-lang}}` or with a tab of a group of tabs. It is not the spoken language of the pages ([Code language](../guides/code-language.md)). | none |
 | `footer` | The links of the footer of a style with the slot `{{footer}}`, such as `beetlebug`: pairs of a text and a target, as in `links`. | the links of `links` |
 | `branch` | The branch of the links of `repo`. | `main` |
 | `summary` | The summary of the site for `llms.txt` and `llms-full.txt`. With no summary, the build does not write them. | none |

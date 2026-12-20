@@ -63,6 +63,7 @@ namespace eval fm::sitefile {
         license     {}
         glyph       {}
         siblings    {}
+        code_languages {}
         footer      {}
     }
 }
@@ -182,6 +183,22 @@ proc fm::sitefile::parse {text {where site.fm}} {
             if {[string trim $text] eq "" || ![regexp {^https?://\S+$} $to]} {
                 fail $where [dict get $lines siblings] "a link of siblings has a text and a URL with no space: \"$text\" \"$to\""
             }
+        }
+    }
+    # The code languages of the pages: pairs of an id and a name, such as
+    # {zig Zig c C}. The first is the default. The keys `languages` and
+    # `lang` stay for the spoken language of the pages.
+    if {[dict exists $site code_languages]} {
+        set v [dict get $site code_languages]
+        if {[catch {llength $v} n] || $n % 2 || $n == 0} {
+            fail $where [dict get $lines code_languages] "code_languages is a list of pairs: an id and a name, such as {zig Zig c C}"
+        }
+        set seen {}
+        foreach {id name} $v {
+            if {![regexp {^[a-z][a-z0-9+#_-]*$} $id] || [string trim $name] eq "" || $id in $seen} {
+                fail $where [dict get $lines code_languages] "a code language has a unique id of lower-case letters, digits, +, #, _, or -, and a name: \"$id\" \"$name\""
+            }
+            lappend seen $id
         }
     }
     # The links of the footer: pairs of a text and a page file or a URL,

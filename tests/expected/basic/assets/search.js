@@ -28,7 +28,7 @@ export function load(json) {
   index.keys = Object.keys(index.words).sort();
   index.common = new Set(index.common);
   index.headsOf = index.pages.map(() => []);
-  for (const [page, id, text] of index.heads) index.headsOf[page].push({ id, text, words: words(text) });
+  for (const [page, id, text, lang] of index.heads) index.headsOf[page].push({ id, text, lang: lang || "", words: words(text) });
   index.titleWords = index.pages.map(([, title]) => words(title));
   return index;
 }
@@ -65,7 +65,9 @@ function namedBy(index, w, prefix) {
 }
 
 // The results of QUERY: a list of {page, title, description, anchor,
-// heading}, at most LIMIT of them.
+// heading, lang}, at most LIMIT of them. LANG is the name of the code
+// language of the heading, or "". A heading with the anchor "" is a
+// title of the page in a code language (data-code-lang of an <h1>).
 export function search(index, query, limit = 20) {
   const qs = words(query);
   if (qs.length === 0) return [];
@@ -94,7 +96,7 @@ export function search(index, query, limit = 20) {
     }
     score += 2 * bestCount;
     const [page, title, description] = index.pages[n];
-    out.push({ n, score, page, title, description, anchor: best ? best.id : "", heading: best ? best.text : "" });
+    out.push({ n, score, page, title, description, anchor: best ? best.id : "", heading: best ? best.text : "", lang: best ? best.lang : "" });
   }
   out.sort((a, b) => b.score - a.score || a.n - b.n);
   return out.slice(0, limit).map(({ n, score, ...r }) => r);
@@ -125,8 +127,14 @@ async function start() {
       const li = document.createElement("li");
       const a = document.createElement("a");
       a.href = root + r.page + (r.anchor ? "#" + r.anchor : "");
-      a.textContent = r.heading ? `${r.title}: ${r.heading}` : r.title;
+      a.textContent = r.heading ? (r.anchor ? `${r.title}: ${r.heading}` : r.heading) : r.title;
       li.append(a);
+      if (r.lang) {
+        const m = document.createElement("span");
+        m.className = "fm-code-lang-mark";
+        m.textContent = r.lang;
+        li.append(" ", m);
+      }
       if (r.description) {
         const p = document.createElement("p");
         p.textContent = r.description;

@@ -252,11 +252,11 @@ proc fm::find::load {json} {
     set pageEntry {}
     set i 0
     foreach e [dict get $d entries] {
-        lassign $e k path anchor title line data langs
+        lassign $e k path anchor title line data langs mark
         set kind [lindex $kinds $k]
         if {$kind eq ""} { set kind guide }
         set tw [words $title]
-        lappend entries [list $kind $path $anchor $title $line $data [string tolower [string trim $title]] $langs]
+        lappend entries [list $kind $path $anchor $title $line $data [string tolower [string trim $title]] $langs $mark]
         lappend tokens $tw
         lappend lineTokens [words $line]
         if {$anchor eq "" && $kind ne "heading" && ![dict exists $pageEntry $path]} { dict set pageEntry $path $i }

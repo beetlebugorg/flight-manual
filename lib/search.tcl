@@ -10,7 +10,10 @@
 #           groups of the site file first, then the other groups in the
 #           order of the menu
 #   heads   a list of [page number, anchor, text] for each heading of
-#           level 2 and 3
+#           level 2 and 3. With the key code_languages, a heading in the
+#           part of one code language has a fourth item, the name of the
+#           language, and each <h1> with data-code-lang whose text is not
+#           the title of the page is a heading with the anchor ""
 #   words   a map of each word to the pages that have it: the page
 #           numbers in order, each as the step from the number before it
 #           in base 36, joined with ",", then ";" and the count of the
@@ -32,6 +35,9 @@
 #           `search` of a plugin
 #   lang    the programming language of the data of the entries, such
 #           as "Tcl", when the hook `search` gives it with the key `lang`
+#
+# The eighth item of an entry, when it has one, is the name of its code
+# language (codemarks): the results show it as a mark.
 #
 # The sixth item of an entry, when it has one, is its data: a text that
 # the site gives with the page key `data` or with the hook `search`, for
@@ -88,12 +94,16 @@ proc fm::search::entry {kinds kind page anchor title line {data ""}} {
 proc fm::search::ejson {kinds e} {
     set k [lsearch -exact $kinds [dict get $e kind]]
     set data [expr {[dict exists $e data] && [dict get $e data] ne "" ? ",[str [dict get $e data]]" : ""}]
-    if {[dict exists $e langs] && [dict size [dict get $e langs]]} {
+    set mark [expr {[dict exists $e mark] ? [dict get $e mark] : ""}]
+    if {([dict exists $e langs] && [dict size [dict get $e langs]]) || $mark ne ""} {
         if {$data eq ""} { set data {,""} }
         set ls {}
-        dict for {l x} [dict get $e langs] { lappend ls "[str $l]:[str $x]" }
+        if {[dict exists $e langs]} {
+            dict for {l x} [dict get $e langs] { lappend ls "[str $l]:[str $x]" }
+        }
         append data ",{[join $ls ,]}"
     }
+    if {$mark ne ""} { append data ",[str $mark]" }
     return "\[$k,[str [dict get $e page]],[str [dict get $e anchor]],[str [dict get $e title]],[str [dict get $e line]]$data\]"
 }
 
@@ -196,7 +206,67 @@ proc fm::search::group {p} {
 # prefix, or "": it gets a dict with the keys entries (a list of dicts
 # with the keys kind, page, anchor, title, line, and data), kinds, and
 # synonyms, and gives the dict, such as with more entries.
-proc fm::search::index {pages {order {}} {refs {}} {korder {}} {synonyms {}} {hook ""} {panes 0}} {
+# The code languages of the parts of the HTML of a page, for the key
+# code_languages: LANGS is its list of ids and names. A part is in a
+# language when an element around it has data-code-lang with the id of
+# the language, or when it is in a tab (a <div> with the class tab)
+# right after a <label> whose text is the id or the name of the
+# language. Gives a dict with:
+#
+#   heads   the start of each <h2> and <h3> in a language, and its name
+#   titles  a list of the text and the name of the language of each
+#           <h1> with data-code-lang
+proc fm::search::codemarks {body langs} {
+    set out [dict create heads {} titles {}]
+    if {![llength $langs]} { return $out }
+    set byname [dict create]
+    dict for {id name} $langs {
+        dict set byname [string tolower $id] $name
+        dict set byname [string tolower $name] $name
+    }
+    # The end of each label, and its text.
+    set labels [dict create]
+    foreach {all inner} [regexp -all -inline -indices {<label\y[^>]*>([^<]*)</label>} $body] {
+        dict set labels [lindex $all 1] [string tolower [string trim [text [string range $body {*}$inner]]]]
+    }
+    set void {area base br col embed hr img input link meta source track wbr}
+    set stack {}
+    set prev -1
+    foreach {all close tag attrs} [regexp -all -inline -indices {<(/?)([a-zA-Z][a-zA-Z0-9]*)\y([^>]*)>} $body] {
+        set t [string tolower [string range $body {*}$tag]]
+        if {[string range $body {*}$close] eq "/"} {
+            set i [lsearch -exact -index 0 [lreverse $stack] $t]
+            if {$i >= 0} { set stack [lrange $stack 0 end-[expr {$i + 1}]] }
+            set prev [lindex $all 1]
+            continue
+        }
+        set a [string range $body {*}$attrs]
+        set lang [expr {[llength $stack] ? [lindex $stack end 1] : ""}]
+        if {[regexp {\sdata-code-lang="([^"]*)"} $a -> id] && [dict exists $langs $id]} {
+            set lang [dict get $langs $id]
+        } elseif {$t eq "div" && [regexp {\sclass="([^"]*)"} $a -> cls] && "tab" in [split $cls]} {
+            # The label right before the tab.
+            set gap [string range $body [expr {$prev + 1}] [expr {[lindex $all 0] - 1}]]
+            if {[dict exists $labels $prev] && [string trim $gap] eq ""
+                && [dict exists $byname [dict get $labels $prev]]} {
+                set lang [dict get $byname [dict get $labels $prev]]
+            }
+        }
+        if {$lang ne "" && $t in {h2 h3}} { dict set out heads [lindex $all 0] $lang }
+        if {$t eq "h1" && [regexp {\sdata-code-lang="([^"]*)"} $a -> id] && [dict exists $langs $id]} {
+            set end [string first </h1> $body [lindex $all 1]]
+            if {$end > 0} {
+                set h [string trim [regsub -all {\s+} [text [string range $body [expr {[lindex $all 1] + 1}] [expr {$end - 1}]]] " "]]
+                dict lappend out titles [list $h $lang]
+            }
+        }
+        if {$t ni $void && ![string match */ $a]} { lappend stack [list $t $lang] }
+        set prev [lindex $all 1]
+    }
+    return $out
+}
+
+proc fm::search::index {pages {order {}} {refs {}} {korder {}} {synonyms {}} {hook ""} {panes 0} {codelangs {}}} {
     set kinds [kinds $korder]
     set byref [dict create]
     foreach r $refs { dict set byref [dict get $r page] $r }
@@ -234,15 +304,39 @@ proc fm::search::index {pages {order {}} {refs {}} {korder {}} {synonyms {}} {ho
         if {$data eq "" && $kind eq "guide"} {
             set data [code [string range $body 0 [expr {[llength $hs] ? [lindex $hs 0 0] - 1 : "end"}]]]
         }
-        lappend entries [entry $kinds $kind $path "" [dict get $p title] $line $data]
+        set cm [codemarks $body $codelangs]
+        set pe [entry $kinds $kind $path "" [dict get $p title] $line $data]
+        set ptitle [text [dict get $p title]]
+        set alts {}
+        foreach tl [dict get $cm titles] {
+            lassign $tl ht hl
+            if {$ht eq $ptitle} {
+                dict set pe mark $hl
+            } else {
+                lappend alts $tl
+            }
+        }
+        lappend entries $pe
+        # Each other title of a code language: an entry of the same kind,
+        # with the name of its language.
+        foreach tl $alts {
+            lassign $tl ht hl
+            set e [entry $kinds $kind $path "" $ht $line $data]
+            dict set e mark $hl
+            lappend entries $e
+            lappend heads "\[$i,\"\",[str $ht],[str $hl]\]"
+        }
         for {set h 0} {$h < [llength $hs]} {incr h 3} {
             lassign [lrange $hs $h [expr {$h + 2}]] whole idr innerr
             set id [string range $body {*}$idr]
             set htext [string trim [regsub -all {\s+} [text [string range $body {*}$innerr]] " "]]
             set next [expr {$h + 3 < [llength $hs] ? [lindex $hs [expr {$h + 3}] 0] - 1 : "end"}]
-            lappend heads "\[$i,[str [text $id]],[str $htext]\]"
-            lappend entries [entry $kinds heading $path [text $id] $htext [dict get $p title] \
+            set hl [expr {[dict exists $cm heads [lindex $whole 0]] ? [dict get $cm heads [lindex $whole 0]] : ""}]
+            lappend heads "\[$i,[str [text $id]],[str $htext][expr {$hl ne "" ? ",[str $hl]" : ""}]\]"
+            set e [entry $kinds heading $path [text $id] $htext [dict get $p title] \
                 [code [string range $body [lindex $whole 1] $next]]]
+            if {$hl ne ""} { dict set e mark $hl }
+            lappend entries $e
         }
         set all [regexp -all -inline {\w{2,32}} [string tolower "[dict get $p title] [text $body]"]]
         set count [dict create]
