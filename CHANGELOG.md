@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.0.0-alpha.11 (2026-12-20)
+
 ### Added
 
 - The site key `code_languages`, such as `code_languages {zig Zig c C}`, and the slot `{{code-lang}}`: the reader picks the code language of the examples for the whole site. A group of tabs with a label for each language opens the tab of the choice, an element with `data-code-lang` shows only for its language, and the choice stays from page to page in `localStorage`. With no script, a page shows the default. The search marks each entry of one language with its name. The keys `languages` and `lang` stay for the spoken language of the pages ([Code language](docs/guides/code-language.md)).
