@@ -19,7 +19,7 @@ For other requests, such as three widgets or a form, it says that the request is
 
 ## How it works
 
-A small model in the browser tags each word of the request, and a search finds the best program that the tags allow. The percent above the code is the measured accuracy of the answers with that score. The plugin `fm:web/text2ui/plugin.tcl` puts this on a site ([Plugins](../reference/plugins.md)). [Text to UI](../dev/text-to-ui.md) has the design and the results.
+A small model in the browser tags each word of the request, and a search finds the best program that the tags allow. The percent above the code is the measured accuracy of the answers with that score. The plugin `fm:web/text2ui/plugin.tcl` puts this on a site ([Plugins](../reference/plugins.md)). [Text to UI](https://github.com/beetlebugorg/flight-manual/blob/main/docs/dev/text-to-ui.md) has the design and the results.
 
 ## Put it on your site
 

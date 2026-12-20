@@ -18,10 +18,10 @@ Give each page one kind. A page that mixes kinds makes a reader with a task read
 
 | Kind | The reader wants | The page has | Template |
 |---|---|---|---|
-| Start | A first result, fast | Steps in order, each with a command and its output | [start.md](../../templates/start.md) |
-| Guide | To do one task | The steps of the task, the check of the result, and the repair of each fault | [guide.md](../../templates/guide.md) |
-| Reference | One exact fact | Each command, option, key, or error, in one form, complete | [reference.md](../../templates/reference.md) |
-| Explanation | To understand | How a part works and why, with no instructions | [explanation.md](../../templates/explanation.md) |
+| Start | A first result, fast | Steps in order, each with a command and its output | [start.md](https://github.com/beetlebugorg/flight-manual/blob/main/templates/start.md) |
+| Guide | To do one task | The steps of the task, the check of the result, and the repair of each fault | [guide.md](https://github.com/beetlebugorg/flight-manual/blob/main/templates/guide.md) |
+| Reference | One exact fact | Each command, option, key, or error, in one form, complete | [reference.md](https://github.com/beetlebugorg/flight-manual/blob/main/templates/reference.md) |
+| Explanation | To understand | How a part works and why, with no instructions | [explanation.md](https://github.com/beetlebugorg/flight-manual/blob/main/templates/explanation.md) |
 
 The docs of Flight Manual have the four kinds as the four groups of the menu.
 

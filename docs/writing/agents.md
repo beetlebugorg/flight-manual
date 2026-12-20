@@ -8,10 +8,10 @@ Copy two files from the folder `templates/` of Flight Manual to the project:
 
 | File of Flight Manual | Goes to | What it has |
 |---|---|---|
-| [templates/WRITING.md](../../templates/WRITING.md) | `WRITING.md` at the top of the project | The rules of the voice, the page, and the examples, and the steps before a page goes out. |
-| [templates/AGENTS-docs.md](../../templates/AGENTS-docs.md) | A section of `AGENTS.md` | The rules of the docs for an agent: the templates, the site file, the reference entries, and the check. |
+| [templates/WRITING.md](https://github.com/beetlebugorg/flight-manual/blob/main/templates/WRITING.md) | `WRITING.md` at the top of the project | The rules of the voice, the page, and the examples, and the steps before a page goes out. |
+| [templates/AGENTS-docs.md](https://github.com/beetlebugorg/flight-manual/blob/main/templates/AGENTS-docs.md) | A section of `AGENTS.md` | The rules of the docs for an agent: the templates, the site file, the reference entries, and the check. |
 
-Copy the templates of the four kinds of pages too: [start.md](../../templates/start.md), [guide.md](../../templates/guide.md), [reference.md](../../templates/reference.md), and [explanation.md](../../templates/explanation.md).
+Copy the templates of the four kinds of pages too: [start.md](https://github.com/beetlebugorg/flight-manual/blob/main/templates/start.md), [guide.md](https://github.com/beetlebugorg/flight-manual/blob/main/templates/guide.md), [reference.md](https://github.com/beetlebugorg/flight-manual/blob/main/templates/reference.md), and [explanation.md](https://github.com/beetlebugorg/flight-manual/blob/main/templates/explanation.md).
 
 Change the rules to the words of the project. Keep them short: an agent reads the whole file at the start of each task.
 
