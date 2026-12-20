@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- The check of a PDF made a copy of the file for each object and ran regexps on all of the file. It now reads only bounded parts of the file: on a site of 60 pictures of 0.5 MB, the check takes 90 thousand compute units in place of 8 million (#230).
+
 ## v1.0.0-alpha.10 (2026-12-19)
 
 ### Fixed

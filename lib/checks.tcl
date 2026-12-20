@@ -155,11 +155,18 @@ proc fm::checks::contrast {css where} {
 # of the trailer, the count of the entries; a /Root and an /Info; and
 # /Count of the page tree, the count of its pages. Gives a list of
 # messages, empty for a good file.
+#
+# The time and the memory stay near the size of the file (#230): each
+# regexp runs on a bounded part of BYTES (the head, the tail, an entry,
+# the trailer), and the count of the pages is a loop of `string first`.
+# A regexp or a `string range ... end` on all of BYTES made a copy of the
+# file for each object.
 proc fm::checks::pdf {bytes} {
     set out {}
-    if {![string match {%PDF-1.[0-7]*} $bytes]} { return [list "no header %PDF-1.x"] }
-    if {![regexp {%%EOF\s*$} $bytes]} { lappend out "no line %%EOF at the end" }
-    if {![regexp {startxref\s+(\d+)\s+%%EOF\s*$} $bytes -> at]} {
+    if {![string match {%PDF-1.[0-7]*} [string range $bytes 0 15]]} { return [list "no header %PDF-1.x"] }
+    set end [string range $bytes end-1023 end]
+    if {![regexp {%%EOF\s*$} $end]} { lappend out "no line %%EOF at the end" }
+    if {![regexp {startxref\s+(\d+)\s+%%EOF\s*$} $end -> at]} {
         return [lappend out "no startxref before %%EOF"]
     }
     if {[string range $bytes $at [expr {$at + 3}]] ne "xref"} {
@@ -181,12 +188,14 @@ proc fm::checks::pdf {bytes} {
         if {$kind ne "n"} { continue }
         set off [scan $off %d]
         set n [expr {$first + $i}]
-        if {![string equal -length [string length "$n 0 obj"] [string range $bytes $off end] "$n 0 obj"]} {
+        set want "$n 0 obj"
+        if {[string range $bytes $off [expr {$off + [string length $want] - 1}]] ne $want} {
             lappend out "the object $n is not at its offset $off"
         }
     }
-    set tail [string range $bytes $pos end]
-    if {![regexp {trailer\s*<<(.*?)>>\s*startxref} $tail -> trailer]} {
+    set t [string first trailer $bytes $pos]
+    set x [expr {$t < 0 ? -1 : [string first startxref $bytes $t]}]
+    if {$x < 0 || ![regexp {^trailer\s*<<(.*?)>>\s*$} [string range $bytes $t [expr {$x - 1}]] -> trailer]} {
         return [lappend out "no trailer"]
     }
     if {![regexp {/Size (\d+)} $trailer -> size] || $size != $first + $count} {
@@ -195,11 +204,21 @@ proc fm::checks::pdf {bytes} {
     foreach key {Root Info} {
         if {![regexp "/$key \\d+ 0 R" $trailer]} { lappend out "the trailer has no /$key" }
     }
-    set pages [regexp -all {/Type /Page[^s]} $bytes]
-    if {![regexp {/Type /Pages /Count (\d+)} $bytes -> n]} {
+    set pages 0
+    set tree ""
+    set i 0
+    while {[set i [string first "/Type /Page" $bytes $i]] >= 0} {
+        incr i 11
+        if {[string index $bytes $i] ne "s"} {
+            if {$i < [string length $bytes]} { incr pages }
+        } elseif {$tree eq ""} {
+            regexp {^s /Count (\d+)} [string range $bytes $i [expr {$i + 31}]] -> tree
+        }
+    }
+    if {$tree eq ""} {
         lappend out "no page tree"
-    } elseif {$n != $pages} {
-        lappend out "/Count of the page tree is $n, and the file has $pages pages"
+    } elseif {$tree != $pages} {
+        lappend out "/Count of the page tree is $tree, and the file has $pages pages"
     }
     return $out
 }
