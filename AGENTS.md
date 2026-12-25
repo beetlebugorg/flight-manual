@@ -35,9 +35,9 @@ Use a ztcl with `ztcl::markdown`: a build of ztcl main at the commit of `.github
 6. Add no dependency outside ztcl. Copy no code from a project with a copyleft license. Credit each source in the docs.
 7. Start each source file with a comment that explains what it does, and an SPDX line for MIT.
 8. A new page of `docs/` goes in the list of pages of `site.fm`. A tag `vVERSION` runs `.github/workflows/release.yml`; the version of `lib/cli.tcl` (the one place of the version) and the first version section of `CHANGELOG.md`, `## vVERSION (YYYY-MM-DD)` after `## Unreleased`, must be that version first. A version with a "-", such as `1.0.0-alpha.1`, makes a prerelease. `tools/release-check.tcl` checks the release files in a browser before the tag.
-9. Each command and each option of the program, each key of the site file, each slot of a template, and each hook of a plugin goes in with its entry in the reference of `docs/`, in the same PR.
+9. Each command and each option of the program, each key of the site file, each slot of a template, and each hook of a plugin goes in with its entry in the reference of `docs/`, in the same branch.
 
 ## Commits and merges
 
 - Follow the commit rules in WRITING.md.
-- Merge by rebase only. Keep merge commits out of PR branches.
+- A branch goes to main only through the lander (PROCESS.md): run `tclsh tools/land.tcl -dry`, and push the branch as `land/NAME` on the newest main. Bring it onto main by a rebase, or by a signed merge of `origin/main`.
