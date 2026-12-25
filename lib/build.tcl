@@ -1072,6 +1072,17 @@ proc fm::build::pdfprep {o menu io} {
                     if {[{*}$io kind $other] eq "file"} { set f $other; break }
                 }
             }
+            # The book draws only a plain SVG. One with a picture or a style
+            # sheet inside comes out as black boxes, so the JPEG or the PNG
+            # beside it is the picture of the book.
+            if {[string match -nocase *.svg $f] && [{*}$io kind $f] eq "file" && [regexp {<(image|style)[\s>]} [{*}$io read $f]]} {
+                set svg $f
+                foreach ext {.png .jpg .jpeg} {
+                    set other [file rootname $f]$ext
+                    if {[{*}$io kind $other] eq "file"} { set f $other; break }
+                }
+                if {$f eq $svg} { warn "$src: the book cannot draw $path, as it has a picture or a style sheet inside: put [file tail [file rootname $path]].png beside it" }
+            }
             if {[{*}$io kind $f] eq "file"} { dict set images $path [{*}$io bytes $f] }
         }
         dict set p images $images

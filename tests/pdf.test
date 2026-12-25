@@ -112,6 +112,20 @@ test pdf-10b {a WebP picture goes into the PDF as the JPEG or the PNG beside it,
     set out
 } -result {0 1 2 1}
 
+test pdf-10c {an SVG with a picture or a style sheet inside goes into the PDF as the PNG beside it, and warns with none} -body {
+    set png [binary decode base64 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==]
+    set plain {<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#000000"/></svg>}
+    set styled {<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>.a { fill: red; }</style><rect class="a" width="10" height="10"/></svg>}
+    set out {}
+    foreach files [list [list docs/images/pic.svg $styled docs/images/pic.png $png] [list docs/images/pic.svg $styled] [list docs/images/pic.svg $plain]] {
+        fake::site [dict merge $fontfiles $pages {docs/fuel.md "# Fuel\n\n![pic](images/pic.svg)\n"} $files]
+        set r [fake::build "$site\npdf {}\nassets {docs/images images}"]
+        if {[string match error:* $r]} { return $r }
+        lappend out [lsearch -all -inline [dict get $r warnings] *pic.svg*]
+    }
+    set out
+} -result {{} {{docs/fuel.md: the book cannot draw images/pic.svg, as it has a picture or a style sheet inside: put pic.png beside it}} {}}
+
 test pdf-11 {with pdf defer, as serve builds, the pages have their links, and the jobs set the PDFs} -body {
     fake::site [dict merge $fontfiles $pages]
     set r [fm::build::site "$site\npdf {}" fake::io site.fm 0 defer]
