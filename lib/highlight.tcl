@@ -7,8 +7,9 @@
 # the build then writes the block with no highlight.
 #
 # The classes: c (a comment), s (a string), k (a keyword), n (a number or
-# a literal), v (a variable, a type, or a builtin), and p (the key of a
-# JSON object).
+# a literal), v (a variable or a builtin), p (the key of a JSON object),
+# f (a function), t (a type), a (an added line of a diff), and d (a
+# removed line of a diff).
 
 package require ztcl::highlight
 
@@ -21,7 +22,8 @@ namespace eval fm::highlight {
     # The class of a page for each class of ztcl::highlight. A class that
     # is not here, such as an operator, gets no color.
     variable classes {
-        keyword k string s comment c number n variable v type v heading k link s
+        keyword k string s comment c number n variable v type t function f
+        heading k link s
     }
 }
 
@@ -60,6 +62,8 @@ proc fm::highlight::ranges {lang text} {
             set c p
         } elseif {$lang eq "json" && $word eq "-"} {
             set c n
+        } elseif {$lang eq "diff" && $class in {string keyword}} {
+            set c [expr {$class eq "string" ? "a" : "d"}]
         } elseif {[dict exists $classes $class]} {
             set c [dict get $classes $class]
         } else {

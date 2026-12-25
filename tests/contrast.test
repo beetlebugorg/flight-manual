@@ -19,3 +19,7 @@ test contrast-label-1 {the font of a code label under 12 px is a fault} -body {
         [fm::contrast::labelfaults {.code-label { font-size: 13px; }} a.css] \
         [fm::contrast::labelfaults {pre { margin: 0; }} a.css]
 } -result {{{a.css: .code-label has a font of 11.2 px: must be 12 px or more}} {} {}}
+
+test contrast-blocks {a later :root block overrides an earlier one, in each theme, and data-theme does not count} -body {
+    fm::contrast::themes ":root {\n --bg: #fff;\n --text: #000;\n}\n@media (prefers-color-scheme: dark) {\n :root:not(\[data-theme=\"light\"\]) {\n --bg: #111;\n }\n}\n:root\[data-theme=\"dark\"\] { --bg: #222; }\n:root { --text: #333; }"
+} -result {light {bg #fff text #333} dark {bg #111 text #333}}

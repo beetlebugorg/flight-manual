@@ -2,9 +2,10 @@
 #
 # The contrast of the colors of a style sheet, with no access to the
 # host. `themes` reads the custom properties with a color value (#rgb or
-# #rrggbb) of the block :root, and of the block :root in
-# @media (prefers-color-scheme: dark). The dark theme has the colors of
-# the light theme that it does not change. `check` measures each pair of
+# #rrggbb) of each block :root, and of each block :root in
+# @media (prefers-color-scheme: dark). A later block overrides an earlier
+# one, and the dark theme has the colors of the light theme that it does
+# not change. `check` measures each pair of
 # `pairs` in each theme with the contrast ratio of WCAG 2.2: text needs
 # 4.5 to 1, and a line of a control or of the focus needs 3 to 1. A pair
 # with a property that the sheet does not have is skipped.
@@ -16,8 +17,7 @@ namespace eval fm::contrast {
         code-text code-bg 4.5   link code-bg 4.5   muted code-bg 4.5   text code-bg 4.5
         tok-c code-bg 4.5   tok-s code-bg 4.5   tok-k code-bg 4.5
         tok-n code-bg 4.5   tok-v code-bg 4.5   tok-p code-bg 4.5
-        tok-com code-bg 4.5   tok-str code-bg 4.5   tok-kw code-bg 4.5
-        tok-num code-bg 4.5   tok-var code-bg 4.5
+        tok-f code-bg 4.5   tok-t code-bg 4.5   tok-a code-bg 4.5   tok-d code-bg 4.5
         text note-bg 4.5   link note-bg 4.5   text warn-bg 4.5   link warn-bg 4.5
         focus bg 3   note-line bg 3   warn-line bg 3
     }
@@ -33,16 +33,20 @@ proc fm::contrast::colors {block} {
 }
 
 proc fm::contrast::themes {css} {
+    regsub -all {/\*.*?\*/} $css "" css
     set light {}
     set dark {}
-    set media [string first "prefers-color-scheme: dark" $css]
-    set head [expr {$media < 0 ? $css : [string range $css 0 [expr {$media - 1}]]}]
-    if {[regexp {:root\s*\{([^\}]*)\}} $head -> block]} { set light [colors $block] }
-    if {$media >= 0 && [regexp {:root\s*\{([^\}]*)\}} [string range $css $media end] -> block]} {
-        set dark [dict merge $light [colors $block]]
+    # \x7b and \x7d are the braces of a block.
+    set re {(@media\s*\(prefers-color-scheme: dark\)\s*\x7b\s*)?:root([^\s\x7b,]*)\s*\x7b([^\x7d]*)\x7d}
+    foreach {- in sel block} [regexp -all -inline $re $css] {
+        if {$in ne ""} {
+            set dark [dict merge $dark [colors $block]]
+        } elseif {$sel eq ""} {
+            set light [dict merge $light [colors $block]]
+        }
     }
     set out [dict create light $light]
-    if {[dict size $dark]} { dict set out dark $dark }
+    if {[dict size $dark]} { dict set out dark [dict merge $light $dark] }
     return $out
 }
 

@@ -46,6 +46,10 @@
   --tok-n: #6b4a14;
   --tok-v: #1e1c18;
   --tok-p: #9e2a1b;
+  --tok-f: #3d4f2a;
+  --tok-t: #3a4c66;
+  --tok-a: #3b5a1e;
+  --tok-d: #9e2a1b;
   --note-bg: #f9f6ec;
   --note-line: #1e1c18;
   --warn-bg: #f6e3d6;
@@ -77,6 +81,10 @@
     --tok-n: #d8b26a;
     --tok-v: #e9e2cf;
     --tok-p: #f0896b;
+    --tok-f: #b9cc94;
+    --tok-t: #a9bfdc;
+    --tok-a: #b5d08a;
+    --tok-d: #f0896b;
     --note-bg: #211f1a;
     --note-line: #cfc7b2;
     --warn-bg: #33201a;
@@ -202,6 +210,10 @@ code { font-family: var(--mono); font-size: .95em; }
 .tok-n { color: var(--tok-n); }
 .tok-v { color: var(--tok-v); text-decoration: underline dotted; text-underline-offset: 3px; }
 .tok-p { color: var(--tok-p); }
+.tok-f { color: var(--tok-f); }
+.tok-t { color: var(--tok-t); }
+.tok-a { color: var(--tok-a); }
+.tok-d { color: var(--tok-d); }
 
 /* Tables: ruled like a form, with the label "Table N." above. The
    rules are only for the text of the page, not for a table in the pane

@@ -39,6 +39,10 @@
   --tok-n: #8a4300;
   --tok-v: #1f4fa3;
   --tok-p: #b8001c;
+  --tok-f: #5b2d8e;
+  --tok-t: #00594f;
+  --tok-a: #00594f;
+  --tok-d: #b8001c;
   --note-bg: #f2f2f2;
   --note-line: #111111;
   --warn-bg: #fbeaec;
@@ -69,6 +73,10 @@
     --tok-n: #f0b060;
     --tok-v: #8fb4ff;
     --tok-p: #ff7a83;
+    --tok-f: #c7a6ff;
+    --tok-t: #5fd3b8;
+    --tok-a: #5fd3b8;
+    --tok-d: #ff7a83;
     --note-bg: #1b1b1b;
     --note-line: #f0f0f0;
     --warn-bg: #2e1518;
@@ -185,6 +193,10 @@ code { font-family: var(--mono); font-size: .9em; }
 .tok-n { color: var(--tok-n); }
 .tok-v { color: var(--tok-v); }
 .tok-p { color: var(--tok-p); }
+.tok-f { color: var(--tok-f); }
+.tok-t { color: var(--tok-t); }
+.tok-a { color: var(--tok-a); }
+.tok-d { color: var(--tok-d); }
 
 .table { overflow-x: auto; margin: 1.25rem 0 1.75rem; }
 table { border-collapse: collapse; width: 100%; font-size: .92rem; }
