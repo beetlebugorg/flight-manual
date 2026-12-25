@@ -55,6 +55,9 @@
 #    A failure whose log shows an infra fault (a spawn, memory)
 #    runs again one time. A second infra fault fails the land with the
 #    state infra, and infra never counts as "fails on main too".
+#    Neither does a failure of test or build: when they fail on main,
+#    only a branch that repairs them lands. Before the first check, the
+#    land stops when `ztcl version` does not run.
 # 5. Fetch main again. When main moved during the checks, go back to
 #    step 2 (at most -tries times). Then fast-forward main to the tip. The
 #    lander makes no commit: each commit stays as its author signed it. When
@@ -135,6 +138,9 @@ namespace eval land {
         serve    {{ztcl} {tests/serve.sh}}
     }
     variable always {test}
+    # A failure of these never counts as "fails on main too": with test or
+    # build red on main, only a branch that makes them pass lands.
+    variable mustPass {test build}
 }
 
 # The regular expression of a glob: * and ? stay in one folder, ** goes
@@ -586,10 +592,15 @@ proc land::one {ref o} {
         if {[llength $infra]} {set result infra; break}
         set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
         if {[llength $failed]} {
-            set m [onMain $dir $base $failed $tag]
-            set onMain [lmap n $failed {if {[dict exists $m $n] && [dict get $m $n] eq "fail"} {set n} else continue}]
+            set soft [lmap n $failed {if {$n in $::land::mustPass} continue; set n}]
+            set m [expr {[llength $soft] ? [onMain $dir $base $soft $tag] : {}}]
+            set onMain [lmap n $soft {if {[dict exists $m $n] && [dict get $m $n] eq "fail"} {set n} else continue}]
             foreach n $failed {
-                if {[dict exists $m $n] && [dict get $m $n] eq "ok"} {puts "land: $n is ok on main [string range $base 0 9]: the branch breaks it"}
+                if {$n in $::land::mustPass} {
+                    puts "land: $n fails, and $n must pass on each branch, also when it fails on main"
+                } elseif {[dict exists $m $n] && [dict get $m $n] eq "ok"} {
+                    puts "land: $n is ok on main [string range $base 0 9]: the branch breaks it"
+                }
             }
             if {[llength $onMain] < [llength $failed]} {set result failed; break}
             puts "land: [join $onMain {, }] fails on main too: go on"
@@ -660,7 +671,19 @@ proc land::one {ref o} {
     if {!$keep && [file exists $wt]} {catch {git worktree remove --force $wt}}
 }
 
+# An error when ztcl does not run: with no ztcl, or a broken one,
+# each check of it fails on the branch and on main alike.
+proc land::program {} {
+    if {[catch {exec sh -c {ztcl version} 2>@1} out opts]} {
+        set code [lindex [dict get $opts -errorcode] end]
+        set how [expr {[string is integer -strict $code] ? "exit $code" : $code}]
+        error "`ztcl version` failed ($how): [lindex [split [string trim $out] \n] end]. Put the ztcl of .github/actions/setup-ztcl on the PATH"
+    }
+    puts "land: [lindex [split [string trim $out] \n] 0]"
+}
+
 proc land::many {refs o} {
+    program
     set dir [file join [gitdir] flight-manual-land]
     file mkdir $dir
     if {[dict get $o dry]} {
