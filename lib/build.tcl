@@ -1119,6 +1119,15 @@ proc fm::build::pdflook {o style io} {
     dict for {face file} $::fm::pdf::faces { dict set files $face fm:fonts/$file }
     dict set o look {}
     dict set o fontfiles $files
+    # The cover of the book: a picture beside the site file.
+    if {[dict exists $o cover] && [dict get $o cover] ne ""} {
+        set cover site:[fm::url::norm [dict get $o cover]]
+        if {[{*}$io kind $cover] eq "file"} {
+            dict set o coverbytes [{*}$io bytes $cover]
+        } else {
+            fault "the cover [dict get $o cover] of pdf is missing"
+        }
+    }
     if {$style eq ""} { return $o }
     set path $style/pdf.style
     if {[{*}$io kind $path] ne "file"} { return $o }

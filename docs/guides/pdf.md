@@ -33,6 +33,8 @@ The book has the pages of the menu, in the order of the menu:
 
 ![Ten pages of the book of this site in the style beetlebug: the title page, the copyright page, the contents, a part, four chapters, a page with a picture, and a page of notes](../images/pdf-book.png)
 
+The key `cover` of `pdf` gives the book a cover: `cover {book/cover.png}`. The picture, a PNG or a JPEG beside the site file, is the first page and fills it. Make it in the shape of the page, with 300 pixels for each inch when the book goes to a printer: 1800 by 2700 pixels for `6x9`.
+
 A page that a book cannot set, such as a landing page of raw HTML, stays out with the key `skip` of `pdf`: `skip {docs/index.md}`. Such a page has no PDF of its own.
 
 The front matter and the contents have roman page numbers. Each part and each chapter opens on a right-hand page, the pages have running heads, and the inner margin is wider than the outer one. The default page is 6 by 9 inches, the size of a trade book.

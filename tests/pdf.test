@@ -76,6 +76,15 @@ test pdf-3d {a page of skip is not in the book, has no PDF of its own, and no li
     list [dict keys [dict get $r binary]] [string match *page-pdf* [fake::out $r fuel/index.html]] [string match "*the page docs/none.md of the skip of pdf is not in the list of pages*" $bad]
 } -result {{pad-book.pdf pad-book-start.pdf} 0 1}
 
+test pdf-3e {the cover is the first page of the book with a blank page after it, and a cover that is missing or no picture is an error} -body {
+    set png [binary decode base64 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==]
+    fake::site [dict merge $fontfiles $pages [list book/cover.png $png]]
+    set count {r {regexp {/Type /Pages[^>]*/Count (\d+)} [dict get [dict get $r binary] pad-book.pdf] -> n; set n}}
+    set with [apply $count [fake::build "$site\npdf {pages 0 cover book/cover.png}"]]
+    set plain [apply $count [fake::build "$site\npdf {pages 0}"]]
+    list [expr {$with - $plain}] [string match "*the cover book/none.png of pdf is missing*" [fake::build "$site\npdf {cover book/none.png}"]] [fake::build "$site\npdf {cover book/cover.svg}"]
+} -result {2 1 {error: site.fm:11: the cover of pdf is a PNG or a JPEG, such as cover {book/cover.png}}}
+
 test pdf-4 {the title of the book is the title of the site} -body {
     fake::site [dict merge $fontfiles $pages]
     set r [fake::build "$site\npdf {}"]
@@ -149,7 +158,7 @@ test pdf-12 {a second build sets only the PDFs whose pages changed} -body {
 test pdf-5 {a key of pdf that is not known is an error with its line} -body {
     fake::site [dict merge $fontfiles $pages]
     fake::build "$site\npdf {color red}"
-} -result {error: site.fm:11: unknown key "color" of pdf: must be title, subtitle, author, publisher, edition, license, size, file, pages, or skip}
+} -result {error: site.fm:11: unknown key "color" of pdf: must be title, subtitle, author, publisher, edition, license, size, file, pages, skip, or cover}
 
 test pdf-6 {the size is in inches, and the file has no folder} -body {
     fake::site [dict merge $fontfiles $pages]

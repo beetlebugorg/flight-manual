@@ -46,7 +46,7 @@ namespace eval fm::pdf {
 # default of each key.
 proc fm::pdf::options {site} {
     set title [dict get $site title]
-    set o [dict merge [dict create title $title subtitle "" author "" publisher "" edition "" license "" size 6x9 file "" pages 1 skip {}] [dict get $site pdf]]
+    set o [dict merge [dict create title $title subtitle "" author "" publisher "" edition "" license "" size 6x9 file "" pages 1 skip {} cover ""] [dict get $site pdf]]
     if {[dict get $o file] eq ""} {
         set slug [string trim [regsub -all {[^a-z0-9]+} [string tolower [dict get $o title]] -] -]
         dict set o file [expr {$slug eq "" ? "book.pdf" : "$slug.pdf"}]
@@ -180,6 +180,16 @@ proc fm::pdf::book {o pages fonts} {
         }
         set group $g
         lappend chapters [list [dict get $p src] [incr n] [source [dict get $p md]] [dict get $p images]]
+    }
+    # The cover is the first page, and fills it. A blank page follows, as
+    # the inside of a cover, so that each right page of the book stays right.
+    if {[dict exists $o coverbytes]} {
+        set s [style $o]
+        set w [dict get $s page_w]
+        set h [dict get $s page_h]
+        set img [lindex [ztcl::pdf image $doc [dict get $o coverbytes]] 0]
+        ztcl::pdf place $doc [ztcl::pdf page $doc $w $h] $img 0 0 $w $h
+        ztcl::pdf page $doc $w $h
     }
     set front [dict create title [dict get $o title]]
     foreach k {subtitle author publisher edition} {
