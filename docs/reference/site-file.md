@@ -83,7 +83,7 @@ The value of `pdf` is a list of keys and values. Each key is optional. A key tha
 | `license` | The license line at the foot of the copyright page. A new line in the text starts a new line. | none |
 | `size` | The width and the height of a page in inches, from `3x4` to `12x15`. | `6x9` |
 | `skip` | A list of pages, each as in the list of pages, such as `skip {docs/index.md}`. A page of the list is not in the book, and has no PDF of its own and no link to one. It is for a page that a book cannot set, such as a landing page of raw HTML. A page that is not in the list of pages is an error. | none |
-| `cover` | A PNG or a JPEG beside the site file, such as `cover {book/cover.png}`. It is the first page of the book and fills it, so give it the shape of the page. A blank page follows it. The PDF of one page has no cover. | none |
+| `cover` | A PNG or a JPEG beside the site file, such as `cover {book/cover.png}`. It is the first page of the book and fills it, so give it the shape of the page. In a book with right and left pages a blank page follows it. With `recto 0` in `pdf.style`, a book for the screen, the contents follow the cover at once: the half title and the title page say what the cover says, and they stay only with a `license`. The PDF of one page has no cover. | none |
 | `file` | The name of the book at the top of the output, with `.pdf` and no folder. | the title, in lowercase with `-` for each space, and `.pdf` |
 
 ```title="site.fm"

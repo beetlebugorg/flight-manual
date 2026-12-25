@@ -181,22 +181,29 @@ proc fm::pdf::book {o pages fonts} {
         set group $g
         lappend chapters [list [dict get $p src] [incr n] [source [dict get $p md]] [dict get $p images]]
     }
-    # The cover is the first page, and fills it. A blank page follows, as
-    # the inside of a cover, so that each right page of the book stays right.
-    if {[dict exists $o coverbytes]} {
-        set s [style $o]
+    # The cover is the first page, and fills it. In a book with right and
+    # left pages (recto 1) a blank page follows, as the inside of a cover,
+    # so that each right page stays right.
+    set s [style $o]
+    set cover [dict exists $o coverbytes]
+    set sides [expr {[dict exists $s recto] && [dict get $s recto]}]
+    if {$cover} {
         set w [dict get $s page_w]
         set h [dict get $s page_h]
         set img [lindex [ztcl::pdf image $doc [dict get $o coverbytes]] 0]
         ztcl::pdf place $doc [ztcl::pdf page $doc $w $h] $img 0 0 $w $h
-        ztcl::pdf page $doc $w $h
+        if {$sides} { ztcl::pdf page $doc $w $h }
     }
     set front [dict create title [dict get $o title]]
     foreach k {subtitle author publisher edition} {
         if {[dict get $o $k] ne ""} { dict set front $k [dict get $o $k] }
     }
     if {[dict get $o license] ne ""} { dict set front notice [dict get $o license] }
-    set st [ztcl::typeset book $doc $chapters -fonts $faces -style [style $o] -front $front]
+    # A book for the screen (recto 0) with a cover has no half title and no
+    # title page: they say what the cover says, with a blank page after
+    # each. A license keeps them, as its line is on the copyright page.
+    set more [expr {$cover && !$sides && [dict get $o license] eq "" ? {} : [list -front $front]}]
+    set st [ztcl::typeset book $doc $chapters -fonts $faces -style $s {*}$more]
     set bytes [ztcl::pdf bytes $doc]
     ztcl::pdf delete $doc
     return [list $bytes [messages [dict get $o file] $st]]

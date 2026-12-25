@@ -4,7 +4,7 @@
 
 ### Added
 
-- The key `cover` of `pdf`: a PNG or a JPEG that is the first page of the book and fills it, such as `cover {book/cover.png}`. A book had no cover.
+- The key `cover` of `pdf`: a PNG or a JPEG that is the first page of the book and fills it, such as `cover {book/cover.png}`. A book had no cover. With `recto 0` in `pdf.style`, a book with a cover has no blank page and no title pages before the contents.
 - The key `skip` of `pdf`: a list of pages that are not in the book and have no PDF of their own, such as `skip {docs/index.md}`. A landing page of raw HTML came out as pages of markup.
 - An SVG with a picture or a style sheet inside goes into the PDF as the file `NAME.png`, `NAME.jpg`, or `NAME.jpeg` beside it, and the build warns when there is none. The book drew such an SVG as black boxes.
 - A WebP picture of a page goes into the PDF as the file `NAME.jpg`, `NAME.jpeg`, or `NAME.png` beside it. The book cannot read WebP, so a site with WebP pictures had a book with no pictures.
