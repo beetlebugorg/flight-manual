@@ -85,6 +85,22 @@ test pdf-3e {the cover is the first page of the book with a blank page after it,
     list [expr {$with - $plain}] [string match "*the cover book/none.png of pdf is missing*" [fake::build "$site\npdf {cover book/none.png}"]] [fake::build "$site\npdf {cover book/cover.svg}"]
 } -result {2 1 {error: site.fm:11: the cover of pdf is a PNG or a JPEG, such as cover {book/cover.png}}}
 
+test pdf-3f {a book for the screen (recto 0) with a cover has no blank page and no title pages, and a license keeps them} -body {
+    set png [binary decode base64 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==]
+    set count {keys {
+        upvar 1 site site
+        regexp {/Type /Pages[^>]*/Count (\d+)} [dict get [dict get [fake::build "$site\nstyle look\npdf {pages 0 $keys}"] binary] pad-book.pdf] -> n
+        set n
+    }}
+    # The pages with no cover have the four of the front matter: the half title,
+    # the title page, and a blank page after each.
+    fake::site [dict merge $fontfiles $pages [list book/cover.png $png look/pdf.style "style {recto 0}\n"]]
+    set plain [apply $count {}]
+    set cover [apply $count {cover book/cover.png}]
+    set license [apply $count {cover book/cover.png license {All rights reserved.}}]
+    list [expr {$cover - $plain}] [expr {$license - $plain}]
+} -result {-3 1}
+
 test pdf-4 {the title of the book is the title of the site} -body {
     fake::site [dict merge $fontfiles $pages]
     set r [fake::build "$site\npdf {}"]
