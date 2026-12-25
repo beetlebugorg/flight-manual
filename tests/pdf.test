@@ -93,6 +93,18 @@ test pdf-10 {a picture in a list item goes into the PDF with no warning} -body {
     lsearch -all -inline [dict get $r warnings] *figure*
 } -result {}
 
+test pdf-10b {a WebP picture goes into the PDF as the JPEG or the PNG beside it, and warns with none} -body {
+    set png [binary decode base64 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==]
+    set out {}
+    foreach files [list [list docs/images/pic.webp RIFF docs/images/pic.png $png] [list docs/images/pic.webp RIFF]] {
+        fake::site [dict merge $fontfiles $pages {docs/fuel.md "# Fuel\n\n![pic](images/pic.webp)\n"} $files]
+        set r [fake::build "$site\npdf {}\nassets {docs/images images}"]
+        if {[string match error:* $r]} { return $r }
+        lappend out [llength [lsearch -all -inline [dict get $r warnings] *figure*]] [regexp {<img[^>]*src="[^"]*pic\.webp"} [fake::out $r fuel/index.html]]
+    }
+    set out
+} -result {0 1 2 1}
+
 test pdf-11 {with pdf defer, as serve builds, the pages have their links, and the jobs set the PDFs} -body {
     fake::site [dict merge $fontfiles $pages]
     set r [fm::build::site "$site\npdf {}" fake::io site.fm 0 defer]

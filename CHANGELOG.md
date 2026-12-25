@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- A WebP picture of a page goes into the PDF as the file `NAME.jpg`, `NAME.jpeg`, or `NAME.png` beside it. The book cannot read WebP, so a site with WebP pictures had a book with no pictures.
+
 ## v1.0.0-alpha.11 (2026-12-20)
 
 ### Added

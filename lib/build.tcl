@@ -1057,6 +1057,14 @@ proc fm::build::pdfprep {o menu io} {
         foreach {- path} [regexp -all -inline {!\[[^\]]*\]\(([^)\s]+)\)} [dict get $p md]] {
             if {[fm::url::external $path]} { continue }
             set f [fm::url::norm [fm::url::join [fm::url::dir $src] $path]]
+            # The book cannot read WebP. A JPEG or a PNG with the same name
+            # beside it is the picture of the book.
+            if {[string match -nocase *.webp $f]} {
+                foreach ext {.jpg .jpeg .png} {
+                    set other [file rootname $f]$ext
+                    if {[{*}$io kind $other] eq "file"} { set f $other; break }
+                }
+            }
             if {[{*}$io kind $f] eq "file"} { dict set images $path [{*}$io bytes $f] }
         }
         dict set p images $images
