@@ -4,6 +4,7 @@
 
 ### Added
 
+- The key `skip` of `pdf`: a list of pages that are not in the book and have no PDF of their own, such as `skip {docs/index.md}`. A landing page of raw HTML came out as pages of markup.
 - A WebP picture of a page goes into the PDF as the file `NAME.jpg`, `NAME.jpeg`, or `NAME.png` beside it. The book cannot read WebP, so a site with WebP pictures had a book with no pictures.
 
 ## v1.0.0-alpha.11 (2026-12-20)

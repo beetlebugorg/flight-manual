@@ -1050,9 +1050,16 @@ proc fm::build::pdfprep {o menu io} {
     set pages {}
     set files {}
     set book [dict get $o file]
+    # A page of skip is not in the book and has no PDF of its own: a
+    # landing page of raw HTML, for example, has nothing that a book can set.
+    set skip [dict get $o skip]
+    foreach s $skip {
+        if {[lsearch -exact [lmap p $menu {dict get $p src}] $s] < 0} { fault "the page $s of the skip of pdf is not in the list of pages" }
+    }
     foreach p $menu {
         if {![dict exists $p md] || [dict get $p md] eq ""} { continue }
         set src [dict get $p src]
+        if {$src in $skip} { continue }
         set images {}
         foreach {- path} [regexp -all -inline {!\[[^\]]*\]\(([^)\s]+)\)} [dict get $p md]] {
             if {[fm::url::external $path]} { continue }

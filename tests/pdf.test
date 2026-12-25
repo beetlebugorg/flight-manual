@@ -69,6 +69,13 @@ test pdf-3c {pages 0 writes only the book and no link on the pages} -body {
     list [dict keys [dict get $r binary]] [string match *page-pdf* [fake::out $r fuel/index.html]]
 } -result {pad-book.pdf 0}
 
+test pdf-3d {a page of skip is not in the book, has no PDF of its own, and no link to one} -body {
+    fake::site [dict merge $fontfiles $pages]
+    set r [fake::build "$site\npdf {skip {docs/fuel.md}}"]
+    set bad [fake::build "$site\npdf {skip {docs/none.md}}"]
+    list [dict keys [dict get $r binary]] [string match *page-pdf* [fake::out $r fuel/index.html]] [string match "*the page docs/none.md of the skip of pdf is not in the list of pages*" $bad]
+} -result {{pad-book.pdf pad-book-start.pdf} 0 1}
+
 test pdf-4 {the title of the book is the title of the site} -body {
     fake::site [dict merge $fontfiles $pages]
     set r [fake::build "$site\npdf {}"]
@@ -128,7 +135,7 @@ test pdf-12 {a second build sets only the PDFs whose pages changed} -body {
 test pdf-5 {a key of pdf that is not known is an error with its line} -body {
     fake::site [dict merge $fontfiles $pages]
     fake::build "$site\npdf {color red}"
-} -result {error: site.fm:11: unknown key "color" of pdf: must be title, subtitle, author, publisher, edition, license, size, file, or pages}
+} -result {error: site.fm:11: unknown key "color" of pdf: must be title, subtitle, author, publisher, edition, license, size, file, pages, or skip}
 
 test pdf-6 {the size is in inches, and the file has no folder} -body {
     fake::site [dict merge $fontfiles $pages]
