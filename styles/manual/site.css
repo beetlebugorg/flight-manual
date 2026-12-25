@@ -214,6 +214,8 @@ code { font-family: var(--mono); font-size: .95em; }
 .tok-t { color: var(--tok-t); }
 .tok-a { color: var(--tok-a); }
 .tok-d { color: var(--tok-d); }
+/* The prompt of a session: soft, and not in a copy of the commands. */
+.tok-q { color: var(--tok-c); -webkit-user-select: none; user-select: none; }
 
 /* Tables: ruled like a form, with the label "Table N." above. The
    rules are only for the text of the page, not for a table in the pane

@@ -184,6 +184,8 @@ code { font-family: var(--mono); font-size: .82em; hyphens: none; }
 .tok-t { color: var(--tok-t); }
 .tok-a { color: var(--tok-a); }
 .tok-d { color: var(--tok-d); }
+/* The prompt of a session: soft, and not in a copy of the commands. */
+.tok-q { color: var(--tok-c); -webkit-user-select: none; user-select: none; }
 
 .table { overflow-x: auto; margin: 1.5rem 0 1.75rem; }
 table { border-collapse: collapse; width: 100%; font-size: .88rem; line-height: 1.45; font-variant-numeric: lining-nums tabular-nums; border-top: 1.5px solid var(--text); border-bottom: 1.5px solid var(--text); }

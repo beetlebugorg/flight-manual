@@ -41,23 +41,23 @@ test highlight-8 {the classes of C, a diff, and YAML} -body {
 } -result {{<span class="tok-t">int</span> x = <span class="tok-f">f</span>(<span class="tok-n">3</span>); <span class="tok-c">// c</span>} {<span class="tok-a">+a</span>
 <span class="tok-d">-b</span>} {<span class="tok-v">a</span>: <span class="tok-n">true</span>}}
 
-test highlight-session-1 {a session of Tcl: the commands have color, the prompts and the results do not} -body {
+test highlight-session-1 {a session of Tcl: the commands have color, a prompt is soft, and the results are plain} -body {
     fm::highlight::fence tcl "% proc f {x} {\n    return \$x\n}\n% puts \[f 3\]\n3 puts\n"
-} -result {<pre><code class="language-tcl">% <span class="tok-k">proc</span> f {x} {
+} -result {<pre><code class="language-tcl"><span class="tok-q">%</span> <span class="tok-k">proc</span> f {x} {
     <span class="tok-k">return</span> <span class="tok-v">$x</span>
 }
-% <span class="tok-k">puts</span> [<span class="tok-f">f</span> <span class="tok-n">3</span>]
+<span class="tok-q">%</span> <span class="tok-k">puts</span> [<span class="tok-f">f</span> <span class="tok-n">3</span>]
 3 puts
 </code></pre>
 }
 
 test highlight-session-2 {a session of the shell, with a command of two lines} -body {
     split [fm::highlight::sessionspans sh "\$ echo a \\\n  'b'\nif 'x' then\n\$ echo <"] \n
-} -result [list "$ <span class=\"tok-k\">echo</span> a \\" "  <span class=\"tok-s\">'b'</span>" {if 'x' then} {$ <span class="tok-k">echo</span> &lt;}]
+} -result [list "<span class=\"tok-q\">\$</span> <span class=\"tok-k\">echo</span> a \\" "  <span class=\"tok-s\">'b'</span>" {if 'x' then} {<span class="tok-q">$</span> <span class="tok-k">echo</span> &lt;}]
 
 test highlight-session-3 {a command that never ends is one line, and a block that starts with no prompt is no session} -body {
     list [fm::highlight::sessionspans tcl "% set a \{\nset b 1\n% set c"] [fm::highlight::session tcl "set a 1\n% b"] [fm::highlight::session c "% b"]
-} -result [list "% <span class=\"tok-k\">set</span> a \{\nset b 1\n% <span class=\"tok-k\">set</span> c" {} {}]
+} -result [list "<span class=\"tok-q\">%</span> <span class=\"tok-k\">set</span> a \{\nset b 1\n<span class=\"tok-q\">%</span> <span class=\"tok-k\">set</span> c" {} {}]
 
 test highlight-uncolor {the search index has the code as it stands, with no space at a color} -body {
     fm::search::text [fm::highlight::fence sh "ls \"\$HOME/a\"\n"]

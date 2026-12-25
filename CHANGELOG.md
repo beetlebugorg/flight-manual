@@ -5,7 +5,7 @@
 ### Added
 
 - Color for code in 18 languages in place of four. C, C++, Go, Rust, Python, JavaScript, TypeScript, YAML, TOML, HTML, CSS, SQL, Markdown, and diffs are new. The classes of the spans stay, so a style of today still works. New ones are `tok-f` for a function, `tok-t` for a type, and `tok-a` and `tok-d` for the lines of a diff (#234).
-- Color for the commands of a session, such as `% puts hi` in a `tcl` block or `$ ls` in a `console` block. The prompts and the results stay plain (#234).
+- Color for the commands of a session, such as `% puts hi` in a `tcl` block or `$ ls` in a `console` block. The prompts are soft and stay out of a copy, and the results are plain (#234).
 
 ### Changed
 

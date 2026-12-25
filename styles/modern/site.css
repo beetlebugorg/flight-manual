@@ -168,6 +168,8 @@ code { font-family: var(--mono); font-size: .88em; }
 .tok-t { color: var(--tok-t); }
 .tok-a { color: var(--tok-a); }
 .tok-d { color: var(--tok-d); }
+/* The prompt of a session: soft, and not in a copy of the commands. */
+.tok-q { color: var(--tok-c); -webkit-user-select: none; user-select: none; }
 
 .table { overflow-x: auto; margin: 1.25rem 0; border: 1px solid var(--line); border-radius: 10px; }
 table { border-collapse: collapse; width: 100%; font-size: .93rem; }

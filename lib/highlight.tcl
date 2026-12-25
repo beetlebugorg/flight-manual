@@ -9,7 +9,7 @@
 # The classes: c (a comment), s (a string), k (a keyword), n (a number or
 # a literal), v (a variable or a builtin), p (the key of a JSON object),
 # f (a function), t (a type), a (an added line of a diff), and d (a
-# removed line of a diff).
+# removed line of a diff), and q (the prompt of a session).
 
 package require ztcl::highlight
 
@@ -105,7 +105,7 @@ proc fm::highlight::session {lang text} {
 }
 
 # The HTML of a session: the commands after the prompt get the colors of
-# LANG, and the prompts and the results stay plain. A Tcl command goes on
+# LANG, a prompt has the class q, and the results stay plain. A Tcl command goes on
 # until it is complete, and a command of the shell while a line ends in a
 # backslash.
 proc fm::highlight::sessionspans {lang text} {
@@ -132,7 +132,7 @@ proc fm::highlight::sessionspans {lang text} {
             }
             append command \n [lindex $lines $j]
         }
-        lappend out $prompt[spans $lang $command]
+        lappend out "<span class=\"tok-q\">[string index $prompt 0]</span> [spans $lang $command]"
         set i $j
     }
     return [join $out \n]

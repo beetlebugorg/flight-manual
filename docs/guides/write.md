@@ -63,7 +63,7 @@ puts "Hello"
 
 A block with another language, or with no language, shows the text with no color. Use `text` for output and for files with no language.
 
-A block can also show a session: commands after a prompt, with their results. Start the first line with `% ` in a `tcl` block, or with `$ ` in a `console` or `sh` block. Only the commands get color:
+A block can also show a session: commands after a prompt, with their results. Start the first line with `% ` in a `tcl` block, or with `$ ` in a `console` or `sh` block. The commands get color, the prompts are soft and stay out of a copy, and the results are plain:
 
 ````markdown
 ```tcl
