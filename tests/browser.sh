@@ -9,10 +9,11 @@
 #
 #   tests/browser.sh [CHROMIUM] [PROGRAM]
 #
-# CHROMIUM is google-chrome or chromium on the PATH by default, and
-# PROGRAM is build/flight-manual.
+# CHROMIUM is the variable CHROMIUM, else google-chrome or chromium on the
+# PATH, and PROGRAM is build/flight-manual. The lander runs it with no
+# argument, so CHROMIUM names the browser of a Mac there.
 set -eu
-browser=${1:-$(command -v google-chrome || command -v chromium || true)}
+browser=${1:-${CHROMIUM:-$(command -v google-chrome || command -v chromium || true)}}
 prog=${2:-build/flight-manual}
 if [ -z "$browser" ]; then
     echo "tests/browser.sh: no Chromium: give its path" >&2
