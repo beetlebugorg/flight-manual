@@ -229,6 +229,7 @@ h1, h2, h3, h4 { font-family: var(--head); }
   .bb-theme .tt-text { display: none; }
   .bb-logo { font-size: 18px; gap: 8px; }
 }
+/* local: start */
 
 /* The menu of the code language (the key code_languages): a code icon,
    "Code:", and the select. web/code-lang.js shows it. */
@@ -239,3 +240,4 @@ h1, h2, h3, h4 { font-family: var(--head); }
 .fm-code-lang select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fm-code-lang-mark { font-size: 12px; font-weight: 600; padding: 0 6px; border: 1px solid var(--line); color: var(--text-2); }
 @media (max-width: 720px) { .fm-code-lang-name { display: none; } }
+/* local: end */
