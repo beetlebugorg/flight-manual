@@ -69,6 +69,13 @@ test pdf-3c {pages 0 writes only the book and no link on the pages} -body {
     list [dict keys [dict get $r binary]] [string match *page-pdf* [fake::out $r fuel/index.html]]
 } -result {pad-book.pdf 0}
 
+test pdf-3d {a page of skip is not in the book, has no PDF of its own, and no link to one} -body {
+    fake::site [dict merge $fontfiles $pages]
+    set r [fake::build "$site\npdf {skip {docs/fuel.md}}"]
+    set bad [fake::build "$site\npdf {skip {docs/none.md}}"]
+    list [dict keys [dict get $r binary]] [string match *page-pdf* [fake::out $r fuel/index.html]] [string match "*the page docs/none.md of the skip of pdf is not in the list of pages*" $bad]
+} -result {{pad-book.pdf pad-book-start.pdf} 0 1}
+
 test pdf-4 {the title of the book is the title of the site} -body {
     fake::site [dict merge $fontfiles $pages]
     set r [fake::build "$site\npdf {}"]
@@ -93,6 +100,32 @@ test pdf-10 {a picture in a list item goes into the PDF with no warning} -body {
     lsearch -all -inline [dict get $r warnings] *figure*
 } -result {}
 
+test pdf-10b {a WebP picture goes into the PDF as the JPEG or the PNG beside it, and warns with none} -body {
+    set png [binary decode base64 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==]
+    set out {}
+    foreach files [list [list docs/images/pic.webp RIFF docs/images/pic.png $png] [list docs/images/pic.webp RIFF]] {
+        fake::site [dict merge $fontfiles $pages {docs/fuel.md "# Fuel\n\n![pic](images/pic.webp)\n"} $files]
+        set r [fake::build "$site\npdf {}\nassets {docs/images images}"]
+        if {[string match error:* $r]} { return $r }
+        lappend out [llength [lsearch -all -inline [dict get $r warnings] *figure*]] [regexp {<img[^>]*src="[^"]*pic\.webp"} [fake::out $r fuel/index.html]]
+    }
+    set out
+} -result {0 1 2 1}
+
+test pdf-10c {an SVG with a picture or a style sheet inside goes into the PDF as the PNG beside it, and warns with none} -body {
+    set png [binary decode base64 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==]
+    set plain {<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#000000"/></svg>}
+    set styled {<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>.a { fill: red; }</style><rect class="a" width="10" height="10"/></svg>}
+    set out {}
+    foreach files [list [list docs/images/pic.svg $styled docs/images/pic.png $png] [list docs/images/pic.svg $styled] [list docs/images/pic.svg $plain]] {
+        fake::site [dict merge $fontfiles $pages {docs/fuel.md "# Fuel\n\n![pic](images/pic.svg)\n"} $files]
+        set r [fake::build "$site\npdf {}\nassets {docs/images images}"]
+        if {[string match error:* $r]} { return $r }
+        lappend out [lsearch -all -inline [dict get $r warnings] *pic.svg*]
+    }
+    set out
+} -result {{} {{docs/fuel.md: the book cannot draw images/pic.svg, as it has a picture or a style sheet inside: put pic.png beside it}} {}}
+
 test pdf-11 {with pdf defer, as serve builds, the pages have their links, and the jobs set the PDFs} -body {
     fake::site [dict merge $fontfiles $pages]
     set r [fm::build::site "$site\npdf {}" fake::io site.fm 0 defer]
@@ -116,7 +149,7 @@ test pdf-12 {a second build sets only the PDFs whose pages changed} -body {
 test pdf-5 {a key of pdf that is not known is an error with its line} -body {
     fake::site [dict merge $fontfiles $pages]
     fake::build "$site\npdf {color red}"
-} -result {error: site.fm:11: unknown key "color" of pdf: must be title, subtitle, author, publisher, edition, license, size, file, or pages}
+} -result {error: site.fm:11: unknown key "color" of pdf: must be title, subtitle, author, publisher, edition, license, size, file, pages, or skip}
 
 test pdf-6 {the size is in inches, and the file has no folder} -body {
     fake::site [dict merge $fontfiles $pages]

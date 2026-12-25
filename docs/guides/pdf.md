@@ -33,6 +33,8 @@ The book has the pages of the menu, in the order of the menu:
 
 ![Ten pages of the book of this site in the style beetlebug: the title page, the copyright page, the contents, a part, four chapters, a page with a picture, and a page of notes](../images/pdf-book.png)
 
+A page that a book cannot set, such as a landing page of raw HTML, stays out with the key `skip` of `pdf`: `skip {docs/index.md}`. Such a page has no PDF of its own.
+
 The front matter and the contents have roman page numbers. Each part and each chapter opens on a right-hand page, the pages have running heads, and the inner margin is wider than the outer one. The default page is 6 by 9 inches, the size of a trade book.
 
 ## The look of the PDF
@@ -68,7 +70,7 @@ style {
 
 Use dark text on a light page: the PDF is for print. The book and the PDF of each page have the same look. The build gives the same bytes each time for the same pages and the same style.
 
-A picture of a page (`![text](path)` alone on a line) is a figure with a caption. A PNG and a JPEG go in as images, and an SVG goes in as vectors. A line of raw HTML is not in the book, and a long line of code wraps with a mark.
+A picture of a page (`![text](path)` alone on a line) is a figure with a caption. A PNG and a JPEG go in as images, and an SVG goes in as vectors. The book cannot read WebP. For a picture `NAME.webp`, put `NAME.jpg` or `NAME.png` beside it: the website shows the WebP, and the book takes the other file. With no such file, the figure has no picture and the build warns. The book draws only a plain SVG: shapes and text with their colors as attributes. For an SVG with a picture or a style sheet inside, put `NAME.png` or `NAME.jpg` beside it in the same way. With no such file, the build warns. A line of raw HTML is not in the book, and a long line of code wraps with a mark.
 
 ## Check it
 

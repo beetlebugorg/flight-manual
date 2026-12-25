@@ -1050,13 +1050,39 @@ proc fm::build::pdfprep {o menu io} {
     set pages {}
     set files {}
     set book [dict get $o file]
+    # A page of skip is not in the book and has no PDF of its own: a
+    # landing page of raw HTML, for example, has nothing that a book can set.
+    set skip [dict get $o skip]
+    foreach s $skip {
+        if {[lsearch -exact [lmap p $menu {dict get $p src}] $s] < 0} { fault "the page $s of the skip of pdf is not in the list of pages" }
+    }
     foreach p $menu {
         if {![dict exists $p md] || [dict get $p md] eq ""} { continue }
         set src [dict get $p src]
+        if {$src in $skip} { continue }
         set images {}
         foreach {- path} [regexp -all -inline {!\[[^\]]*\]\(([^)\s]+)\)} [dict get $p md]] {
             if {[fm::url::external $path]} { continue }
             set f [fm::url::norm [fm::url::join [fm::url::dir $src] $path]]
+            # The book cannot read WebP. A JPEG or a PNG with the same name
+            # beside it is the picture of the book.
+            if {[string match -nocase *.webp $f]} {
+                foreach ext {.jpg .jpeg .png} {
+                    set other [file rootname $f]$ext
+                    if {[{*}$io kind $other] eq "file"} { set f $other; break }
+                }
+            }
+            # The book draws only a plain SVG. One with a picture or a style
+            # sheet inside comes out as black boxes, so the JPEG or the PNG
+            # beside it is the picture of the book.
+            if {[string match -nocase *.svg $f] && [{*}$io kind $f] eq "file" && [regexp {<(image|style)[\s>]} [{*}$io read $f]]} {
+                set svg $f
+                foreach ext {.png .jpg .jpeg} {
+                    set other [file rootname $f]$ext
+                    if {[{*}$io kind $other] eq "file"} { set f $other; break }
+                }
+                if {$f eq $svg} { warn "$src: the book cannot draw $path, as it has a picture or a style sheet inside: put [file tail [file rootname $path]].png beside it" }
+            }
             if {[{*}$io kind $f] eq "file"} { dict set images $path [{*}$io bytes $f] }
         }
         dict set p images $images
