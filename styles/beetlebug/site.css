@@ -1318,3 +1318,10 @@ button#run:hover { background: var(--safe-strong); }
 .fm-code-lang select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fm-code-lang-mark { font-size: 12px; font-weight: 600; padding: 0 6px; border: 1px solid var(--line); color: var(--text-2); }
 @media (max-width: 720px) { .fm-code-lang-name { display: none; } }
+
+/* The colors of code, with the tokens of the site kit. */
+.tok-k, .tok-p { color: var(--tok-kw); }
+.tok-s { color: var(--tok-str); }
+.tok-n { color: var(--tok-num); }
+.tok-v { color: var(--tok-var); }
+.tok-c { color: var(--tok-com); }

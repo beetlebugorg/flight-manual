@@ -1,57 +1,38 @@
 # SPDX-License-Identifier: MIT
 #
-# The highlight of code blocks, with no access to the host. Each language
-# has a list of token classes and their regular expressions. `html` joins
-# the expressions of a language in one expression with a group for each
-# class, finds each match in one scan (regexp -all), and puts each match
-# in a <span class="tok-CLASS">. The text between the matches stays plain.
-# A language that is not in the table gives "", and the build then writes
-# the block with no highlight.
+# The highlight of code blocks, with no access to the host. The scanner is
+# ztcl::highlight: it gives ranges with a class. `spans` puts the ranges
+# that a style colors in a <span class="tok-CLASS">, and the other text
+# stays plain. A language that ztcl::highlight does not know gives "", and
+# the build then writes the block with no highlight.
 #
 # The classes: c (a comment), s (a string), k (a keyword), n (a number or
-# a literal), v (a variable, or a builtin of Zig), and p (the key of a
+# a literal), v (a variable, a type, or a builtin), and p (the key of a
 # JSON object).
 
+package require ztcl::highlight
+
 namespace eval fm::highlight {
+    # Names of a language that are not the extension of a file.
     variable names {
-        tcl tcl
-        sh sh bash sh shell sh console sh zsh sh
-        zig zig
-        json json
+        shell sh console sh python python javascript javascript
+        typescript typescript rust rust golang go
     }
-    variable rules {
-        tcl {
-            c {(?:^[ \t]*|;[ \t]*)#[^\n]*}
-            s {"(?:[^"\\]|\\.)*"}
-            v {\$(?:\{[^\}\n]*\}|(?:::)?[A-Za-z0-9_]+(?:::[A-Za-z0-9_]+)*)}
-            k {\m(?:after|append|apply|array|break|catch|continue|coroutine|dict|else|elseif|error|eval|expr|for|foreach|format|global|if|incr|info|lappend|lassign|lindex|list|llength|lmap|lrange|lsort|namespace|package|proc|puts|regexp|regsub|rename|return|set|source|split|string|subst|switch|tailcall|then|throw|try|unset|uplevel|upvar|variable|while|yield)\M}
-            n {\m-?\d+(?:\.\d+)?\M}
-        }
-        sh {
-            c {(?:^|[ \t])#[^\n]*}
-            s {"(?:[^"\\]|\\.)*"|'[^']*'}
-            v {\$(?:\{[^\}\n]*\}|[A-Za-z_][A-Za-z0-9_]*|[0-9@#?*$!-])}
-            k {\m(?:case|do|done|elif|else|esac|export|fi|for|function|if|in|local|return|then|until|while)\M}
-        }
-        zig {
-            c {//[^\n]*}
-            s {"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)+'}
-            v {@[A-Za-z_][A-Za-z0-9_]*}
-            k {\m(?:and|anytype|break|catch|comptime|const|continue|defer|else|enum|errdefer|error|export|extern|fn|for|if|inline|or|orelse|packed|pub|return|struct|switch|test|try|union|unreachable|var|while)\M}
-            n {\m(?:0x[0-9A-Fa-f_]+|\d[\d_]*(?:\.\d+)?|true|false|null|undefined)\M}
-        }
-        json {
-            p {"(?:[^"\\]|\\.)*"(?=\s*:)}
-            s {"(?:[^"\\]|\\.)*"}
-            n {-?\m\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\M|\m(?:true|false|null)\M}
-        }
+    # The class of a page for each class of ztcl::highlight. A class that
+    # is not here, such as an operator, gets no color.
+    variable classes {
+        keyword k string s comment c number n variable v type v heading k link s
     }
-    # The joined expression and the classes of each language.
-    variable cache {}
 }
 
 proc fm::highlight::esc {text} {
     string map {& &amp; < &lt; > &gt;} $text
+}
+
+# The HTML with no color spans, for the text of a search index. A span has
+# only text in it, and it can start or end in the middle of a word.
+proc fm::highlight::uncolor {html} {
+    regsub -all {<span class="tok-[a-z]">([^<]*)</span>} $html {\1}
 }
 
 # The language of an info string, or "".
@@ -59,44 +40,105 @@ proc fm::highlight::lang {info} {
     variable names
     set word [string tolower [lindex [split [string trim $info] " \t"] 0]]
     if {[dict exists $names $word]} { return [dict get $names $word] }
-    return ""
+    if {![regexp {^[a-z0-9+]+$} $word]} { return "" }
+    set lang [ztcl::highlight language x.$word]
+    return [expr {$lang eq "text" ? "" : $lang}]
+}
+
+# The ranges of TEXT that get a color: a flat list START END CLASS, with a
+# class of the page. Two ranges of one class with nothing between are one.
+proc fm::highlight::ranges {lang text} {
+    variable classes
+    set out {}
+    foreach {s e class} [ztcl::highlight $lang $text] {
+        set word [string range $text $s $e-1]
+        if {$class eq "builtin"} {
+            # A command of Tcl or of the shell, a name such as @import of
+            # Zig, or a literal such as true.
+            set c [expr {$lang in {tcl sh} ? "k" : [string index $word 0] eq "@" ? "v" : "n"}]
+        } elseif {$lang eq "json" && $class eq "variable"} {
+            set c p
+        } elseif {$lang eq "json" && $word eq "-"} {
+            set c n
+        } elseif {[dict exists $classes $class]} {
+            set c [dict get $classes $class]
+        } else {
+            continue
+        }
+        if {[llength $out] && [lindex $out end] eq $c && [lindex $out end-1] == $s} {
+            lset out end-1 $e
+        } else {
+            lappend out $s $e $c
+        }
+    }
+    return $out
 }
 
 # The HTML of the code TEXT in the language LANG: spans for the tokens,
 # with no <pre>.
 proc fm::highlight::spans {lang text} {
-    variable rules
-    variable cache
-    if {![dict exists $cache $lang]} {
-        set parts {}
-        set classes {}
-        foreach {class re} [dict get $rules $lang] {
-            lappend parts "($re)"
-            lappend classes $class
-        }
-        dict set cache $lang [list "(?n)[join $parts |]" $classes]
-    }
-    lassign [dict get $cache $lang] re classes
-    set n [expr {[llength $classes] + 1}]
     set out ""
     set at 0
-    set matches [regexp -all -inline -indices $re $text]
-    for {set i 0} {$i < [llength $matches]} {incr i $n} {
-        lassign [lindex $matches $i] s e
-        if {$e < $s} { continue }
-        set class ""
-        for {set g 1} {$g < $n} {incr g} {
-            if {[lindex $matches [expr {$i + $g}] 0] >= 0} {
-                set class [lindex $classes [expr {$g - 1}]]
-                break
-            }
-        }
-        append out [esc [string range $text $at [expr {$s - 1}]]]
-        append out "<span class=\"tok-$class\">[esc [string range $text $s $e]]</span>"
-        set at [expr {$e + 1}]
+    foreach {s e c} [ranges $lang $text] {
+        append out [esc [string range $text $at $s-1]]
+        append out "<span class=\"tok-$c\">[esc [string range $text $s $e-1]]</span>"
+        set at $e
     }
     append out [esc [string range $text $at end]]
     return $out
+}
+
+# The language of the commands of a session, or "" when TEXT is no session.
+# The first line of a session starts with a prompt: "% " for Tcl, and "$ "
+# for the shell. Only a block of Tcl or of the shell can be one.
+proc fm::highlight::session {lang text} {
+    if {$lang ni {tcl sh}} { return "" }
+    switch -- [string range [string trimleft $text \n] 0 1] {
+        "% " { return tcl }
+        "\$ " { return sh }
+    }
+    return ""
+}
+
+# The HTML of a session: the commands after the prompt get the colors of
+# LANG, and the prompts and the results stay plain. A Tcl command goes on
+# until it is complete, and a command of the shell while a line ends in a
+# backslash.
+proc fm::highlight::sessionspans {lang text} {
+    set prompt [expr {$lang eq "tcl" ? "% " : "\$ "}]
+    set lines [split $text \n]
+    set n [llength $lines]
+    set out {}
+    for {set i 0} {$i < $n} {incr i} {
+        set line [lindex $lines $i]
+        if {[string range $line 0 1] ne $prompt} {
+            lappend out [esc $line]
+            continue
+        }
+        set first [string range $line 2 end]
+        set command $first
+        # A command that never ends is one line: the rest is its result.
+        # The limit keeps the time of a long block linear.
+        for {set j $i} {[open? $lang $command]} {} {
+            incr j
+            if {$j >= $n || $j - $i > 200 || [string range [lindex $lines $j] 0 1] eq $prompt} {
+                set j $i
+                set command $first
+                break
+            }
+            append command \n [lindex $lines $j]
+        }
+        lappend out $prompt[spans $lang $command]
+        set i $j
+    }
+    return [join $out \n]
+}
+
+# 1 when the command of a session goes on in the next line.
+proc fm::highlight::open? {lang command} {
+    if {$lang eq "tcl"} { return [expr {![info complete $command\n]}] }
+    regexp {\\*$} $command slashes
+    return [expr {[string length $slashes] % 2}]
 }
 
 # The title of an info string, from title="TEXT" (or title='TEXT', or title=WORD), or "".
@@ -125,7 +167,13 @@ proc fm::highlight::fence {info text} {
     set word [lindex [split [string trim $info] " \t"] 0]
     set out ""
     if {$cap ne ""} { append out "<p class=\"code-label\">[esc $cap]</p>\n" }
-    set body [expr {$lang eq "" ? [esc $text] : [spans $lang $text]}]
+    if {$lang eq ""} {
+        set body [esc $text]
+    } elseif {[set in [session $lang $text]] ne ""} {
+        set body [sessionspans $in $text]
+    } else {
+        set body [spans $lang $text]
+    }
     set class [expr {$word eq "" || [string match *= $word] || [string match title=* $word] ? "" : " class=\"language-[esc $word]\""}]
     append out "<pre><code$class>$body</code></pre>\n"
     return $out

@@ -157,6 +157,10 @@ proc fm::meaning::tokens {text names phrases} {
 # The chunks of the HTML of a page: the text of each paragraph, item,
 # heading, cell, and code block.
 proc fm::meaning::htmlchunks {html} {
+    # A color span can start or end in the middle of a word. The child of
+    # `isolated` has only the procs of this file, so this is a copy of
+    # fm::highlight::uncolor.
+    regsub -all {<span class="tok-[a-z]">([^<]*)</span>} $html {\1} html
     regsub -all {</(?:p|li|h[1-6]|pre|td|th|dd|dt|blockquote|div|section|summary)>|<br\s*/?>} $html "\x01" t
     regsub -all {<[^>]*>} $t " " t
     set t [string map {&lt; < &gt; > &quot; \" &#39; ' &amp; &} $t]

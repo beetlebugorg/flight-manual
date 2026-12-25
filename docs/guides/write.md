@@ -53,7 +53,7 @@ Give each picture a text that says what it shows. A picture that is only decorat
 
 ## Code
 
-A fenced code block with a language gets highlight for Tcl (`tcl`), the shell (`sh`, `bash`, `shell`, `console`, `zsh`), Zig (`zig`), and JSON (`json`):
+A fenced code block with a language gets color. Flight Manual knows Tcl, C, C++, Zig, Go, Rust, Python, JavaScript, TypeScript, JSON, the shell, YAML, TOML, HTML, CSS, SQL, Markdown, and diffs. Write the name of the language, or the extension of its files, such as `py`:
 
 ````markdown
 ```tcl
@@ -61,7 +61,16 @@ puts "Hello"
 ```
 ````
 
-A block with another language, or with no language, shows the text with no highlight. Use `text` for output and for files with no language.
+A block with another language, or with no language, shows the text with no color. Use `text` for output and for files with no language.
+
+A block can also show a session: commands after a prompt, with their results. Start the first line with `% ` in a `tcl` block, or with `$ ` in a `console` or `sh` block. Only the commands get color:
+
+````markdown
+```tcl
+% puts "Hello"
+Hello
+```
+````
 
 Give a block a title with `title="..."` in its info string. A file name shows as "File: site.fm". The titles `Shell`, `Output`, and `Folder` show as they are:
 

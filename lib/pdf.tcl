@@ -179,7 +179,9 @@ proc fm::pdf::book {o pages fonts} {
             lappend chapters [list $g 0 $g {} part]
         }
         set group $g
-        lappend chapters [list [dict get $p src] [incr n] [source [dict get $p md]] [dict get $p images]]
+        set md [source [dict get $p md]]
+        if {[dict exists $p web]} { set md [weblinks $md [dict get $p src] [dict get $p page] [dict get $p web]] }
+        lappend chapters [list [dict get $p src] [incr n] $md [dict get $p images]]
     }
     # The cover is the first page, and fills it. In a book with right and
     # left pages (recto 1) a blank page follows, as the inside of a cover,
@@ -229,7 +231,8 @@ proc fm::pdf::run {kind o in label {fonts ""}} {
 # alone: each link to another page of the site goes to that page on the
 # site, as the address of WEB (base, the URL of the site, and pages, the
 # page path of each source). With no base, the link is relative to the
-# page, as on the site. A link to the page itself keeps its fragment.
+# page, as on the site. A link to the page itself keeps its fragment. In
+# the book, the pages of WEB are only the pages that are not in the book.
 proc fm::pdf::weblinks {md src page web} {
     set pages [dict get $web pages]
     set base [dict get $web base]
@@ -244,13 +247,12 @@ proc fm::pdf::weblinks {md src page web} {
         set path [expr {$hash < 0 ? $href : [string range $href 0 $hash-1]}]
         set frag [expr {$hash < 0 ? "" : [string range $href $hash end]}]
         set f [fm::url::norm [fm::url::join [fm::url::dir $src] $path]]
+        if {![dict exists $pages $f]} { continue }
         if {$f eq $src} {
             set new [expr {$frag eq "" ? $href : $frag}]
-        } elseif {[dict exists $pages $f]} {
+        } else {
             set to [dict get $pages $f]
             set new [expr {$base ne "" ? "$base$to$frag" : "[fm::url::rel $page $to]$frag"}]
-        } else {
-            continue
         }
         append out [string range $md $at $a-1] $new
         set at [expr {$b + 1}]

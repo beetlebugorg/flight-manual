@@ -78,7 +78,7 @@ The build changes the HTML of `ztcl::markdown` in these places:
 
 - Each head cell of a table is `<th scope="col">`, and each table is in a `<div class="table">`, so a wide table can scroll.
 - A quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, or `[!CAUTION]`, as on GitHub, is `<blockquote class="alert KIND">`, with a `<p class="alert-title">` that has the kind as a word, such as Note.
-- A fenced code block in Tcl (`tcl`), the shell (`sh`, `bash`, `shell`, `console`, or `zsh`), Zig (`zig`), or JSON (`json`) has its tokens in `<span>` elements with a class: `tok-c` a comment, `tok-s` a string, `tok-k` a keyword, `tok-n` a number or a literal, `tok-v` a variable or a builtin of Zig, and `tok-p` the key of a JSON object. A block in another language has no spans.
+- A fenced code block in a language that `ztcl::highlight` knows has its tokens in `<span>` elements with a class: `tok-c` a comment, `tok-s` a string, `tok-k` a keyword, `tok-n` a number or a literal, `tok-v` a variable, a type, or a builtin, and `tok-p` the key of a JSON object. In a diff, an added line is `tok-s`, a removed line is `tok-k`, and the lines about the files are `tok-c`. In a session, the prompts and the results have no spans. A block in another language has no spans.
 
 ## The colors
 

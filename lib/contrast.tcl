@@ -16,6 +16,8 @@ namespace eval fm::contrast {
         code-text code-bg 4.5   link code-bg 4.5   muted code-bg 4.5   text code-bg 4.5
         tok-c code-bg 4.5   tok-s code-bg 4.5   tok-k code-bg 4.5
         tok-n code-bg 4.5   tok-v code-bg 4.5   tok-p code-bg 4.5
+        tok-com code-bg 4.5   tok-str code-bg 4.5   tok-kw code-bg 4.5
+        tok-num code-bg 4.5   tok-var code-bg 4.5
         text note-bg 4.5   link note-bg 4.5   text warn-bg 4.5   link warn-bg 4.5
         focus bg 3   note-line bg 3   warn-line bg 3
     }

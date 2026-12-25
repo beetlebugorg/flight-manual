@@ -164,7 +164,7 @@ proc fm::search::str {text} {
 # their characters.
 proc fm::search::text {html} {
     regsub -all {<a class="anchor"[^>]*>#</a>} $html "" html
-    regsub -all {<[^>]*>} $html " " text
+    regsub -all {<[^>]*>} [fm::highlight::uncolor $html] " " text
     return [string map {&lt; < &gt; > &quot; \" &#39; ' &amp; &} $text]
 }
 

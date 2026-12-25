@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Added
+
+- Color for code in 18 languages in place of four. C, C++, Go, Rust, Python, JavaScript, TypeScript, YAML, TOML, HTML, CSS, SQL, Markdown, and diffs are new. The classes of the spans are the same, so a style of today still works (#234).
+- Color for the commands of a session, such as `% puts hi` in a `tcl` block or `$ ls` in a `console` block. The prompts and the results stay plain (#234).
+
+### Changed
+
+- The build needs ztcl 1.0.0-beta.30 or later, for `ztcl::highlight`.
+- A variable in a string has its own color, and a type of Zig has one (#234).
+
+### Fixed
+
+- A link to a page of the key `skip` of `pdf` goes to that page on the web. It was an unknown link, which a build with `-strict` refuses.
+- The style `beetlebug` shows the colors of code. It had the colors and no rule that uses them, so each code block was plain (#234).
+- The search has code as it stands. The index had a space at each colored part, such as `"pad" }}` for `"pad"}}`.
+
 ## v1.0.0-alpha.12 (2026-12-25)
 
 ### Added
