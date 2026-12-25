@@ -26,8 +26,12 @@ ok() { echo "ok $*"; }
 tar --exclude=./build --exclude=./.git -cf - . | (cd "$tmp" && tar -xf -)
 cd "$tmp"
 
-# The time in milliseconds.
-ms() { date +%s%3N; }
+# The time in milliseconds. The date of macOS has no %N and prints "N",
+# so perl gives it there.
+case $(date +%N) in
+    *[!0-9]*) ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; } ;;
+    *) ms() { date +%s%3N; } ;;
+esac
 # Waits for the output file $1 to have the text $2, at most $3 ms.
 wait_for() {
     start=$(ms)

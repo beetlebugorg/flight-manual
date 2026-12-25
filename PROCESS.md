@@ -6,16 +6,18 @@ Flight Manual has the work model of ztcl: one owner, one coordinator, and one wo
 
 The owner gives the goals and the order of the work, and makes each decision that changes the design, the accessibility rules, the security rules, a built-in style, or the public text of the project.
 
-## The gate
+## The lander
 
-Before each merge, the coordinator runs the gate on a tree with the open PRs that are ready:
+`tools/land.tcl` is the only way to main. An author pushes a branch `land/NAME` on the newest main, after `tclsh tools/land.tcl -dry`, and the lander runs the checks of the files that the branch changes, and fast-forwards main to it. It writes no commit, so each commit keeps the signature of its author. Nobody moves main by hand, and there are no pull requests. `tclsh tools/land.tcl -why FILE` gives the checks of a file.
 
-1. `ztcl test`: the tests of `tests/`.
-2. `ztcl build`, and `build/flight-manual version`.
-3. From the stage of the site generator on: the build of each example of `examples/` and its compare with the expected output, the build of the site of Flight Manual, and its accessibility check.
-4. From the move of each site on: the build of the site of ztcl, ztk, and Hangar Floor at a fixed commit, with an empty diff from the expected output.
+The checks are the gate, and the job "Test and build" of CI:
 
-A check that CI runs is also in the gate.
+1. `ztcl test`: the tests of `tests/`. It runs for each branch.
+2. `ztcl build`, `build/flight-manual version`, and its help.
+3. The build of each example of `examples/` and its compare with the expected output, the build of the site of Flight Manual with `-strict`, and its check in a browser.
+4. The pins of the panel, the files of `brand/`, the contrast of each built-in style, and the limits of a build.
+
+A check that needs the network, as the quality of the search on the sites of ztcl and ztk, stays in CI.
 
 ## The work with ztcl
 
@@ -23,7 +25,7 @@ Flight Manual uses `ztcl::markdown` and the modules of ztcl for the PDF. A fault
 
 ## Issues
 
-The work of Flight Manual is tracked in the issues of ztcl while this repository has limited issues. Each PR names its issue.
+The work of Flight Manual is tracked in the issues of ztcl while this repository has limited issues. Each branch names its issue in a commit.
 
 ## Releases
 
