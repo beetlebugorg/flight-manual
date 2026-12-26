@@ -13,39 +13,63 @@ jobs:
     name: Test and build
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    # A red step stops none of the checks after it that do not need it: each
+    # one has an `if`, and the job is red when one step is red. A check that
+    # needs the program runs when "Build the program" passed, and the checks
+    # of the search when "Get the search files" passed.
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: ./.github/actions/setup-ztcl
       - name: Test
         run: ztcl test
       - name: Build the program
+        id: program
+        if: ${{ !cancelled() }}
         run: |
           ztcl build
           ./build/flight-manual version
           ./build/flight-manual help | head -1 | grep -q '^usage: flight-manual'
       - name: Check that the SVG files of brand/ are the output of the logo tool
+        if: ${{ !cancelled() }}
         run: tests/brand.sh
       - name: Check the SHA-256 of the ztcl files of the panel
+        if: ${{ !cancelled() }}
         run: tests/pin.sh
       - name: Check the contrast of the colors of each built-in style
+        if: ${{ !cancelled() }}
         run: ztcl --allow file,channels --tclsh tools/contrast.tcl styles/*/site.css
       - name: Build each example and compare it with the expected output
+        if: ${{ !cancelled() && steps.program.outcome == 'success' }}
         run: tests/examples.sh
       - name: Check the help form of the program
+        if: ${{ !cancelled() && steps.program.outcome == 'success' }}
         run: tests/help.sh
       - name: Check tools/repo-check.tcl on a copy of templates/repo
+        if: ${{ !cancelled() }}
         run: tests/repo-check.sh
       - name: Check the results of fixed queries of the search
+        if: ${{ !cancelled() }}
         run: node tests/search.test.mjs
-      # The first results of the queries of tests/quality/ on the live
-      # indexes of the ztcl site and the ztk site, with web/find.tcl, and
-      # the queries of one and two letters and the prefixes of the names.
-      - name: Search quality
+      # The live indexes of the ztcl site and the ztk site, for the three
+      # checks of the search after this one. A site with no meaning.json
+      # yet has no file of it here.
+      - name: Get the search files of the two sites
+        id: sites
+        if: ${{ !cancelled() }}
         run: |
           for s in ztcl ztk; do
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/$s.json" "https://beetlebug.org/$s/search.json"
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/$s.txt" "https://beetlebug.org/$s/search.txt" || echo > "$RUNNER_TEMP/$s.txt"
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/$s-ext.tcl" "https://beetlebug.org/$s/assets/search-ext.tcl" || echo > "$RUNNER_TEMP/$s-ext.tcl"
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$s-meaning.json" "https://beetlebug.org/$s/meaning.json" || rm -f "$RUNNER_TEMP/$s-meaning.json"
+          done
+      # The first results of the queries of tests/quality/ on the live
+      # indexes, with web/find.tcl, and the queries of one and two letters
+      # and the prefixes of the names.
+      - name: Search quality
+        if: ${{ !cancelled() && steps.sites.outcome == 'success' }}
+        run: |
+          for s in ztcl ztk; do
             echo "$s:"
             ztcl --allow file,channels,clock --tclsh tools/search-quality.tcl "$RUNNER_TEMP/$s.json" "$RUNNER_TEMP/$s.txt" "tests/quality/$s.txt" -ext "$RUNNER_TEMP/$s-ext.tcl" -min1 85 -min3 90 -prefixes
           done
@@ -53,9 +77,10 @@ jobs:
       # tests/quality/, with no model and with the model of the ranking
       # by meaning (meaning.json). The model must not lose a first result.
       - name: Ranking by meaning
+        if: ${{ !cancelled() && steps.sites.outcome == 'success' }}
         run: |
           for s in ztcl ztk; do
-            if ! curl -fsSL --retry 3 -o "$RUNNER_TEMP/$s-meaning.json" "https://beetlebug.org/$s/meaning.json"; then
+            if [ ! -s "$RUNNER_TEMP/$s-meaning.json" ]; then
               echo "$s: no meaning.json yet"
               continue
             fi
@@ -69,6 +94,7 @@ jobs:
       # each floor is some points under the measure: a small change of
       # the docs does not fail it. The floors only go up.
       - name: Search on all of the site
+        if: ${{ !cancelled() && steps.sites.outcome == 'success' }}
         run: |
           for s in ztcl ztk; do
             m="$RUNNER_TEMP/$s-meaning.json"
@@ -84,23 +110,29 @@ jobs:
             ztcl --allow file,channels,clock --tclsh tools/meaning-all.tcl "$RUNNER_TEMP/$s.json" "$RUNNER_TEMP/$s.txt" "$m" -weight 0.9 $min
           done
       - name: Check the docs with check -strict
+        if: ${{ !cancelled() && steps.program.outcome == 'success' }}
         run: ./build/flight-manual check -strict
       - name: Build the docs site with -strict
+        id: site
+        if: ${{ !cancelled() && steps.program.outcome == 'success' }}
         run: ./build/flight-manual build -strict _site
       # A made site of 600 pages with search 0 and with search 1, and the
       # docs site, each in a ztcl with a memory limit of 1500 MB. The
       # build with the search must take at most 4 times the time of the
       # build with no search (tools/build-limits.tcl).
       - name: Check the memory and the time of a build with the search
+        if: ${{ !cancelled() }}
         run: ztcl --allow file,channels,exec,clock --tclsh tools/build-limits.tcl
       # The docs site in the Chrome of the runner: the light, the dark,
       # and the phone view, the keyboard, the search, and no console
       # error or failed request (tests/browser.mjs).
       - name: Check the docs site in a browser
+        if: ${{ !cancelled() && steps.site.outcome == 'success' }}
         run: tests/browser.sh
       # serve and build -watch on 127.0.0.1: a change shows in less than
       # one second, and a broken page keeps the server alive.
       - name: Check serve and build -watch
+        if: ${{ !cancelled() && steps.program.outcome == 'success' }}
         run: tests/serve.sh
   kit:
     name: Compare the copy of the site kit with the kit
