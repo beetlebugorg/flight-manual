@@ -52,7 +52,7 @@
   --measure: 42rem;
   --hang: 11rem;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --bg: #0f0f0f;
     --surface: #181818;

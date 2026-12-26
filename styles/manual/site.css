@@ -60,7 +60,7 @@
   --measure: 40rem;
   --margin: 14rem;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --bg: #191814;
     --surface: #211f1a;

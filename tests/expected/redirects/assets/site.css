@@ -79,7 +79,7 @@ a.anchor:hover, a.anchor:focus-visible { color: var(--link, var(--accent, LinkTe
   --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, "DejaVu Sans Mono", monospace;
   --measure: 46rem;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --bg: #111418;
     --surface: #171b20;

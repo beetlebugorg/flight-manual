@@ -20,6 +20,34 @@ test contrast-label-1 {the font of a code label under 12 px is a fault} -body {
         [fm::contrast::labelfaults {pre { margin: 0; }} a.css]
 } -result {{{a.css: .code-label has a font of 11.2 px: must be 12 px or more}} {} {}}
 
-test contrast-blocks {a later :root block overrides an earlier one, in each theme, and data-theme does not count} -body {
+test contrast-blocks {a later :root block overrides an earlier one, and the dark theme that a reader chose is a theme of its own} -body {
     fm::contrast::themes ":root {\n --bg: #fff;\n --text: #000;\n}\n@media (prefers-color-scheme: dark) {\n :root:not(\[data-theme=\"light\"\]) {\n --bg: #111;\n }\n}\n:root\[data-theme=\"dark\"\] { --bg: #222; }\n:root { --text: #333; }"
-} -result {light {bg #fff text #333} dark {bg #111 text #333}}
+} -result {light {bg #fff text #333} dark {bg #111 text #333} {chosen dark} {bg #222 text #333}}
+
+# A page that prints from a dark screen (Iris, #234).
+set print "@media print { @page { margin: 1cm; } :root { --bg: #fff; } }"
+test contrast-print-1 {the dark text on the paper of the print rules is a fault of the print} -body {
+    lmap row [fm::contrast::check ":root { --bg: #eee; --text: #111; } @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #eee; } } $print"] {lrange $row 0 3}
+} -result {{light text bg 16.28} {dark text bg 18.10} {print text bg 18.88} {{print of the dark} text bg 1.16}}
+
+test contrast-print-2 {dark colors for the screen only print as the light ones} -body {
+    dict keys [fm::contrast::themes ":root { --bg: #eee; --text: #111; } @media screen and (prefers-color-scheme: dark) { :root { --bg: #000; --text: #eee; } } $print"]
+} -result {light dark print}
+
+test contrast-print-3 {a block with an attribute wins over the later rule for print} -body {
+    dict get [fm::contrast::themes ":root { --bg: #eee; --text: #111; } :root\[data-theme=\"dark\"\] { --bg: #000; --text: #eee; } $print"] {chosen dark}
+} -result {bg #000 text #eee}
+
+test contrast-print-4 {a print color of a token does not count for the screen} -body {
+    dict get [fm::contrast::themes ":root { --code-bg: #eee; --tok-v: #777; } @media print { :root { --tok-v: #000; } }"] light
+} -result {code-bg #eee tok-v #777}
+
+test contrast-print-5 {each built-in style passes, on the screen and on paper} -body {
+    set out {}
+    foreach f [glob [file join [file dirname [info script]] .. styles * site.css]] {
+        set c [open $f]; set css [read $c]; close $c
+        dict for {theme -} [fm::contrast::themes $css] {if {[string match "print of*" $theme]} {lappend out $f $theme}}
+        foreach row [fm::contrast::check $css] {if {[lindex $row end] eq "low"} {lappend out $f $row}}
+    }
+    set out
+} -result {}

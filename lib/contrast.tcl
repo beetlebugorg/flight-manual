@@ -4,8 +4,11 @@
 # host. `themes` reads the custom properties with a color value (#rgb or
 # #rrggbb) of each block :root, and of each block :root in
 # @media (prefers-color-scheme: dark). A later block overrides an earlier
-# one, and the dark theme has the colors of the light theme that it does
-# not change. `check` measures each pair of
+# one, a block with an attribute such as :root:not([data-theme="light"])
+# overrides one with none, and the dark theme has the colors of the light
+# theme that it does not change. Paper has a theme of its own: a page that
+# prints from a dark screen can have the dark text on the background of the
+# print rules. `check` measures each pair of
 # `pairs` in each theme with the contrast ratio of WCAG 2.2: text needs
 # 4.5 to 1, and a line of a control or of the focus needs 3 to 1. A pair
 # with a property that the sheet does not have is skipped.
@@ -32,21 +35,83 @@ proc fm::contrast::colors {block} {
     return $out
 }
 
-proc fm::contrast::themes {css} {
-    regsub -all {/\*.*?\*/} $css "" css
-    set light {}
-    set dark {}
+# The rules of a style sheet in their order: a list of the media queries
+# around the rule, its selector, and its body.
+proc fm::contrast::rules {css {media ""}} {
+    set out {}
+    set at 0
     # \x7b and \x7d are the braces of a block.
-    set re {(@media\s*\(prefers-color-scheme: dark\)\s*\x7b\s*)?:root([^\s\x7b,]*)\s*\x7b([^\x7d]*)\x7d}
-    foreach {- in sel block} [regexp -all -inline $re $css] {
-        if {$in ne ""} {
-            set dark [dict merge $dark [colors $block]]
-        } elseif {$sel eq ""} {
-            set light [dict merge $light [colors $block]]
+    while {[regexp -indices -start $at {[\x7b;]} $css hit]} {
+        set i [lindex $hit 0]
+        set head [string trim [string range $css $at [expr {$i - 1}]]]
+        set at [expr {$i + 1}]
+        # A statement with no block, such as @import.
+        if {[string index $css $i] eq ";"} { continue }
+        set depth 1
+        set from $at
+        while {$depth && [regexp -indices -start $at {[\x7b\x7d]} $css hit]} {
+            set at [expr {[lindex $hit 0] + 1}]
+            incr depth [expr {[string index $css [lindex $hit 0]] eq "\x7b" ? 1 : -1}]
+        }
+        set body [string range $css $from [expr {$at - 2}]]
+        if {[string match "@media*" $head]} {
+            lappend out {*}[rules $body "$media [string range $head 6 end]"]
+        } elseif {[string index $head 0] ne "@"} {
+            lappend out [list [string trim $media] $head $body]
         }
     }
-    set out [dict create light $light]
-    if {[dict size $dark]} { dict set out dark [dict merge $light $dark] }
+    return $out
+}
+
+# The colors of one view: MEDIUM is screen or print, DARK is 1 for a system
+# with the dark theme, and CHOSEN is 1 for a reader who chose the dark theme
+# of the page (data-theme="dark"). A rule with another query, such as a
+# width, does not count.
+proc fm::contrast::view {rules medium dark chosen} {
+    set low {}
+    set high {}
+    foreach rule $rules {
+        lassign $rule media sel body
+        set on 1
+        foreach word [regexp -all -inline {[a-z-]+(?:\s*:\s*[a-z0-9.]+)?} $media] {
+            switch -- [regsub -all {\s} $word ""] {
+                and - all - only {}
+                screen - print { if {$word ne $medium} { set on 0 } }
+                prefers-color-scheme:dark { if {!$dark} { set on 0 } }
+                prefers-color-scheme:light { if {$dark} { set on 0 } }
+                default { set on 0 }
+            }
+        }
+        if {!$on} { continue }
+        foreach one [split $sel ,] {
+            switch -- [string map {' {} \" {} " " {}} $one] {
+                :root { set low [dict merge $low [colors $body]] }
+                {:root:not([data-theme=light])} { set high [dict merge $high [colors $body]] }
+                {:root:not([data-theme=dark])} { if {!$chosen} { set high [dict merge $high [colors $body]] } }
+                {:root[data-theme=dark]} { if {$chosen} { set high [dict merge $high [colors $body]] } }
+            }
+        }
+    }
+    return [dict merge $low $high]
+}
+
+# The colors of each theme: light, dark when the sheet has one, and each
+# print that has not all of its colors from one of these two.
+proc fm::contrast::themes {css} {
+    regsub -all {/\*.*?\*/} $css "" css
+    set rules [rules $css]
+    set out [dict create light [view $rules screen 0 0]]
+    foreach {name medium dark chosen} {
+        dark screen 1 0   {chosen dark} screen 0 1
+        print print 0 0   {print of the dark} print 1 0   {print of the chosen dark} print 0 1
+    } {
+        set new [view $rules $medium $dark $chosen]
+        set same 0
+        foreach old [dict values $out] {
+            if {[lsort -stride 2 $old] eq [lsort -stride 2 $new]} { set same 1 }
+        }
+        if {!$same} { dict set out $name $new }
+    }
     return $out
 }
 

@@ -16,6 +16,7 @@
 
 - A link to a page of the key `skip` of `pdf` goes to that page on the web. It was an unknown link, which a build with `-strict` refuses.
 - The style `beetlebug` shows the colors of code. It had no rule for them, so each code block was plain (#234).
+- A page that prints from a dark screen has dark text on white paper, in each built-in style. In `book`, `manual`, and `swiss` the text was nearly white, and in the others a pale gray when the browser prints no backgrounds. The check of the contrast now sees such a fault in a style of your own: give the dark colors with `@media screen and (prefers-color-scheme: dark)` (#234).
 - The check of the contrast reads each `:root` block of a style. It read only the first one, so it did not see a color that a later block changes.
 - The search has code as it stands. The index had a space at each colored part, such as `"pad" }}` for `"pad"}}`.
 

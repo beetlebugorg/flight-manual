@@ -82,7 +82,7 @@ The build changes the HTML of `ztcl::markdown` in these places:
 
 ## The colors
 
-The style sheet of `modern` has its colors in custom properties of `:root`, and a second set in `@media (prefers-color-scheme: dark)`. So a page has a light and a dark theme with no script. `tools/contrast.tcl` checks each pair of a text color and its background in both themes: 4.5 to 1 or more for text, and 3 to 1 or more for the focus ring and the lines of the admonitions (WCAG 2.2 AA). It checks these properties when a style sheet has them:
+The style sheet of `modern` has its colors in custom properties of `:root`, and a second set in `@media screen and (prefers-color-scheme: dark)`. So a page has a light and a dark theme with no script. With `screen` in the query, a page that prints from a dark screen has the light colors. Without it, light text comes on white paper, or as a pale gray in a browser that darkens it. `tools/contrast.tcl` checks each pair of a text color and its background in each theme, and also on paper when the rules of `@media print` change a color: 4.5 to 1 or more for text, and 3 to 1 or more for the focus ring and the lines of the admonitions (WCAG 2.2 AA). It checks these properties when a style sheet has them:
 
 | Text | Background |
 |---|---|
