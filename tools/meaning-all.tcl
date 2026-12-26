@@ -148,8 +148,9 @@ foreach e $fm::find::entries {
     regsub {[.!?].*$} $desc "" desc
     # A description that starts with a verb in the third person:
     # "Sorts", "Returns", "Gives". "The ..." or "Whether ..." is no
-    # question.
-    if {[regexp {^([A-Z][a-z]+[^s]s)\s+(.+)$} $desc -> verb obj] && $verb ni {This Its Has Was} && [llength $obj] >= 2} {
+    # question. Its words are counted as text, as a description with
+    # braces is no list.
+    if {[regexp {^([A-Z][a-z]+[^s]s)\s+(.+)$} $desc -> verb obj] && $verb ni {This Its Has Was} && [regexp -all {\S+} $obj] >= 2} {
         lappend queries question "how do I [base $verb] $obj" $path
     }
 }
