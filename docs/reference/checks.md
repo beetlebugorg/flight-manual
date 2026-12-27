@@ -81,7 +81,7 @@ An error stops the build, and the build writes no file. Each error line starts w
 |---|---|
 | Alternative text | A picture of the Markdown with no text, such as `![](pic.png)`. A picture that is only decoration has an empty title: `![](pic.png "")`. On a page of a plugin, an `<img>` with no `alt` attribute. |
 | Headings | A heading that is more than one level below the heading before it, such as an h4 after an h2. The first heading of a page must be an h1. |
-| Contrast | A pair of colors of a style sheet of the style below its least ratio: 4.5 to 1 for text, and 3 to 1 for the focus ring and the lines of a control (WCAG 2.2 AA). [Styles and templates](templates.md#the-colors) lists the pairs. The check reads each `.css` file of the style folder, in the light and the dark theme. |
+| Contrast | A pair of colors of a style sheet of the style below its least ratio: 4.5 to 1 for text, and 3 to 1 for the focus ring and the lines of a control (WCAG 2.2 AA). [Styles and templates](templates.md#the-colors) lists the pairs. The check reads each `.css` file of the style folder, in the light and the dark theme, and on paper. |
 
 A warning names the file and the fault. A warning of a Markdown page also names the line of the heading or the picture:
 

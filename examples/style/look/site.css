@@ -9,7 +9,7 @@
     --code-bg: #eef2f6;
     --focus: #0b4f8a;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
     :root {
         --bg: #0f1720;
         --text: #e6edf3;

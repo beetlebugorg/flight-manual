@@ -9,7 +9,7 @@ Flight Manual reads a site file and a folder of Markdown files. It writes a stat
 The site has:
 
 - a page for each Markdown file, with a menu in groups, a table of contents, and the links to the previous and the next page;
-- the highlight of code in Tcl, the shell, Zig, and JSON, the notes of GitHub (`[!NOTE]`), and tables that scroll on a narrow screen;
+- the highlight of code in 18 languages, the notes of GitHub (`[!NOTE]`), and tables that scroll on a narrow screen;
 - a light and a dark theme that follow the setting of the reader, with no script;
 - a search that runs in the browser of the reader, with an index that the build makes;
 - `sitemap.xml`, `llms.txt`, and `llms-full.txt`, for search engines and for AI agents;
@@ -33,7 +33,7 @@ These limits are true for version 1.0.0-alpha.6:
 - It builds a site in one language.
 - Raw HTML in Markdown shows as text, and so does an HTML comment, except with `html keep` in the site file. A plugin can write HTML.
 - Front matter (a block of YAML between `---` lines) is not part of CommonMark. It shows as text.
-- The highlight knows four languages: Tcl, the shell, Zig, and JSON.
+- The highlight knows 18 languages ([Code](guides/write.md#code)). It has no grammar, so a color can be wrong.
 - The release has a program for Linux and macOS, on x86_64 and arm64. It has no program for Windows yet.
 
 Next: [Install](install.md).

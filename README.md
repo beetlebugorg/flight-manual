@@ -11,7 +11,7 @@ Flight Manual makes a docs site from one folder of Markdown files. It is a progr
 Version 1.0.0-alpha.12 makes a static site:
 
 - a page for each Markdown file, with a menu in groups, a table of contents, and the links to the previous and the next page;
-- the highlight of code in Tcl, the shell, Zig, and JSON, the admonitions of GitHub, and tables;
+- the highlight of code in 18 languages, the admonitions of GitHub, and tables;
 - a light and a dark theme with no script, and a search that needs no server;
 - `sitemap.xml`, `llms.txt`, and `llms-full.txt`;
 - an error for each dead link and each missing anchor, and a warning for each picture with no alternative text, each heading that skips a level, and each pair of colors below the contrast of WCAG 2.2 AA (`-strict` makes them errors).

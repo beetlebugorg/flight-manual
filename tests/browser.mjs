@@ -201,7 +201,10 @@ const done = (code) => {
     rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
     process.exit(code);
   });
-  child.kill();
+  // Browser.close ends each process of Chromium. After a kill, a process
+  // can still write to the profile while it goes.
+  child.stdio[3].write(JSON.stringify({ id: next++, method: "Browser.close" }) + "\0");
+  setTimeout(() => child.kill(), 5000).unref();
 };
 setTimeout(() => { console.log("FAIL timeout"); done(1); }, 30000 + 15000 * (pages.length + 1) + (panel ? 90000 : 0) + 25000 * bars.length);
 

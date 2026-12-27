@@ -31,7 +31,8 @@ panel   1
 # ztk build is the one of the ztk site (text2ui-ztk.txt).
 plugins {fm:web/text2ui/plugin.tcl}
 allow   {file}
-pdf     {subtitle {Docs sites from Markdown} publisher beetlebug license {The text of this book is under the license CC BY-NC-SA 4.0.}}
+# The gallery has buttons and a frame, which a book cannot show.
+pdf     {skip {docs/guides/gallery.md} subtitle {Docs sites from Markdown} publisher beetlebug license {The text of this book is under the license CC BY-NC-SA 4.0.}}
 groups  {Guides Reference}
 pages {
     group Start

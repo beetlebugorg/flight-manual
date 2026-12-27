@@ -1095,12 +1095,19 @@ proc fm::build::pdfprep {o menu io} {
         }
         dict set st outputs $name pdf
     }
-    set jobs [list [list $book book $pages "the PDF $book"]]
     # The PDF of one page has no other page: a link to another page goes
-    # to that page of the site (fm::pdf::weblinks).
+    # to that page of the site (fm::pdf::weblinks). In the book, a link to
+    # a page of skip does.
     set web {}
-    foreach p $pages { dict set web [dict get $p src] [dict get $p page] }
+    set out {}
+    foreach p $menu {
+        dict set web [dict get $p src] [dict get $p page]
+        if {[dict get $p src] in $skip} { dict set out [dict get $p src] [dict get $p page] }
+    }
     set base [expr {[dict exists $st site url] ? [dict get $st site url] : ""}]
+    set in $pages
+    if {[dict size $out]} { set in [lmap p $pages { dict set p web [dict create base $base pages $out]; set p }] }
+    set jobs [list [list $book book $in "the PDF $book"]]
     foreach p $pages {
         if {![dict exists $files [dict get $p page]]} { continue }
         dict set p web [dict create base $base pages $web]

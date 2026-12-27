@@ -31,11 +31,11 @@
 <p>The site file names the pages.</p>
 <pre><code class="language-tcl"><span class="tok-c"># A proc with a default value.</span>
 <span class="tok-k">proc</span> greet {{name <span class="tok-s">"pad"</span>}} {
-    <span class="tok-k">puts</span> <span class="tok-s">"Hello, $name"</span>
+    <span class="tok-k">puts</span> <span class="tok-s">"Hello, </span><span class="tok-v">$name</span><span class="tok-s">"</span>
     <span class="tok-k">return</span> <span class="tok-n">1</span>
 }
 </code></pre>
-<pre><code class="language-sh">flight-manual build <span class="tok-s">"$HOME/site"</span><span class="tok-c"> # the output folder</span>
+<pre><code class="language-sh">flight-manual build <span class="tok-s">"</span><span class="tok-v">$HOME</span><span class="tok-s">/site"</span> <span class="tok-c"># the output folder</span>
 </code></pre>
 <blockquote class="alert tip">
 <p class="alert-title">Tip</p>

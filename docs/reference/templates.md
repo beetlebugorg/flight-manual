@@ -78,16 +78,16 @@ The build changes the HTML of `ztcl::markdown` in these places:
 
 - Each head cell of a table is `<th scope="col">`, and each table is in a `<div class="table">`, so a wide table can scroll.
 - A quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, or `[!CAUTION]`, as on GitHub, is `<blockquote class="alert KIND">`, with a `<p class="alert-title">` that has the kind as a word, such as Note.
-- A fenced code block in Tcl (`tcl`), the shell (`sh`, `bash`, `shell`, `console`, or `zsh`), Zig (`zig`), or JSON (`json`) has its tokens in `<span>` elements with a class: `tok-c` a comment, `tok-s` a string, `tok-k` a keyword, `tok-n` a number or a literal, `tok-v` a variable or a builtin of Zig, and `tok-p` the key of a JSON object. A block in another language has no spans.
+- A fenced code block in a language that `ztcl::highlight` knows has its tokens in `<span>` elements with a class: `tok-c` a comment, `tok-s` a string, `tok-k` a keyword, `tok-n` a number or a literal, `tok-v` a variable or a builtin, `tok-f` a function, `tok-t` a type, and `tok-p` the key of a JSON object. In a diff, an added line is `tok-a`, a removed line is `tok-d`, and the lines about the files are `tok-c`. In a session, a prompt is `tok-q`, and the results have no spans. A block in another language has no spans.
 
 ## The colors
 
-The style sheet of `modern` has its colors in custom properties of `:root`, and a second set in `@media (prefers-color-scheme: dark)`. So a page has a light and a dark theme with no script. `tools/contrast.tcl` checks each pair of a text color and its background in both themes: 4.5 to 1 or more for text, and 3 to 1 or more for the focus ring and the lines of the admonitions (WCAG 2.2 AA). It checks these properties when a style sheet has them:
+The style sheet of `modern` has its colors in custom properties of `:root`, and a second set in `@media screen and (prefers-color-scheme: dark)`. So a page has a light and a dark theme with no script. With `screen` in the query, a page that prints from a dark screen has the light colors. Without it, light text comes on white paper, or as a pale gray in a browser that darkens it. `tools/contrast.tcl` checks each pair of a text color and its background in each theme, and also on paper when the rules of `@media print` change a color: 4.5 to 1 or more for text, and 3 to 1 or more for the focus ring and the lines of the admonitions (WCAG 2.2 AA). It checks these properties when a style sheet has them:
 
 | Text | Background |
 |---|---|
 | `--text`, `--muted`, `--link` | `--bg` |
-| `--code-text`, `--text`, `--muted`, `--link`, and the token colors `--tok-c`, `--tok-s`, `--tok-k`, `--tok-n`, `--tok-v`, `--tok-p` | `--code-bg` |
+| `--code-text`, `--text`, `--muted`, `--link`, and the token colors `--tok-c`, `--tok-s`, `--tok-k`, `--tok-n`, `--tok-v`, `--tok-p`, `--tok-f`, `--tok-t`, `--tok-a`, `--tok-d` | `--code-bg` |
 | `--text`, `--link` | `--note-bg`, `--warn-bg` |
 | `--focus`, `--note-line`, `--warn-line` (3 to 1) | `--bg` |
 
