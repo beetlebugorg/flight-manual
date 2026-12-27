@@ -40,10 +40,10 @@ done
 # A second site in the header of the site kit, with a short brand and
 # six links, for the check of the place of the search field (-bar).
 cp -r style "$tmp/kit2"
-sed -i -e 's|<span class="bb-glyph" aria-hidden="true">fm</span><span class="bb-logo-name">Flight Manual</span>|<span class="bb-glyph" aria-hidden="true">tk</span><span class="bb-logo-name">ztk</span>|' \
+sed -i.bak -e 's|<span class="bb-glyph" aria-hidden="true">fm</span><span class="bb-logo-name">Flight Manual</span>|<span class="bb-glyph" aria-hidden="true">tk</span><span class="bb-logo-name">ztk</span>|' \
     -e 's|<nav class="bb-links" aria-label="Site">.*</nav>|<nav class="bb-links" aria-label="Site"><a href="{{root}}">Widgets</a><a href="{{root}}">Games</a><a href="{{root}}">Playground</a><a href="{{root}}">Reference</a><a class="bb-keep" href="{{root}}" aria-current="page">Docs</a></nav>|' "$tmp/kit2/page.html"
 cp styles/manual/site.css "$tmp/kit2/site/manual.css"
-sed -i -e '/assets\/manual\/fonts/d' -e 's|assets/manual/site.css|assets/site/manual.css|' "$tmp/kit2/head.html"
+sed -i.bak -e '/assets\/manual\/fonts/d' -e 's|assets/manual/site.css|assets/site/manual.css|' "$tmp/kit2/head.html"
 "$prog" build -strict -site "$tmp/api/site.fm" -style "$tmp/kit2" "$tmp/site/kit2" > /dev/null
 # The test site of the choice of a code language (code_languages), at
 # codelang/.
