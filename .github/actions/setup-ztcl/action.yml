@@ -52,7 +52,7 @@ runs:
         # shows as such in the log, with one more try. In 10 builds with an
         # empty cache, 5 with this fetch and 5 without, none failed; the
         # build after the fetch was about 75 s shorter.
-        zig build --fetch=all || zig build --fetch=all
+        zig build --fetch=all || zig build --fetch=all || echo "the fetch failed two times, so the build fetches what it needs"
         zig build -Doptimize=ReleaseSafe -Dcpu=baseline
         mkdir -p "$RUNNER_TEMP/ztcl-bin"
         cp zig-out/bin/ztcl "$RUNNER_TEMP/ztcl-bin/"
@@ -85,7 +85,7 @@ runs:
           git -C "$RUNNER_TEMP/ztcl-src" checkout -q FETCH_HEAD
         fi
         cd "$RUNNER_TEMP/ztcl-src"
-        zig build --fetch=all || zig build --fetch=all
+        zig build --fetch=all || zig build --fetch=all || echo "the fetch failed two times, so the build fetches what it needs"
         zig build runtimes
         mkdir -p "$RUNNER_TEMP/ztcl-runtime"
         cp -r zig-out/lib/ztcl/runtime/. "$RUNNER_TEMP/ztcl-runtime/"
